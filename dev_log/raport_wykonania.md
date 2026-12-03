@@ -21,7 +21,7 @@ Kamienie milowe: M1 szkielet (krok 6) ✅ · M2 model (10) ✅ · M3 formaty, wi
 
 Otwarte sprawy z `plan.md`, sekcja 11: O1 ⬜ · O2 ⬜ · O3 ⬜ · O4 ⬜ · O5 ✅ (`@dataclass`, decyzja przed krokiem 1) · O6 ✅ (`roboforge.md` zatwierdzony w kroku 15)
 
-Stan testów po ostatnim kroku: `python -m pytest tests/unit` → 188 passed, 2 skipped (krok 24; ostrzeżenia `DeprecationWarning` z pluginu `langsmith` - zostawione)
+Stan testów po ostatnim kroku: `python -m pytest tests/unit` → 191 passed, 2 skipped (krok 25; ostrzeżenia `DeprecationWarning` z pluginu `langsmith` - zostawione)
 
 ---
 
@@ -107,6 +107,15 @@ Kroki 1-17 (fazy A-C, zamknięte) wraz z ich decyzjami: `dev_log/raport_wykonani
 - Test użytkownika: pytest 188 passed, 2 skipped - OK.
 - Propozycja commita: „Krok 24: python.py - odwołania”
 
+### Krok 25. `python.py`: punkty frameworka i kod dla modelu - ✅ (zmiana kontraktu za zgodą)
+- Co zrobione: `model.Hook` + pole `uses` (pliki projektu używane przez samą metodę punktu); kontrakt w `base.py` opisuje `uses` (opcjonalne, może być puste). `PythonTechnology.find_hooks(root, files, points)` - metody klas robota o nazwach punktów z pliku wiedzy frameworka → `Hook` (plik, `Klasa.metoda`, linia `def`, zakres z wiedzy, `uses` z: nazw zaimportowanych w pliku z aliasami i `from . import`, atrybutów `self.x = Klasa(...)`, metod `self.m()` rekurencyjnie). `prepare_code` - domyślne z bazy (numerowane linie). Mini robot: `wczytaj_zamowienia` przeniesione do `wspolne.py` (`pomocnik.py` czysto transakcyjny; numery linii `main.py` bez zmian). Sprawdzone: robot 03 - `reguly` tylko w `automation_process`, `raport` tylko w `end_process`, `wspolne`/`omni_page`/`crm_api` w obu zakresach (zgodnie z oczekiwaniem M4); robot 01 - `report` tylko transakcja/błąd, `excel_tools`/`parabank_page`/`account_states` tylko przebieg, `challange_page`/`robot_logger` oba.
+- Decyzje zatwierdzone przez użytkownika: wariant A - zasięg w kroku 28 liczony od `Hook.uses`, nie od pliku z punktami (graf plików dawałby `oba` dla wszystkich modułów robota 03); zakres `błąd` w kroku 28 liczony jak `transakcja`.
+- Warianty przyjęte bez zgody: punktami są tylko metody w klasach (funkcja modułu o nazwie punktu pomijana); zmiana mini robota bez przesunięcia linii.
+- Odstępstwa od planu: pole `Hook.uses` i zasięgi od metod punktów (plan: graf zależności plików) - za zgodą.
+- Testy: `test_technology_python.py` +3 (punkty mini robota z nazwami z `roboforge.md`, `uses` przez atrybut / łańcuch metod / alias / `from . import` / funkcja modułu pominięta, `prepare_code`), test kontraktu - `uses` ⊂ pliki projektu; inżynier: 191 passed, 2 skipped.
+- Test użytkownika: pytest 191 passed, 2 skipped - OK.
+- Propozycja commita: „Krok 25: python.py - punkty frameworka (Hook.uses) i kod dla modelu”
+
 ---
 
 ## Decyzje
@@ -137,3 +146,6 @@ Kroki 1-17 (fazy A-C, zamknięte) wraz z ich decyzjami: `dev_log/raport_wykonani
 | 23 | Pomocnicy testów zapisujący `\r\n` piszą z `newline=""` | zapis w trybie tekstowym | tryb mieszany |
 | 24 | Import bezwzględny szukany od katalogu pliku, potem od głównego; `from m import a` → `m/a.py`, gdy `a` jest modułem | tylko od głównego; zawsze plik `m` | tryb mieszany |
 | 24 | Pakiety zewnętrzne bez biblioteki standardowej, nazwa najwyższego poziomu | wszystkie importy | tryb mieszany |
+| 25 | `Hook.uses` - pliki używane przez metodę punktu (importy, `self.x = Klasa()`, `self.m()`); zasięg w kroku 28 od `uses` | graf zależności plików (plan); zasięg od modelu | zgoda |
+| 25 | Zakres `błąd` w zasięgach liczony jak `transakcja` (krok 28) | osobny zasięg błędu | zgoda |
+| 25 | Punktami frameworka są tylko metody w klasach robota | także funkcje modułu | tryb mieszany |

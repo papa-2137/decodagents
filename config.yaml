@@ -48,6 +48,16 @@ team:
 # Wartości pasujące do secret_values są maskowane (***) przed wysłaniem do modelu; każdy wzorzec
 # ma grupę (?P<wartosc>...) - maskowana jest tylko ona, nazwa klucza zostaje.
 scan:
+  # Nazwy katalogów i plików pomijanych przy skanowaniu (fnmatch, bez rozróżniania wielkości liter).
+  # Skaner pomija też zawsze każdy katalog z pyvenv.cfg i katalogi wyników (znacznik .decodagents_output).
+  ignore: [venv, .venv, .git, __pycache__, .pytest_cache, node_modules, .idea, .vscode, decodagents_notes, dev_agents_doc, "*.pyc"]
+  # Role plików, które nie są kodem - pierwsze trafienie w kolejności: dependency, launch, config, doc.
+  # Wzorzec bez "/" porównujemy z nazwą pliku, wzorzec z "/" ze ścieżką względną.
+  roles:
+    dependency: ["requirements*.txt", pyproject.toml, Pipfile, Pipfile.lock, poetry.lock, setup.cfg]
+    launch: ["*.bat", "*.cmd", "*.ps1", "*.sh"]
+    config: ["*.yml", "*.yaml", "*.json", "*.ini", "*.cfg", "*.toml", "*.conf", "*.config", "*.properties"]
+    doc: ["*.md", "*.txt", "*.rst", "*.docx", "*.pdf"]
   secret_files: ["*.pfx", "*.p12", "*.pem", "*.key", "*.crt", ".env*"]
   secret_values:
     - '(?i)\b\w*(password|passwd|pwd|haslo|hasło|token|secret|api_?key)\b["'']?\s*(?:=(?!=)|:)\s*(?!(?:str|int|bool|bytes|None|Any)\b)(?P<wartosc>"[^"\n]*"|''[^''\n]*''|[^\s,;()\[\]"'']+(?![\[(\w.]))'

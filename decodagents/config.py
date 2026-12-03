@@ -14,6 +14,9 @@ import yaml
 import decodagents.model as _model
 
 
+_ROLE_KEYS = ("config", "launch", "dependency", "doc")
+
+
 # --- Błędy ---
 
 class ConfigError(Exception):
@@ -166,9 +169,9 @@ def _string_list(
 def _build_scan(
     data: object,
 ) -> _model.ScanConfig:
-    """Sprawdza sekcję `scan`: wzorce plików-sekretów i wzorce wartości (wyrażenia z grupą `wartosc`)."""
+    """Sprawdza sekcję `scan`: pomijane nazwy, wzorce ról, pliki-sekrety i wzorce wartości (grupa `wartosc`)."""
     data = _check_mapping(data, "scan")
-    _check_keys(data, ["secret_files", "secret_values"], [], "scan")
+    _check_keys(data, ["ignore", "roles", "secret_files", "secret_values"], [], "scan")
     values = _string_list(data["secret_values"], "scan.secret_values")
     for index, pattern in enumerate(values):
         where = f"scan.secret_values[{index}]"
@@ -181,8 +184,20 @@ def _build_scan(
     scan = _model.ScanConfig(
         secret_files=_string_list(data["secret_files"], "scan.secret_files"),
         secret_values=values,
+        ignore=_string_list(data["ignore"], "scan.ignore"),
+        roles=_build_roles(data["roles"]),
     )
     return scan
+
+
+def _build_roles(
+    data: object,
+) -> dict[str, list[str]]:
+    """Sprawdza `scan.roles`: wymagane klucze config, launch, dependency, doc, każdy z listą wzorców."""
+    data = _check_mapping(data, "scan.roles")
+    _check_keys(data, list(_ROLE_KEYS), [], "scan.roles")
+    roles = {key: _string_list(data[key], f"scan.roles.{key}") for key in _ROLE_KEYS}
+    return roles
 
 
 def _check_number(

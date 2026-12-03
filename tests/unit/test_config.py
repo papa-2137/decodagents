@@ -35,7 +35,12 @@ def _valid_config_data() -> dict:
         },
         "paths": {"prompts": "prompts", "formats": "formaty", "knowledge": "wiedza"},
         "team": {"dir": "zespol"},
-        "scan": {"secret_files": ["*.pfx"], "secret_values": [r"token=(?P<wartosc>\S+)"]},
+        "scan": {
+            "ignore": ["venv"],
+            "roles": {"config": ["*.yml"], "launch": ["*.bat"], "dependency": ["requirements.txt"], "doc": ["*.md"]},
+            "secret_files": ["*.pfx"],
+            "secret_values": [r"token=(?P<wartosc>\S+)"],
+        },
     }
     return data
 
@@ -245,6 +250,31 @@ def test_bad_secret_values_are_reported(
     assert expected in message
 
 
+@pytest.mark.parametrize(
+    "key, value, expected",
+    [
+        ("ignore", "venv", "scan.ignore: oczekiwana lista napisów"),
+        ("roles", ["*.yml"], "scan.roles: oczekiwano sekcji"),
+        ("roles", {"config": [], "launch": [], "dependency": []}, "scan.roles: brak klucza 'doc'"),
+        ("roles", {"config": "*.yml", "launch": [], "dependency": [], "doc": []}, "scan.roles.config: oczekiwana lista napisów"),
+    ],
+)
+def test_bad_scan_ignore_and_roles_are_reported(
+    tmp_path,
+    key: str,
+    value: object,
+    expected: str,
+) -> None:
+    """Zła lista pomijanych nazw albo złe role (nie słownik, brak klucza, nie lista) dają błąd z miejscem w configu."""
+    data = _valid_config_data()
+    data["scan"][key] = value
+    path = _write_config(str(tmp_path), data)
+
+    message = _load_error(path)
+
+    assert expected in message
+
+
 def test_missing_team_is_reported(
     tmp_path,
 ) -> None:
@@ -266,7 +296,8 @@ def test_missing_team_is_reported(
         (["llm", "profiles", "small"], "parms"),
         (["paths"], "prompty"),
         (["team"], "katalog"),
-        (["scan"], "ignore"),
+        (["scan"], "ignor"),
+        (["scan", "roles"], "docs"),
     ],
 )
 def test_unknown_key_is_reported(
@@ -340,3 +371,5 @@ def test_repo_config_loads() -> None:
     assert config.llm.agents
     assert config.paths.prompts == os.path.join(repo_dir, "prompts")
     assert config.team.dir == os.path.join(repo_dir, "zespol")
+    assert "venv" in config.scan.ignore
+    assert sorted(config.scan.roles) == ["config", "dependency", "doc", "launch"]

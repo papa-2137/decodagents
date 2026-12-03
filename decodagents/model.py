@@ -69,16 +69,21 @@ class TeamConfig:
 
 @dataclass
 class ScanConfig:
-    """Ustawienia skanera projektu: wzorce plików-sekretów i wzorce wartości do zamaskowania.
+    """Ustawienia skanera projektu: pomijane nazwy, wzorce ról plików, wzorce sekretów.
 
-    Po co: zespół dopisuje własne wzorce sekretów w configu, bez zmian w kodzie (reguła 15).
+    Po co: zespół dopisuje własne wzorce (śmieci, role, sekrety) w configu, bez zmian
+    w kodzie (reguła 15).
 
     Uwaga: każdy wzorzec w `secret_values` ma grupę `(?P<wartosc>...)` - maskowana jest
-    tylko ona, nazwa klucza (np. `password`) zostaje w tekście dla modelu.
+    tylko ona, nazwa klucza (np. `password`) zostaje w tekście dla modelu. `roles` ma
+    klucze config, launch, dependency, doc → listy wzorców nazw plików (fnmatch).
+    `ignore` i `roles` mają wartości domyślne puste, żeby testy budowały obiekt krótko.
     """
 
     secret_files: list[str]
     secret_values: list[str]
+    ignore: list[str] = field(default_factory=list)
+    roles: dict[str, list[str]] = field(default_factory=dict)
 
 
 @dataclass
