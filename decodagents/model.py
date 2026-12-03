@@ -57,6 +57,17 @@ class PathsConfig:
 
 
 @dataclass
+class TeamConfig:
+    """Warstwa zespołu: katalog z wiedzą o systemach i frameworkach, uwagami i promptem dla kilocode.
+
+    Po co: rdzeń podmieniamy przy aktualizacji, a warstwa zespołu zostaje (może być osobnym
+    repozytorium); program zna tylko jej ścieżkę.
+    """
+
+    dir: str
+
+
+@dataclass
 class Pricing:
     """Cena modelu za milion tokenów wejścia i wyjścia (sekcja `pricing` configu).
 
@@ -80,6 +91,7 @@ class Config:
     config_dir: str
     llm: LlmConfig
     paths: PathsConfig
+    team: TeamConfig
     pricing: dict[str, Pricing] = field(default_factory=dict)
 
 

@@ -21,7 +21,7 @@ Kamienie milowe: M1 szkielet (krok 6) ✅ · M2 model (10) ✅ · M3 formaty, wi
 
 Otwarte sprawy z `plan.md`, sekcja 11: O1 ⬜ · O2 ⬜ · O3 ⬜ · O4 ⬜ · O5 ✅ (`@dataclass`, decyzja przed krokiem 1) · O6 ⬜
 
-Stan testów po ostatnim kroku: `python -m pytest tests/unit` → 99 passed (krok 13; ostrzeżenia `DeprecationWarning` z pluginu `langsmith` - zostawione)
+Stan testów po ostatnim kroku: `python -m pytest tests/unit` → 123 passed (krok 14; ostrzeżenia `DeprecationWarning` z pluginu `langsmith` - zostawione)
 
 ---
 
@@ -153,6 +153,15 @@ Odpowiedzi użytkownika na pytania inżyniera po lekturze dokumentów (2026-12-0
 - Test użytkownika: pytest 99 passed - OK.
 - Propozycja commita: „Krok 13: formats.py - wpisy z notatek i scalanie kawałków”
 
+### Krok 14. Pozostałe formaty - ✅ (zgoda)
+- Co zrobione: w `formaty/` 13 nowych szablonów: `plan.md`, `recenzja.md`, `index.md`, `dane.md`, `bledy.md`, `ustawienia.md`, `slowniczek.md`, `przebieg_frameworku.md`, `przebieg_transakcji.md`, `przebieg.md`, `przeglad.md`, `pytania_kontrolne.md` (7 grup, scalanie `dopisz-numeruj`), `wiedza.md` (sam nagłówek), `wiedza_frameworku.md`. `notatka.md` - nagłówek z polami (`<plik>`, `<rola>`, `<zakres>`, `<punkty_frameworka>`, `<data>`), wartości `rola` i `zakres`, zdanie „kiedy czytać”; `Cel` z kluczem `linie: cel`. `formats.py` - atrybut `pisze` (kod / model, domyślnie model), `scalanie` opcjonalne (domyślnie dopisz), nagłówek szablonu jako wzór (`wartości`, `opcjonalne`, `wzór elementu listy`, `kiedy czytać` w komentarzu nagłówka), szablon bez sekcji z samym nagłówkiem, unikalny klucz `linie`, `template_for_prompt` bez sekcji `pisze: kod`. `model.py` - `TemplateSection.writer`, pola nagłówka w `Template`. `formaty/README.md` przepisany (spis wszystkich szablonów, nagłówek, atrybuty, wzory).
+- Decyzje zatwierdzone przez użytkownika: D1 pliki zbiorcze kodu też według szablonów (kod wypełnia wzory, zna tylko klucz `linie` i nazwy pól); D2 listy zamiast tabel w agregatach i indeksie; D3 atrybut `pisze`, `scalanie` opcjonalne; D4 nagłówek szablonu jako wzór; szkic sekcji wszystkich szablonów; `Brak.` zamiast „Brak uwag.” w recenzji.
+- Warianty przyjęte bez zgody: `linie` jako klucz treści także dla sekcji prozy czytanych lub pisanych przez kod; osobny klucz na grupę pytań; dodatkowa wiedza w planie z listą plików (`dla:`); `Punkty rozszerzenia` i `Cykl życia` jako listy, punkt etapu może być `brak`; `punkty_frameworka` w nagłówku notatki jako zwykły tekst; stałe zdania w nagłówkach `index.md` (`_robocze/` pomiń) i `przeglad.md` (rację ma notatka).
+- Odstępstwa od planu: tabela punktów rozszerzenia z planu 6.2 zamieniona na listę (D2); zmiana nagłówka szablonu notatki z kroku 11 (pola zamiast opisów) - wygląd notatki bez zmian.
+- Testy: `test_formats.py` +24 (każdy szablon się wczytuje - `parametrize` po katalogu, komplet szablonów, nagłówek notatki, szablon wiedzy, domyślne atrybuty i `pisze`, prompt bez sekcji kodu, 4 nowe błędy szablonu); inżynier: 123 passed.
+- Test użytkownika: pytest 123 passed; szablony zatwierdzone.
+- Propozycja commita: „Krok 14: pozostałe formaty w formaty/”
+
 ---
 
 ## Decyzje
@@ -213,3 +222,9 @@ Odpowiedzi użytkownika na pytania inżyniera po lekturze dokumentów (2026-12-0
 | 13 | Numer czynności przy scalaniu = pierwsze pole liczbowe wzoru pozycji | nazwa pola `nr` w kodzie | tryb mieszany |
 | 13 | Treść sekcji identyczna z wcześniejszym kawałkiem pomijana przy scalaniu | dopisywanie wszystkiego | tryb mieszany |
 | 13 | `dopisz`/`unikalne` łączone `\n`, `cel` pustą linią | pusta linia wszędzie | tryb mieszany |
+| 14 | Pliki zbiorcze kodu też według szablonów: kod wypełnia wzory, zna tylko klucz `linie` i nazwy pól | kod pisze pliki sam, szablon jako dokumentacja | zgoda |
+| 14 | Listy z ` - ` w agregatach, indeksie i wiedzy frameworka | tabele | zgoda |
+| 14 | Atrybut `pisze: kod / model` (domyślnie model); `scalanie` opcjonalne (domyślnie dopisz) | sekcje kodu bez oznaczenia; `scalanie` obowiązkowe | zgoda |
+| 14 | Nagłówek szablonu jako wzór (pola, `wartości`, `opcjonalne`, `wzór elementu listy`, `kiedy czytać`) | nazwy linii nagłówka w kodzie | zgoda |
+| 14 | `linie` jako klucz treści także dla sekcji prozy; klucz unikalny w szablonie | klucze tylko dla sekcji z wzorami | tryb mieszany |
+| 14 | Osobny klucz na grupę pytań kontrolnych; dodatkowa wiedza w planie z listą plików `dla:` | jeden klucz; wiedza bez przypisania | tryb mieszany |

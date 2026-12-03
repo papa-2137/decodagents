@@ -1,0 +1,1 @@
+- Nie traktuj dostępu do GIT-a jako wymaganego dostępu.

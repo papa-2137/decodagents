@@ -2,8 +2,8 @@
 
 ## Cykl życia
 <!-- wymagane | linie: cykl_zycia
-Etapy jednego uruchomienia w kolejności. Punkt to nazwa punktu rozszerzenia w odwrotnych apostrofach (z sekcji Punkty rozszerzenia) albo brak, gdy etap nie ma kodu robota.
-wzór: <nr:liczba>. **<etap>** - punkt: <punkt>
+Etapy jednego uruchomienia w kolejności, pod etapem (wcięcie trzy spacje) krótki opis. Punkt to nazwa punktu rozszerzenia z sekcji Punkty rozszerzenia albo `brak`, gdy etap nie ma kodu robota.
+wzór: <nr:liczba>. **<etap>** - punkt: `<punkt>`
 -->
 
 ## Punkty rozszerzenia

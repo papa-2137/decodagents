@@ -13,7 +13,7 @@ Diagram Mermaid etapów frameworka w bloku mermaid. -->
 ## Etapy
 <!-- wymagane | linie: etapy | pisze: kod
 Etapy z cyklu życia frameworka, w kolejności. Przy każdym punkt rozszerzenia, kod robota, który go implementuje, i systemy z notatek tych plików.
-wzór: <nr:liczba>. **<etap>** - punkt: <punkt>
+wzór: <nr:liczba>. **<etap>** - punkt: `<punkt>`
 wzór podrzędny: - Kod: <kod:lista>
 wzór podrzędny: - Systemy: <systemy>
 wzór elementu listy: [<plik>:<linia:liczba>](<notatka>)

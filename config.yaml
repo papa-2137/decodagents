@@ -38,6 +38,12 @@ paths:
   formats: formaty
   knowledge: wiedza
 
+# Warstwa zespołu (wiedza o systemach i frameworkach, uwagi do agentów, prompt dla kilocode).
+# Ścieżka względna liczona od katalogu tego pliku; na mieście może to być osobne repozytorium zespołu.
+team:
+  dir: zespol
+  # dir: C:\Users\<uzytkownik>\projects\zespol_rpa
+
 # Ceny modeli za milion tokenów - opcjonalne; służą tylko do kosztu w _robocze/zuzycie.md.
 # Zera do uzupełnienia według cennika dostawcy. Klucz = nazwa modelu z profilu.
 pricing:

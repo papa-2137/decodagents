@@ -178,6 +178,17 @@ def test_attribute_defaults_and_writer(
     assert (second.merge, second.writer) == ("dopisz", "kod")
 
 
+def test_example_framework_knowledge_has_correct_form() -> None:
+    """Przykładowy plik wiedzy frameworka z warstwy zespołu ma sekcje zgodne z szablonem."""
+    path = os.path.join(_repo_dir(), "zespol", "wiedza", "frameworki", "roboforge.md")
+    with open(path, "r", encoding="utf-8") as file:
+        text = file.read()
+    template = _formats.load_template(os.path.join(_repo_dir(), "formaty"), "wiedza_frameworku")
+    points = [entry.fields["punkt"] for entry in _formats.extract_entries(text, template) if entry.kind == "punkty_rozszerzenia"]
+    assert _formats.check_form(text, template, "") == []
+    assert points == ["initialization", "get_data", "automation_process", "on_error", "end_process"]
+
+
 # --- Podział dokumentu ---
 
 def test_split_sections() -> None:

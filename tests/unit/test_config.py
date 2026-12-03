@@ -34,6 +34,7 @@ def _valid_config_data() -> dict:
             "form_fix_attempts": 2,
         },
         "paths": {"prompts": "prompts", "formats": "formaty", "knowledge": "wiedza"},
+        "team": {"dir": "zespol"},
     }
     return data
 
@@ -207,6 +208,31 @@ def test_missing_llm_key_is_reported(
     assert missing_key in message
 
 
+def test_team_dir_is_resolved(
+    tmp_path,
+) -> None:
+    """Katalog warstwy zespołu jest liczony od katalogu configu."""
+    config_dir = os.path.join(str(tmp_path), "repo")
+    path = _write_config(config_dir, _valid_config_data())
+
+    config = _config.load_config(path)
+
+    assert config.team.dir == os.path.join(config_dir, "zespol")
+
+
+def test_missing_team_is_reported(
+    tmp_path,
+) -> None:
+    """Brak sekcji `team` daje błąd z nazwą sekcji."""
+    data = _valid_config_data()
+    del data["team"]
+    path = _write_config(str(tmp_path), data)
+
+    message = _load_error(path)
+
+    assert "team" in message
+
+
 @pytest.mark.parametrize(
     "section_path, unknown_key",
     [
@@ -214,6 +240,7 @@ def test_missing_llm_key_is_reported(
         (["llm"], "max_concurency"),
         (["llm", "profiles", "small"], "parms"),
         (["paths"], "prompty"),
+        (["team"], "katalog"),
     ],
 )
 def test_unknown_key_is_reported(
@@ -286,3 +313,4 @@ def test_repo_config_loads() -> None:
 
     assert config.llm.agents
     assert config.paths.prompts == os.path.join(repo_dir, "prompts")
+    assert config.team.dir == os.path.join(repo_dir, "zespol")

@@ -140,6 +140,17 @@ def _build_paths(
     return paths
 
 
+def _build_team(
+    data: object,
+    config_dir: str,
+) -> _model.TeamConfig:
+    """Sprawdza sekcję `team` i zwraca ścieżkę bezwzględną katalogu warstwy zespołu."""
+    data = _check_mapping(data, "team")
+    _check_keys(data, ["dir"], [], "team")
+    team = _model.TeamConfig(dir=_resolve_path(data["dir"], config_dir))
+    return team
+
+
 def _check_number(
     value: object,
     where: str,
@@ -184,11 +195,12 @@ def load_config(
     config_dir = os.path.dirname(config_path)
     file_name = os.path.basename(config_path)
     data = _check_mapping(_read_yaml(config_path), file_name)
-    _check_keys(data, ["llm", "paths"], ["pricing"], file_name)
+    _check_keys(data, ["llm", "paths", "team"], ["pricing"], file_name)
     config = _model.Config(
         config_dir=config_dir,
         llm=_build_llm(data["llm"]),
         paths=_build_paths(data["paths"], config_dir),
+        team=_build_team(data["team"], config_dir),
         pricing=_build_pricing(data.get("pricing", {})),
     )
     return config
