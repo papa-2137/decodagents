@@ -252,10 +252,13 @@ def test_long_file_is_analyzed_in_chunks_and_edited(
     chunk_user = prompts[1][1]
     assert "To jest kawałek 2 z 3: linie 41-80 z 120." in chunk_user
     assert " 41 | def f3():" in chunk_user and "40 | " not in chunk_user
-    assert "- linie 1-40: Kawałek 1 liczy x." in chunk_user
+    assert '<notatka_kawalka linie="1-40">\nCel: Kawałek 1 liczy x.\n\nCzynności:\n1. **Policz kwotę** (`policz`:6)' in chunk_user
+    assert "Błędy i wyjątki:\nbrak" in chunk_user
+    assert '<notatka_kawalka linie="41-80">' in prompts[2][1]
     assert "- `f3` (41-60)" in chunk_user and "`f1` (1-20)" not in chunk_user
     editor_system, editor_user = prompts[3]
     assert "redaktorem" in editor_system
+    assert "cięte na zakładkę" in editor_system
     assert "z notatek 3 kawałków" in editor_user
     assert '<notatka_kawalka nr="3" linie="81-120">\n## Cel\nKawałek 3 liczy x.' in editor_user
     assert "- `f1` (1-20)" in editor_user and "- `f6` (101-120)" in editor_user

@@ -2,9 +2,17 @@ Opisz plik `{{ plik }}` (rola: {{ rola }}, zasięg: {{ zasieg }}).
 {% if kawalek %}
 Plik jest długi, więc dostajesz go po kawałkach. To jest kawałek {{ kawalek.nr }} z {{ kawalek.z }}: linie {{ kawalek.od }}-{{ kawalek.do }} z {{ kawalek.wszystkich }}. Opisz tylko ten kawałek - program scali notatki kawałków w jedną. W „Cel” napisz jedno zdanie o tym, co robi ten kawałek. Numery linii w kodzie są numerami w całym pliku - używaj ich bez zmian. Kod może zaczynać się albo kończyć w środku funkcji: opisz to, co widzisz, a niewidoczny dalszy ciąg pomiń (inny kawałek go opisze).
 {% if kawalek.wczesniej %}
-Cel wcześniejszych kawałków:
-{% for cel in kawalek.wczesniej -%}
-- {{ cel }}
+Notatki wcześniejszych kawałków tego pliku (fragmenty: cel, czynności, błędy). Korzystaj z nich, żeby rozumieć, co dzieje się przed Twoim kawałkiem (np. gdzie zmienna powstaje, kiedy pętla jest przerywana). Nie opisuj ich treści drugi raz.
+{% for poprzedni in kawalek.wczesniej %}
+<notatka_kawalka linie="{{ poprzedni.od }}-{{ poprzedni.do }}">
+Cel: {{ poprzedni.cel }}
+
+Czynności:
+{{ poprzedni.czynnosci }}
+
+Błędy i wyjątki:
+{{ poprzedni.bledy }}
+</notatka_kawalka>
 {% endfor %}
 {% endif %}
 {% endif %}

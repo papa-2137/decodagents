@@ -21,7 +21,7 @@ Kamienie milowe: M1 szkielet (krok 6) ✅ · M2 model (10) ✅ · M3 formaty, wi
 
 Otwarte sprawy z `plan.md`, sekcja 11: O1 ⬜ · O2 ⬜ · O3 ⬜ · O4 ⬜ · O5 ✅ (`@dataclass`, decyzja przed krokiem 1) · O6 ✅ (`roboforge.md` zatwierdzony w kroku 15)
 
-Stan testów po ostatnim kroku: `python -m pytest tests/unit` → 280 passed, 2 skipped (krok 34a; ostrzeżenia `DeprecationWarning` z pluginu `langsmith` - zostawione)
+Stan testów po ostatnim kroku: `python -m pytest tests/unit` → 299 passed, 2 skipped (krok 35a; ostrzeżenia `DeprecationWarning` z pluginu `langsmith` - zostawione)
 
 ---
 
@@ -102,6 +102,22 @@ Kroki 18-29 (faza D, zamknięta) wraz z ich decyzjami: `dev_log/raport_wykonania
 - Test użytkownika: pytest - OK; przebieg robota 02 - notatki 5/5, **8 wywołań zamiast 14**, tokeny 77241/39642 zamiast 118905/53034 (-35% wejścia). Zostały 2 poprawki: notatka JSON (5 problemów, m.in. kilka terminów w jednej linii) i `przetwarzanie.py` (lista zagnieżdżona pod krokiem zamiast opisu).
 - Propozycja commita: „Krok 34a: mniej poprawek formy - wspólne zasady formy i Brak. w pustych sekcjach”
 
+### Krok 35. Długie pliki po kawałkach: `chunks.py` - ✅
+- Co zrobione: sekcja `analysis` w configu (`chunk_lines: 500`, `max_file_size_kb: 500`; liczby całkowite ≥ 20), `model.AnalysisConfig`, `Config.analysis`. `decodagents/chunks.py` - `split_ranges(total_lines, units, chunk_lines)`: cięcie przed najdalszą granicą jednostki (początek albo linia za końcem) nie wcześniej niż w połowie kawałka, bez granicy - na końcu zasięgu z zakładką `OVERLAP_LINES = 5`. Analityk: plik dłuższy niż `chunk_lines` - kawałki po kolei, kod z numerami bezwzględnymi, tylko jednostki zachodzące na kawałek, cele poprzednich kawałków w prompcie; plik ponad bezpiecznik - `AnalysisError` bez wywołania modelu (→ `BRAK NOTATKI`). Blok kawałka w `prompts/analyst/user.md`; zasada „bez list zagnieżdżonych” w `zasady_formy.md`; `probe_analyst --kawalek N`.
+- Warianty przyjęte bez zgody: `chunk_lines` 500 zamiast 300 (plik 416 linii dobrze mieści się w jednym wywołaniu); zakładka stała w kodzie; podział zakłada jedną linię kodu dla modelu na linię pliku.
+- Odstępstwa od planu: scalanie przez `merge_notes` zastąpione redaktorem w kroku 35a.
+- Testy: `tests/unit/test_chunks.py` - 11 (8 przypadków podziału, 3 pokrycia całego pliku), `test_analyst.py` - plik długi i bezpiecznik, `test_config.py` - złe `chunk_lines`; inżynier: 299 passed, 2 skipped.
+- Test użytkownika: pytest - OK; `przetwarzanie.py` robota 02 z `--kawalek 150` (3 kawałki: 1-150, 146-295, 291-416): gałęzie kompletne, ale scalenie kodem zaśmiecone - „Ten kawałek…” w Celu, `run` 3× w Funkcjach, stałe 2-3×, duplikaty na zakładkach, sprzeczności („nieużywany w tym kawałku”), ~10 fałszywych pozycji w Niepewne → krok 35a.
+- Propozycja commita: „Krok 35: długie pliki po kawałkach (chunks.py)”
+
+### Krok 35a. Redaktor scala notatki kawałków - ✅ (zgoda, poza planem)
+- Co zrobione: `decodagents/agents/editor.py` - `edit_chunks(entry, total_lines, chunk_notes, ctx, template)`: jedno wywołanie modelu przez `generate` składa notatkę pliku z notatek kawałków (bez kodu); `prompts/editor/system.md` + `user.md` (niczego nie gubić i nie dopisywać, jedna pozycja zamiast powtórzeń, pisać o pliku nie o kawałkach, Cel jednym akapitem, funkcja raz z pełnym zakresem, konkret wygrywa ze „poza kawałkiem”, z Niepewne usunąć wątpliwości wyjaśnione w innym kawałku); analityk woła redaktora zamiast `merge_notes`; `llm.agents.editor: medium`. `formats.merge_notes` i atrybut `scalanie` zostają, ale nieużywane.
+- Decyzja zatwierdzona przez użytkownika: scalanie przez model zamiast heurystyk w kodzie („nie chcę wątłych algorytmów, które będzie ciężko zrozumieć i utrzymać”; koszt tokenów akceptowalny).
+- Odstępstwa od planu: plan zakładał scalanie kodem (`merge_notes`) - zmienione decyzją użytkownika; nowy agent `editor`.
+- Testy: `test_analyst.py` - test długiego pliku przepisany (3 kawałki + 1 redaktor, prompt redaktora z notatkami kawałków i jednostkami, wynik redaktora z nagłówkiem z kodu, osobne zużycie `editor`); inżynier: 299 passed, 2 skipped.
+- Test użytkownika: `przetwarzanie.py` z `--kawalek 150` - 3 kawałki (3 poprawki formy) + redaktor bez poprawek: 8 wywołań, 92808/55593 tokenów. Ocena inżyniera (z kodem): notatka spójna, bez powtórzeń, wszystkie gałęzie i numery linii trafione, reguły rabatów zgodne z kodem. Zostały 2 artefakty cięcia: fałszywa uwaga „nagłówek sprawdzany po wczytaniu wszystkich wierszy” (w kodzie `break` w linii 126) i „nie widać inicjalizacji `wiersze_ok`/`wiersze_zle`” (linie 113-114). Osobny problem: maskowanie sekretów zamaskowało `ENV_PASSWORD = "ROBOT02_PASS"` (nazwa zmiennej, nie hasło) - stąd mylna pozycja w Niepewne.
+- Propozycja commita: „Krok 35a: redaktor scala notatki kawałków długiego pliku”
+
 ---
 
 ## Decyzje
@@ -120,3 +136,5 @@ Kroki 18-29 (faza D, zamknięta) wraz z ich decyzjami: `dev_log/raport_wykonania
 | 33 | Zasady w prompcie analityka: Czyta/Zapisuje tylko zasoby spoza programu, system tylko zewnętrzny, kryteria rodzaju błędu; punkty wejścia z powodem | bez doprecyzowania | tryb mieszany (po ocenie notatki) |
 | 34 | Wyjątek pliku łapany (poza Ctrl+C) i zapisany w `NoteOutcome`; zużycie scalane pod blokadą | przerwanie przebiegu; blokada w `invoke_text` | tryb mieszany |
 | 34a | Wspólne zasady formy w `prompts/zasady_formy.md` doklejane do każdego agenta; `Brak.` w pustych sekcjach opcjonalnych wpisuje kod; notatka JSON zostaje | tylko prompt; zakresy linii we wzorach; `scan.data` | zgoda |
+| 35 | `chunk_lines` 500; cięcie po granicach jednostek, bez granicy z zakładką 5 linii; bezpiecznik rozmiaru bez wywołania modelu | `chunk_lines` 300; zakładka w configu | tryb mieszany |
+| 35a | Notatki kawałków scala redaktor (model), nie kod | scalanie kodem z kluczami (`unikalne` po pierwszym polu); nagłówek pliku i zasady w promptach kawałków | zgoda |

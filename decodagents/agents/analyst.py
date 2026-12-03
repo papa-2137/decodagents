@@ -222,15 +222,26 @@ def _analyze_chunks(
     code_lines: list[str],
     ranges: list[tuple[int, int]],
 ) -> _model.GenerateResult:
-    """Opisuje plik po kawałkach (po kolei, z celami poprzednich kawałków), a redaktor składa z nich jedną notatkę."""
+    """Opisuje plik po kawałkach, a redaktor składa z nich jedną notatkę.
+
+    Kawałek dostaje cel, czynności i błędy z notatek poprzednich kawałków (decyzja z kroku 35b):
+    zależność z dalszej części pliku (np. `break` w kawałku 1, skutek w kawałku 2) jest wtedy
+    widoczna bez powtarzania kodu.
+    """
     results = []
-    goals = []
+    earlier = []
     for number, (first, last) in enumerate(ranges, start=1):
-        chunk = {"nr": number, "z": len(ranges), "od": first, "do": last, "wszystkich": len(code_lines), "wczesniej": list(goals)}
+        chunk = {"nr": number, "z": len(ranges), "od": first, "do": last, "wszystkich": len(code_lines), "wczesniej": list(earlier)}
         target = f"{entry.path} [kawałek {number}/{len(ranges)}, linie {first}-{last}]"
         result = _ask(project_map, entry, project_plan, ctx, template, "\n".join(code_lines[first - 1:last]), chunk, target)
         results.append(result)
-        goals.append(f"linie {first}-{last}: {_formats.section_text(result.text, template, 'cel') or 'brak celu'}")
+        earlier.append({
+            "od": first,
+            "do": last,
+            "cel": _formats.section_text(result.text, template, "cel") or _NO_VALUE,
+            "czynnosci": _formats.section_text(result.text, template, "czynnosci") or _NO_VALUE,
+            "bledy": _formats.section_text(result.text, template, "bledy") or _NO_VALUE,
+        })
     chunk_notes = [
         {"nr": number, "od": first, "do": last, "tekst": result.text.strip()}
         for number, ((first, last), result) in enumerate(zip(ranges, results), start=1)
@@ -249,7 +260,7 @@ def analyze_file(
     """Pisze notatkę jednego pliku: prompt z kodem i kontekstem → `generate` z kontrolą formy dla roli → nagłówek z kodu.
 
     Plik dłuższy niż `analysis.chunk_lines` linii jest opisywany po kawałkach (`chunks.split_ranges`,
-    numery linii bezwzględne, cele poprzednich kawałków w prompcie), a jedną notatkę
+    numery linii bezwzględne, cel, czynności i błędy poprzednich kawałków w prompcie), a jedną notatkę
     z notatek kawałków składa redaktor (`agents/editor.py`, decyzja z kroku 35a).
 
     Po co: jedna notatka, którą da się wywołać bez grafu (próbnik, testy) i z grafu (krok 34).
