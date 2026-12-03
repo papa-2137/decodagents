@@ -5,6 +5,7 @@ import re
 
 import pytest
 
+import decodagents.model as _model
 import decodagents.progress as _progress
 
 
@@ -113,3 +114,60 @@ def test_error_writes_summary_line_and_traceback(
     assert lines[1].startswith("Traceback")
     assert any("_raise_value_error" in line for line in lines)
     assert lines[-1] == "ValueError: zły plik"
+
+
+# --- Zużycie modeli ---
+
+def _usage() -> dict:
+    """Zwraca zużycie dwóch agentów na dwóch modelach."""
+    planner = _model.UsageStats(model="model-a")
+    _progress.record_call(planner, 1000, 2_000_000, 500_000, 3.0)
+    analyst = _model.UsageStats(model="model-b")
+    _progress.record_call(analyst, 4000, 1_000_000, 1_000_000, 5.5)
+    _progress.record_call(analyst, 2500, 1_000_000, 0, 1.0)
+    usage = {"planner": planner, "analyst": analyst}
+    return usage
+
+
+def test_record_call_accumulates_and_keeps_largest_prompt() -> None:
+    """Kolejne wywołania sumują się, a największy prompt jest maksimum."""
+    analyst = _usage()["analyst"]
+
+    assert analyst.calls == 2
+    assert analyst.input_tokens == 2_000_000
+    assert analyst.output_tokens == 1_000_000
+    assert analyst.seconds == 6.5
+    assert analyst.largest_prompt_chars == 4000
+
+
+def test_usage_markdown_computes_cost_and_total() -> None:
+    """Tabela ma wiersz na agenta z kosztem według cennika i wiersz sumy."""
+    pricing = {
+        "model-a": _model.Pricing(input_per_mtok=1.0, output_per_mtok=4.0),
+        "model-b": _model.Pricing(input_per_mtok=3.0, output_per_mtok=15.0),
+    }
+
+    text = _progress.usage_markdown(_usage(), pricing)
+
+    assert text.startswith("# Zużycie modeli")
+    assert "| planner | model-a | 1 | 2000000 | 500000 | 3.0 | 1000 | 4.0000 |" in text
+    assert "| analyst | model-b | 2 | 2000000 | 1000000 | 6.5 | 4000 | 21.0000 |" in text
+    assert "| **razem** |  | 3 | 4000000 | 1500000 | 9.5 | 4000 | 25.0000 |" in text
+
+
+def test_usage_without_pricing_shows_unknown_cost() -> None:
+    """Model bez wpisu w cenniku ma koszt `-`, a suma kosztu też jest nieznana."""
+    pricing = {"model-a": _model.Pricing(input_per_mtok=1.0, output_per_mtok=4.0)}
+
+    text = _progress.usage_markdown(_usage(), pricing)
+    line = _progress.usage_total_line(_usage(), pricing)
+
+    assert "| analyst | model-b | 2 | 2000000 | 1000000 | 6.5 | 4000 | - |" in text
+    assert line == "zużycie: 3 wywołań modelu, tokeny wej./wyj. 4000000/1500000, czas modeli 9.5 s, koszt -"
+
+
+def test_usage_markdown_without_calls() -> None:
+    """Przebieg bez wywołań modelu daje krótką informację zamiast pustej tabeli."""
+    text = _progress.usage_markdown({}, {})
+
+    assert "Brak wywołań modelu" in text

@@ -211,3 +211,18 @@ def test_library_error_becomes_llm_error() -> None:
     assert "ConnectionError" in message
     assert "odmowa połączenia" in message
     assert "błąd ConnectionError" in log_lines[0]
+
+
+# --- Zużycie ---
+
+def test_invoke_text_records_usage_of_every_response() -> None:
+    """Każda odpowiedź modelu (także pusta przed ponowieniem) jest doliczana do zużycia."""
+    model = _fakes.FakeChatModel(responses=["", "x" * 400])
+    usage = _model.UsageStats(model="model-testowy")
+
+    _llm.invoke_text(model, _messages(), [].append, "raport.py", usage)
+
+    assert usage.calls == 2
+    assert usage.output_tokens == 100
+    assert usage.largest_prompt_chars == len("Jesteś analitykiem.") + len("Opisz plik.")
+

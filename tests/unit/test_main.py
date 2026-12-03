@@ -45,6 +45,8 @@ def test_run_creates_output_with_marker_and_log(
     assert "main: start" in log
     assert f"projekt: {project}" in log
     assert "gotowe" in log
+    assert "zużycie: 0 wywołań modelu" in log
+    assert os.path.isfile(os.path.join(output_dir, "_robocze", "zuzycie.md"))
 
 
 def test_wyniki_option_writes_outside_project(

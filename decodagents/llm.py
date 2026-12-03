@@ -17,6 +17,7 @@ from langchain_core.messages import BaseMessage
 from langchain_openai import ChatOpenAI
 
 import decodagents.model as _model
+import decodagents.progress as _progress
 
 
 # --- Błędy ---
@@ -105,14 +106,14 @@ def _message_text(
 def _call_line(
     target: str,
     prompt_chars: int,
-    usage: dict,
+    tokens: dict,
     finish_reason: str,
     attempt: int,
     seconds: float,
 ) -> str:
     """Składa linię logu o jednym wywołaniu modelu."""
-    tokens_in = usage.get("input_tokens", "?")
-    tokens_out = usage.get("output_tokens", "?")
+    tokens_in = tokens.get("input_tokens", "?")
+    tokens_out = tokens.get("output_tokens", "?")
     line = (
         f"{target}: model - próba {attempt}, prompt {prompt_chars} zn., "
         f"tokeny wej./wyj. {tokens_in}/{tokens_out}, finish_reason={finish_reason}, {seconds:.1f} s"
@@ -123,14 +124,14 @@ def _call_line(
 def _truncated_error(
     target: str,
     text: str,
-    usage: dict,
+    tokens: dict,
     finish_reason: str,
 ) -> LlmError:
     """Zwraca błąd uciętej odpowiedzi z końcówką tekstu i podpowiedzią."""
     tail = text[-300:]
     error = LlmError(
         f"{target}: odpowiedź modelu ucięta na limicie (finish_reason={finish_reason}, "
-        f"tokeny wyjścia: {usage.get('output_tokens', '?')}). Zwiększ max_tokens w profilu modelu "
+        f"tokeny wyjścia: {tokens.get('output_tokens', '?')}). Zwiększ max_tokens w profilu modelu "
         f"w config.yaml albo zmniejsz zadanie. Końcówka odpowiedzi: ...{tail}"
     )
     return error
@@ -141,6 +142,7 @@ def invoke_text(
     messages: list[BaseMessage],
     log: Callable[[str], None],
     target: str,
+    usage: _model.UsageStats | None = None,
 ) -> str:
     """Wywołuje model i zwraca tekst odpowiedzi albo rzuca `LlmError` z czytelnym opisem.
 
@@ -152,7 +154,8 @@ def invoke_text(
     ani wyjątków biblioteki; log pozwala zdiagnozować każde wywołanie po fakcie.
 
     Uwaga: `target` to krótki opis celu wywołania (np. ścieżka analizowanego pliku);
-    nazwę agenta dokłada funkcja `log` (etap w logu przebiegu).
+    nazwę agenta dokłada funkcja `log` (etap w logu przebiegu). Gdy podano `usage`, każda
+    odpowiedź modelu (także pusta i ucięta) jest doliczana do zużycia agenta.
     """
     prompt_chars = sum(len(_message_text(message)) for message in messages)
     finish_reason = "brak"
@@ -165,10 +168,15 @@ def invoke_text(
             raise LlmError(f"{target}: błąd wywołania modelu - {type(error).__name__}: {error}") from error
         text = _message_text(response)
         finish_reason = str(response.response_metadata.get("finish_reason", "brak"))
-        usage = dict(response.usage_metadata or {})
-        log(_call_line(target, prompt_chars, usage, finish_reason, attempt, time.monotonic() - started))
+        tokens = dict(response.usage_metadata or {})
+        seconds = time.monotonic() - started
+        log(_call_line(target, prompt_chars, tokens, finish_reason, attempt, seconds))
+        if usage is not None:
+            _progress.record_call(
+                usage, prompt_chars, tokens.get("input_tokens", 0), tokens.get("output_tokens", 0), seconds
+            )
         if finish_reason in ("length", "max_tokens"):
-            raise _truncated_error(target, text, usage, finish_reason)
+            raise _truncated_error(target, text, tokens, finish_reason)
         if text.strip():
             return text
     raise LlmError(f"{target}: model dwa razy zwrócił pustą odpowiedź (finish_reason={finish_reason}).")

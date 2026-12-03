@@ -8,7 +8,7 @@
 | Faza | Status |
 |---|---|
 | A - Fundament (kroki 1-6) | ✅ |
-| B - Dostęp do modelu (7-10) | 🟡 |
+| B - Dostęp do modelu (7-10) | ✅ |
 | C - Formaty, wiedza i prompty (11-17) | ⬜ |
 | D - Mapa projektu bez modelu (18-29) | ⬜ |
 | E - Notatki (30-40) | ⬜ |
@@ -17,11 +17,11 @@
 | H - Rozszerzalność i dokumentacja (52-55) | ⬜ |
 | I - Miasto (56-60) | ⬜ |
 
-Kamienie milowe: M1 szkielet (krok 6) ✅ · M2 model (10) ⬜ · M3 formaty, wiedza, prompty (17) ⬜ · M4 mapa robotów 01-03 (29) ⬜ · M5 notatki (40) ⬜ · M6 poziomy 0-1 (45) ⬜ · M7 komplet wyników i decyzja o poziomie 2 (51) ⬜ · M8 rozszerzalność i dokumentacja (55) ⬜ · M9 miasto i ocena zespołu (60) ⬜
+Kamienie milowe: M1 szkielet (krok 6) ✅ · M2 model (10) ✅ · M3 formaty, wiedza, prompty (17) ⬜ · M4 mapa robotów 01-03 (29) ⬜ · M5 notatki (40) ⬜ · M6 poziomy 0-1 (45) ⬜ · M7 komplet wyników i decyzja o poziomie 2 (51) ⬜ · M8 rozszerzalność i dokumentacja (55) ⬜ · M9 miasto i ocena zespołu (60) ⬜
 
 Otwarte sprawy z `plan.md`, sekcja 11: O1 ⬜ · O2 ⬜ · O3 ⬜ · O4 ⬜ · O5 ✅ (`@dataclass`, decyzja przed krokiem 1) · O6 ⬜
 
-Stan testów po ostatnim kroku: `python -m pytest tests/unit` → 56 passed (krok 8; ostrzeżenia `DeprecationWarning` z pluginu `langsmith` - zostawione)
+Stan testów po ostatnim kroku: `python -m pytest tests/unit` → 67 passed (krok 10; ostrzeżenia `DeprecationWarning` z pluginu `langsmith` - zostawione)
 
 ---
 
@@ -112,6 +112,22 @@ Odpowiedzi użytkownika na pytania inżyniera po lekturze dokumentów (2026-12-0
 - Test użytkownika: `python -m pytest tests/unit -v` → 56 passed - OK.
 - Propozycja commita: „Krok 8: llm.py - fabryka modeli i invoke_text, udawany model do testów”
 
+### Krok 9. `tests/probe_llm.py` - ✅
+- Co zrobione: `tests/probe_llm.py` (`python -m tests.probe_llm --profile <nazwa>`, domyślnie `small`, `--config` opcjonalny) - trzy sprawdzenia przez `invoke_text`: proste wywołanie, system + user (oczekiwane „Warszawa”), długi Markdown według szablonu (4 nagłówki, 40 pozycji, brak ucięcia); linia z tokenami, `finish_reason` i czasem na każde wywołanie; wyniki `[OK]`/`[BŁĄD]`, podsumowanie, podpowiedź przy błędzie; kod wyjścia 0/1. `run_checks(model, log)` - publiczna lista sprawdzeń.
+- Warianty przyjęte bez zgody: wypisywane tylko nazwy zmiennych środowiskowych (adres traktowany jak sekret); odpowiedź w bloku ``` jako uwaga, nie błąd (wskazówka dla kroku 31); błąd jednego sprawdzenia nie przerywa pozostałych; test jednostkowy listy sprawdzeń na udawanym modelu.
+- Odstępstwa od planu: dodany test `tests/unit/test_probe_llm.py` (plan nie przewidywał testów diagnostyki - zawiera logikę kontroli formy).
+- Testy: `tests/unit/test_probe_llm.py` - 3 testy; inżynier: 59 passed; ścieżki błędów (nieznany profil, brak zmiennej, brak połączenia) sprawdzone ręcznie.
+- Test użytkownika: pytest 59 passed; probe na Kwadracie - OK (szczegóły czasów i tokenów nieprzesłane).
+- Propozycja commita: „Krok 9: tests/probe_llm.py - diagnostyka modelu”
+
+### Krok 10. Zużycie tokenów i koszt - ✅
+- Co zrobione: `model.py` - `UsageStats` (model, wywołania, tokeny wej./wyj., czas, największy prompt) i `Pricing` (cena za milion tokenów wej./wyj.); `Config.pricing` (domyślnie puste). `config.py`/`config.yaml` - opcjonalna sekcja `pricing` (klucz = nazwa modelu z profilu; zera dla modeli Kwadratu, zakomentowana linia dla modelu miejskiego). `llm.py` - `invoke_text(..., usage=None)` dolicza każdą odpowiedź (także pustą i uciętą). `progress.py` - `record_call`, `usage_markdown` (tabela z wierszem „razem”), `usage_total_line`. `main.py` - na końcu każdego przebiegu (także nieudanego) zapis `_robocze/zuzycie.md` i linia `zużycie: ...` w logu; słownik zużycia wypełnią agenci od kroku 30. `probe_llm` pokazuje zużycie.
+- Warianty przyjęte bez zgody: zużycie w `progress.py` (nie osobny `usage.py`); koszt `-` gdy model bez ceny (suma też `-`); 4 miejsca po przecinku, bez waluty; `zuzycie.md` zapisywany także po błędzie; `zuzycie.md` składany kodem, bez szablonu w `formaty/` (plik roboczy).
+- Odstępstwa od planu: brak.
+- Testy: `test_progress.py` +4, `test_config.py` +3, `test_llm.py` +1; `test_main.py` i `test_probe_llm.py` rozszerzone; inżynier i użytkownik: 67 passed.
+- Test użytkownika: pytest 67 passed; `main.py` na robocie 02 → `zuzycie.md` („Brak wywołań modelu”), linia zużycia w logu; probe `small` (claude-haiku-5-5): 3/3 OK, tokeny wej./wyj. 302/3231, czas modeli 14.3 s (długi Markdown: 220/3209 tokenów, 13.3 s, 4290 znaków, forma zgodna z szablonem). Punkt odniesienia: ok. 240 tokenów/s generowania. Uwaga: `Get-Content` w PowerShellu 5 pokazuje polskie znaki z `zuzycie.md` jako mojibake (odczyt UTF-8 bez BOM jako ANSI) - plik jest poprawny, to tylko wyświetlanie.
+- Propozycja commita: „Krok 10: zużycie tokenów i koszt (M2)”
+
 ---
 
 ## Decyzje
@@ -149,3 +165,11 @@ Odpowiedzi użytkownika na pytania inżyniera po lekturze dokumentów (2026-12-0
 | 8 | `finish_reason` `length` i `max_tokens` jako ucięcie | tylko `length` | tryb mieszany |
 | 8 | Agent w logu przez funkcję `log`, nie parametr `invoke_text` | parametr `agent` | tryb mieszany |
 | 8 | Bez własnych ponowień przy błędach sieci (`ChatOpenAI.max_retries`) | pętla ponowień w `invoke_text` | tryb mieszany |
+| 9 | Diagnostyka wypisuje tylko nazwy zmiennych, nie adres | wypisywanie adresu endpointu | tryb mieszany |
+| 9 | Blok ``` w odpowiedzi jako uwaga; błąd sprawdzenia nie przerywa pozostałych | błąd; zatrzymanie na pierwszym | tryb mieszany |
+| 9 | Test jednostkowy `run_checks` na udawanym modelu | diagnostyka bez testów | tryb mieszany |
+| 10 | Zużycie zbiera `progress.py` (`record_call`, `usage_markdown`, `usage_total_line`) | osobny moduł `usage.py` | tryb mieszany |
+| 10 | Koszt `-` gdy modelu nie ma w `pricing`; suma też `-` | koszt 0 | tryb mieszany |
+| 10 | Koszt z 4 miejscami po przecinku, bez symbolu waluty | stała waluta | tryb mieszany |
+| 10 | `_robocze/zuzycie.md` zapisywany także po nieudanym przebiegu | zapis tylko po sukcesie | tryb mieszany |
+| 10 | `zuzycie.md` składany kodem, bez szablonu w `formaty/` | szablon w `formaty/` | tryb mieszany |

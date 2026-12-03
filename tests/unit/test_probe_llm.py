@@ -1,5 +1,6 @@
 """Testy sprawdzeń diagnostyki modelu (`tests/probe_llm.py`) - na udawanym modelu."""
 
+import decodagents.model as _model
 import tests.fakes as _fakes
 import tests.probe_llm as _probe
 
@@ -45,10 +46,13 @@ def test_all_checks_pass_on_correct_answers() -> None:
     """Poprawne odpowiedzi dają trzy sprawdzenia OK i po jednej linii logu na wywołanie."""
     log_lines = []
 
-    results = _probe.run_checks(_model_answering(40), log_lines.append)
+    usage = _model.UsageStats(model="model-testowy")
+
+    results = _probe.run_checks(_model_answering(40), log_lines.append, usage)
 
     assert [ok for _, ok, _ in results] == [True, True, True]
     assert len(log_lines) == 3
+    assert usage.calls == 3
 
 
 def test_too_few_entries_fail_markdown_check() -> None:

@@ -37,3 +37,10 @@ paths:
   prompts: prompts
   formats: formaty
   knowledge: wiedza
+
+# Ceny modeli za milion tokenów - opcjonalne; służą tylko do kosztu w _robocze/zuzycie.md.
+# Zera do uzupełnienia według cennika dostawcy. Klucz = nazwa modelu z profilu.
+pricing:
+  claude-haiku-5-5: { input_per_mtok: 0.0, output_per_mtok: 0.0 }
+  claude-sonnet-5-5: { input_per_mtok: 0.0, output_per_mtok: 0.0 }
+  # azure/genai4all/gpt-5-no-filter: { input_per_mtok: 0.0, output_per_mtok: 0.0 }

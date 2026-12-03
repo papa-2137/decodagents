@@ -140,6 +140,33 @@ def _build_paths(
     return paths
 
 
+def _check_number(
+    value: object,
+    where: str,
+) -> float:
+    """Zwraca wartość jako liczbę; tekst albo wartość logiczna daje `ConfigError`."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise ConfigError(f"{where}: oczekiwano liczby, a jest: {value!r}.")
+    number = float(value)
+    return number
+
+
+def _build_pricing(
+    data: object,
+) -> dict[str, _model.Pricing]:
+    """Sprawdza opcjonalną sekcję `pricing` (model → ceny za milion tokenów)."""
+    pricing = {}
+    for model_name, prices in _check_mapping(data, "pricing").items():
+        where = f"pricing.{model_name}"
+        prices = _check_mapping(prices, where)
+        _check_keys(prices, ["input_per_mtok", "output_per_mtok"], [], where)
+        pricing[model_name] = _model.Pricing(
+            input_per_mtok=_check_number(prices["input_per_mtok"], f"{where}.input_per_mtok"),
+            output_per_mtok=_check_number(prices["output_per_mtok"], f"{where}.output_per_mtok"),
+        )
+    return pricing
+
+
 # --- Wczytanie configu ---
 
 def load_config(
@@ -157,10 +184,11 @@ def load_config(
     config_dir = os.path.dirname(config_path)
     file_name = os.path.basename(config_path)
     data = _check_mapping(_read_yaml(config_path), file_name)
-    _check_keys(data, ["llm", "paths"], [], file_name)
+    _check_keys(data, ["llm", "paths"], ["pricing"], file_name)
     config = _model.Config(
         config_dir=config_dir,
         llm=_build_llm(data["llm"]),
         paths=_build_paths(data["paths"], config_dir),
+        pricing=_build_pricing(data.get("pricing", {})),
     )
     return config

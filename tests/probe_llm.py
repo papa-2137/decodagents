@@ -4,7 +4,8 @@ Istnieje, bo przejście Kwadrat → miasto zaczyna się od pytania „czy model 
 zanim uruchomimy przebieg za realne pieniądze. Trzy sprawdzenia: proste wywołanie,
 instrukcja systemowa + pytanie, długa odpowiedź Markdown według krótkiego szablonu
 (czy forma przetrwała i czy odpowiedź nie została ucięta). Każde wywołanie pokazuje
-tokeny, `finish_reason` i czas; na końcu podsumowanie OK/BŁĄD z podpowiedzią.
+tokeny, `finish_reason` i czas; na końcu łączne zużycie (z kosztem według `pricing`)
+i podsumowanie OK/BŁĄD z podpowiedzią.
 Nie jest testem jednostkowym - pytest go nie zbiera (nazwa nie zaczyna się od `test_`).
 Warstwa: narzędzie diagnostyczne.
 
@@ -23,6 +24,7 @@ from langchain_core.messages import HumanMessage, SystemMessage
 import decodagents.config as _config
 import decodagents.llm as _llm
 import decodagents.model as _model
+import decodagents.progress as _progress
 
 
 # --- Błędy ---
@@ -45,10 +47,11 @@ def _shorten(
 def _check_simple(
     model: BaseChatModel,
     log: Callable[[str], None],
+    usage: _model.UsageStats | None,
 ) -> tuple[bool, str]:
     """Sprawdza, czy model odpowiada na najprostsze pytanie."""
     messages = [HumanMessage(content="Odpowiedz jednym słowem: OK")]
-    text = _llm.invoke_text(model, messages, log, "proste wywołanie")
+    text = _llm.invoke_text(model, messages, log, "proste wywołanie", usage)
     result = (True, f"odpowiedź: {_shorten(text)}")
     return result
 
@@ -56,13 +59,14 @@ def _check_simple(
 def _check_system(
     model: BaseChatModel,
     log: Callable[[str], None],
+    usage: _model.UsageStats | None,
 ) -> tuple[bool, str]:
     """Sprawdza, czy model przyjmuje instrukcję systemową razem z pytaniem."""
     messages = [
         SystemMessage(content="Odpowiadasz wyłącznie po polsku, jednym krótkim zdaniem."),
         HumanMessage(content="Jakie miasto jest stolicą Polski?"),
     ]
-    text = _llm.invoke_text(model, messages, log, "system + user")
+    text = _llm.invoke_text(model, messages, log, "system + user", usage)
     ok = "warszaw" in text.lower()
     detail = f"odpowiedź: {_shorten(text)}"
     if not ok:
@@ -91,6 +95,7 @@ def _markdown_problems(
 def _check_markdown(
     model: BaseChatModel,
     log: Callable[[str], None],
+    usage: _model.UsageStats | None,
 ) -> tuple[bool, str]:
     """Sprawdza długą odpowiedź Markdown według szablonu: forma i brak ucięcia."""
     entries = 40
@@ -109,7 +114,7 @@ def _check_markdown(
             )
         ),
     ]
-    text = _llm.invoke_text(model, messages, log, "długi Markdown")
+    text = _llm.invoke_text(model, messages, log, "długi Markdown", usage)
     problems = _markdown_problems(text, headers, entries)
     if text.lstrip().startswith("```"):
         problems.append("odpowiedź opakowana w blok kodu ``` (do usuwania przy kontroli formy)")
@@ -122,12 +127,14 @@ def _check_markdown(
 def run_checks(
     model: BaseChatModel,
     log: Callable[[str], None],
+    usage: _model.UsageStats | None = None,
 ) -> list[tuple[str, bool, str]]:
     """Wykonuje wszystkie sprawdzenia modelu i zwraca listę (nazwa, czy OK, opis).
 
     Po co: jedno miejsce z listą sprawdzeń, które da się wywołać także na udawanym modelu.
 
-    Uwaga: błąd jednego sprawdzenia (`LlmError`) nie przerywa pozostałych.
+    Uwaga: błąd jednego sprawdzenia (`LlmError`) nie przerywa pozostałych. Gdy podano
+    `usage`, zużycie wszystkich wywołań jest do niego doliczane.
     """
     checks = [
         ("proste wywołanie", _check_simple),
@@ -137,7 +144,7 @@ def run_checks(
     results = []
     for name, check in checks:
         try:
-            ok, detail = check(model, log)
+            ok, detail = check(model, log, usage)
         except _llm.LlmError as error:
             ok, detail = False, str(error)
         results.append((name, ok, detail))
@@ -189,11 +196,13 @@ def _show_header(
 def _show_results(
     results: list[tuple[str, bool, str]],
     profile: _model.LlmProfile,
+    usage_line: str,
 ) -> None:
-    """Wypisuje wynik każdego sprawdzenia i podsumowanie z podpowiedzią przy błędzie."""
+    """Wypisuje wynik każdego sprawdzenia, zużycie i podsumowanie z podpowiedzią przy błędzie."""
     print("\nWyniki:")
     for name, ok, detail in results:
         print(f"  [{'OK' if ok else 'BŁĄD'}] {name}: {detail}")
+    print(f"\nZużycie - {usage_line}")
     passed = sum(1 for _, ok, _ in results if ok)
     if passed == len(results):
         print(f"\nPodsumowanie: OK ({passed}/{len(results)})")
@@ -228,8 +237,9 @@ def main(
         _show_error(str(error))
         return 1
     _show_header(profile)
-    results = run_checks(model, _show_line)
-    _show_results(results, profile)
+    usage = _model.UsageStats(model=profile.model)
+    results = run_checks(model, _show_line, usage)
+    _show_results(results, profile, _progress.usage_total_line({profile.name: usage}, config.pricing))
     exit_code = 0 if all(ok for _, ok, _ in results) else 1
     return exit_code
 

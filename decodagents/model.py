@@ -57,6 +57,19 @@ class PathsConfig:
 
 
 @dataclass
+class Pricing:
+    """Cena modelu za milion tokenów wejścia i wyjścia (sekcja `pricing` configu).
+
+    Po co: pozwala policzyć przybliżony koszt przebiegu w `zuzycie.md`.
+
+    Uwaga: waluta i aktualność cen są po stronie użytkownika (cennik dostawcy).
+    """
+
+    input_per_mtok: float
+    output_per_mtok: float
+
+
+@dataclass
 class Config:
     """Cała konfiguracja programu po wczytaniu i sprawdzeniu.
 
@@ -67,3 +80,22 @@ class Config:
     config_dir: str
     llm: LlmConfig
     paths: PathsConfig
+    pricing: dict[str, Pricing] = field(default_factory=dict)
+
+
+# --- Zużycie modeli ---
+
+@dataclass
+class UsageStats:
+    """Zużycie modelu przez jednego agenta: wywołania, tokeny, czas, największy prompt.
+
+    Po co: podstawa tabeli `zuzycie.md` i podsumowania w konsoli - wiadomo, ile kosztuje
+    i ile trwa każdy agent (decyzje o profilach i o egzaminatorze, O4).
+    """
+
+    model: str
+    calls: int = 0
+    input_tokens: int = 0
+    output_tokens: int = 0
+    seconds: float = 0.0
+    largest_prompt_chars: int = 0

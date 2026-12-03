@@ -1,7 +1,7 @@
 """Punkt wejścia decodagents uruchamiany z PowerShella.
 
 Istnieje jako spis treści programu: argumenty → config → katalog wyników → log →
-etapy przebiegu → podsumowanie. Błędy użytkownika (zły katalog projektu, zły config,
+etapy przebiegu → zużycie modeli i podsumowanie. Błędy użytkownika (zły katalog projektu, zły config,
 obcy katalog wyników) pokazuje jedną czytelną linią, bez tracebacku; traceback
 nieoczekiwanego błędu trafia do `_robocze/run_log.txt`.
 Warstwa: program - jedyne miejsce, które składa moduły rdzenia w całość.
@@ -90,14 +90,53 @@ def _run(
     output_dir: str,
     config_path: str,
     config: _model.Config,
+    usage: dict[str, _model.UsageStats],
 ) -> None:
-    """Wykonuje etapy przebiegu; na razie zapisuje tylko jego parametry."""
+    """Wykonuje etapy przebiegu; na razie zapisuje tylko jego parametry.
+
+    Uwaga: `usage` (agent → zużycie modelu) wypełniają agenci od kroku 30; tu jest tylko przekazywane.
+    """
     with run_log.stage("main"):
         run_log.write("main", f"projekt: {project}")
         run_log.write("main", f"config: {config_path}")
         run_log.write("main", f"wyniki: {output_dir}")
         agents = ", ".join(f"{agent}={profile}" for agent, profile in config.llm.agents.items())
         run_log.write("main", f"agenci: {agents}")
+
+
+def _run_safely(
+    run_log: _progress.RunLog,
+    project: str,
+    output_dir: str,
+    config_path: str,
+    config: _model.Config,
+    usage: dict[str, _model.UsageStats],
+) -> int:
+    """Wykonuje przebieg i zamienia jego wynik na kod wyjścia; błąd trafia do logu."""
+    try:
+        _run(run_log, project, output_dir, config_path, config, usage)
+    except KeyboardInterrupt:
+        run_log.write("main", "przerwano (Ctrl+C)")
+        exit_code = 130
+    except Exception as error:
+        run_log.error("main", error)
+        run_log.write("main", f"szczegóły w logu: {run_log.path}")
+        exit_code = 1
+    else:
+        run_log.write("main", f"gotowe - wyniki: {output_dir}")
+        exit_code = 0
+    return exit_code
+
+
+def _write_usage(
+    run_log: _progress.RunLog,
+    output_dir: str,
+    config: _model.Config,
+    usage: dict[str, _model.UsageStats],
+) -> None:
+    """Zapisuje `_robocze/zuzycie.md` i linię podsumowania zużycia w logu."""
+    _output.write_text(output_dir, "_robocze/zuzycie.md", _progress.usage_markdown(usage, config.pricing))
+    run_log.write("main", _progress.usage_total_line(usage, config.pricing))
 
 
 # --- Wyświetlanie ---
@@ -129,17 +168,10 @@ def main(
         _show_error(str(error))
         return 1
     run_log = _progress.RunLog(os.path.join(output_dir, "_robocze", "run_log.txt"))
-    try:
-        _run(run_log, project, output_dir, config_path, config)
-    except KeyboardInterrupt:
-        run_log.write("main", "przerwano (Ctrl+C)")
-        return 130
-    except Exception as error:
-        run_log.error("main", error)
-        run_log.write("main", f"szczegóły w logu: {run_log.path}")
-        return 1
-    run_log.write("main", f"gotowe - wyniki: {output_dir}")
-    return 0
+    usage: dict[str, _model.UsageStats] = {}
+    exit_code = _run_safely(run_log, project, output_dir, config_path, config, usage)
+    _write_usage(run_log, output_dir, config, usage)
+    return exit_code
 
 
 if __name__ == "__main__":

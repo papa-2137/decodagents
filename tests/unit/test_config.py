@@ -235,6 +235,46 @@ def test_unknown_key_is_reported(
     assert "Dozwolone klucze" in message
 
 
+# --- Cennik ---
+
+def test_pricing_is_optional_and_loaded(
+    tmp_path,
+) -> None:
+    """Bez sekcji `pricing` cennik jest pusty; z sekcją - ceny są liczbami."""
+    data = _valid_config_data()
+    without = _config.load_config(_write_config(os.path.join(str(tmp_path), "a"), data))
+    data["pricing"] = {"model-maly": {"input_per_mtok": 1, "output_per_mtok": 4.5}}
+
+    config = _config.load_config(_write_config(os.path.join(str(tmp_path), "b"), data))
+
+    assert without.pricing == {}
+    assert config.pricing["model-maly"].input_per_mtok == 1.0
+    assert config.pricing["model-maly"].output_per_mtok == 4.5
+
+
+@pytest.mark.parametrize(
+    "prices, expected",
+    [
+        ({"input_per_mtok": 1.0}, "output_per_mtok"),
+        ({"input_per_mtok": "drogo", "output_per_mtok": 1.0}, "input_per_mtok"),
+    ],
+)
+def test_bad_pricing_is_reported(
+    tmp_path,
+    prices,
+    expected,
+) -> None:
+    """Brak ceny albo cena, która nie jest liczbą, daje błąd z nazwą pola."""
+    data = _valid_config_data()
+    data["pricing"] = {"model-maly": prices}
+    path = _write_config(str(tmp_path), data)
+
+    message = _load_error(path)
+
+    assert "pricing.model-maly" in message
+    assert expected in message
+
+
 # --- Config z repo ---
 
 def test_repo_config_loads() -> None:
