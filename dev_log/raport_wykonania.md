@@ -21,7 +21,7 @@ Kamienie milowe: M1 szkielet (krok 6) ⬜ · M2 model (10) ⬜ · M3 formaty, wi
 
 Otwarte sprawy z `plan.md`, sekcja 11: O1 ⬜ · O2 ⬜ · O3 ⬜ · O4 ⬜ · O5 ✅ (`@dataclass`, decyzja przed krokiem 1) · O6 ⬜
 
-Stan testów po ostatnim kroku: `python -m pytest tests/unit` → 21 passed (krok 3)
+Stan testów po ostatnim kroku: `python -m pytest tests/unit` → 32 passed (krok 4)
 
 ---
 
@@ -72,6 +72,14 @@ Odpowiedzi użytkownika na pytania inżyniera po lekturze dokumentów (2026-12-0
 - Test użytkownika: `python -m pytest tests/unit -v` → 21 passed; styl testów zaakceptowany - OK.
 - Propozycja commita: „Krok 3: config.yaml, config.py i model.py (@dataclass) z testami”
 
+### Krok 4. Katalog wyników: `output.py` - ✅
+- Co zrobione: `decodagents/output.py` - `prepare_output_dir(path)` (nowy lub pusty katalog dostaje znacznik `.decodagents_output`; katalog ze znacznikiem czyszczony, znacznik zostaje; katalog z zawartością bez znacznika albo plik w tym miejscu → `OutputError`, nic nie kasujemy; prawo zapisu sprawdzane zapisem znacznika przed czyszczeniem), `write_text(output_dir, relative_path, text)` (UTF-8, końce linii `\n`, tworzenie podkatalogów, odmowa dla `..`, ścieżki bezwzględnej i samego katalogu), `OutputError`, `MARKER_FILE`.
+- Warianty przyjęte bez zgody: `write_text` z parametrem `output_dir` zamiast klasy; pusty istniejący katalog przejmowany; końce linii zawsze `\n`; błąd czyszczenia (plik otwarty w innym programie) → `OutputError` z podpowiedzią.
+- Odstępstwa od planu: brak. Brak prawa zapisu nie jest testowany wprost (na Windows `chmod` nie blokuje zapisu w katalogu) - test katalogu, którego nie da się utworzyć, pokrywa zamianę `OSError` → `OutputError`.
+- Testy: `tests/unit/test_output.py` - 9 funkcji, 11 testów; inżynier: 32 passed.
+- Test użytkownika: `python -m pytest tests/unit -v` → 32 passed - OK.
+- Propozycja commita: „Krok 4: output.py - katalog wyników ze znacznikiem i bezpieczny zapis”. Od kroku 4 inżynier podaje gotowy blok `git add -A` / `git commit` do skopiowania (prośba użytkownika).
+
 ---
 
 ## Decyzje
@@ -94,3 +102,7 @@ Odpowiedzi użytkownika na pytania inżyniera po lekturze dokumentów (2026-12-0
 | 3 | Testy w `tmp_path` + test `config.yaml` z repo | bez testu configu z repo | zgoda |
 | 3 | Brak pliku i błąd YAML jako `ConfigError`; sekcja niebędąca słownikiem → `ConfigError` | wyjątki biblioteki / `AttributeError` | tryb mieszany |
 | 3 | Reguła 8 także w funkcjach testowych | testy w jednej linii | tryb mieszany |
+| 4 | `write_text(output_dir, ...)` - zwykłe funkcje | klasa `Output` z metodami | tryb mieszany |
+| 4 | Pusty istniejący katalog wyników przejmowany (znacznik) | błąd dla każdego katalogu bez znacznika | tryb mieszany |
+| 4 | Końce linii w wynikach zawsze `\n` | końce linii systemu | tryb mieszany |
+| 4 | Gotowe polecenia commita do skopiowania po każdym kroku | sama treść commita | zgoda (prośba użytkownika) |
