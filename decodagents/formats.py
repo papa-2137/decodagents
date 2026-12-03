@@ -681,18 +681,20 @@ def fill_line(
     section: _model.TemplateSection,
     fields: dict[str, object],
     pattern_index: int = 0,
+    sub: bool = False,
 ) -> str:
-    """Składa linię pozycji sekcji ze wzoru szablonu i wartości pól.
+    """Składa linię pozycji sekcji (albo linię podrzędną, `sub=True`) ze wzoru szablonu i wartości pól.
 
     Po co: pliki zbiorcze pisze kod, a składnię linii zna tylko szablon - kod podaje
     same wartości pól (nazwy pól są w szablonie).
 
     Uwaga: pole `<x:lista>` przyjmuje listę napisów (dla wzoru elementu z jednym polem)
     albo słowników pól elementu; pusta lista daje `brak`. Brak wartości pola to `KeyError`.
+    Linia podrzędna dostaje wcięcie trzech spacji.
     """
-    pattern = section.patterns[pattern_index]
+    pattern = (section.sub_patterns if sub else section.patterns)[pattern_index]
     values = {name: _fill_value(fields[name], kind, section.list_item_pattern) for name, kind in _placeholders(pattern)}
-    line = _fill_pattern(pattern, values)
+    line = ("   " if sub else "") + _fill_pattern(pattern, values)
     return line
 
 

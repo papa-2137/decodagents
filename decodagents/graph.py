@@ -4,8 +4,9 @@ Istnieje jako jedno miejsce, w którym widać kolejność etapów przebiegu. Ka�
 jest cienką nakładką na czystą funkcję (reguła 2 w `AGENTS.md`): funkcję da się wywołać
 i przetestować bez grafu. Na razie: `scan` → `planner` → `analyst` (jeden na plik, przez
 `Send`, równolegle) → recenzja i poprawki w pętli (`reviewer`, `fixer`, z limitem
-`analysis.review_rounds`) → koniec; przy `--tylko-skan` przebieg kończy się po `scan`,
-przy `--od-notatek` po `scan` idzie `load_notes` (plan i notatki z poprzedniego przebiegu).
+`analysis.review_rounds`) → agregaty z notatek (`aggregates`) → koniec; przy `--tylko-skan`
+przebieg kończy się po `scan`, przy `--od-notatek` po `scan` idzie `load_notes` (plan
+i notatki z poprzedniego przebiegu), a po nim agregaty.
 Warstwa: graf, uruchamiany przez `main.py`.
 """
 
@@ -16,6 +17,7 @@ from langgraph.graph.state import CompiledStateGraph
 from langgraph.runtime import Runtime
 from langgraph.types import Send
 
+import decodagents.aggregates as _aggregates
 import decodagents.agents.analyst as _analyst
 import decodagents.agents.planner as _planner
 import decodagents.agents.reviewer as _reviewer
@@ -87,7 +89,7 @@ def _to_analysts(
         Send("analyst", {"project_map": state["project_map"], "plan": state["plan"], "entry": entry})
         for entry in _planner.note_files(state["project_map"])
     ]
-    targets = tasks or END
+    targets = tasks or "aggregates"
     return targets
 
 
@@ -114,18 +116,18 @@ def _to_reviewers(
     state: _state.RunState,
     runtime: Runtime[_context.RunContext],
 ) -> list[Send] | str:
-    """Rozsyła do recenzji notatki jeszcze niezrecenzowane (nowe albo poprawione); bez recenzji (`review_rounds: 0`) - koniec.
+    """Rozsyła do recenzji notatki jeszcze niezrecenzowane (nowe albo poprawione); bez recenzji (`review_rounds: 0`) albo bez notatek do recenzji - agregaty.
 
     Uwaga: pliki opisane po kawałkach też są recenzowane (recenzent widzi cały kod), a ich
     poprawkę robi redaktor (krok 40a).
     """
     if runtime.context.config.analysis.review_rounds == 0:
-        return END
+        return "aggregates"
     outcomes = [
         outcome for outcome in state.get("notes", {}).values()
         if outcome.note and not outcome.reviewed
     ]
-    targets = [_review_task(state, "reviewer", outcome) for outcome in outcomes] or END
+    targets = [_review_task(state, "reviewer", outcome) for outcome in outcomes] or "aggregates"
     return targets
 
 
@@ -133,10 +135,10 @@ def _to_fixes(
     state: _state.RunState,
     runtime: Runtime[_context.RunContext],
 ) -> list[Send] | str:
-    """Rozsyła do poprawki notatki z uwagami, które nie wyczerpały limitu `analysis.review_rounds`; inaczej koniec."""
+    """Rozsyła do poprawki notatki z uwagami, które nie wyczerpały limitu `analysis.review_rounds`; inaczej agregaty."""
     limit = runtime.context.config.analysis.review_rounds
     outcomes = [outcome for outcome in state.get("notes", {}).values() if outcome.remarks and outcome.fixes < limit]
-    targets = [_review_task(state, "fixer", outcome) for outcome in outcomes] or END
+    targets = [_review_task(state, "fixer", outcome) for outcome in outcomes] or "aggregates"
     return targets
 
 
@@ -162,15 +164,17 @@ def build_graph() -> CompiledStateGraph:
     builder.add_node("reviewer", _reviewer.reviewer_node, input_schema=_state.ReviewTask)
     builder.add_node("reviews_done", _wait)
     builder.add_node("fixer", _analyst.fixer_node, input_schema=_state.ReviewTask)
+    builder.add_node("aggregates", _aggregates.aggregates_node)
     builder.add_edge(START, "scan")
     builder.add_conditional_edges("scan", _after_scan, {"koniec": END, "planner": "planner", "load_notes": "load_notes"})
-    builder.add_edge("load_notes", END)
-    builder.add_conditional_edges("planner", _to_analysts, ["analyst", END])
+    builder.add_edge("load_notes", "aggregates")
+    builder.add_conditional_edges("planner", _to_analysts, ["analyst", "aggregates"])
     builder.add_edge("analyst", "notes_done")
-    builder.add_conditional_edges("notes_done", _to_reviewers, ["reviewer", END])
+    builder.add_conditional_edges("notes_done", _to_reviewers, ["reviewer", "aggregates"])
     builder.add_edge("reviewer", "reviews_done")
-    builder.add_conditional_edges("reviews_done", _to_fixes, ["fixer", END])
+    builder.add_conditional_edges("reviews_done", _to_fixes, ["fixer", "aggregates"])
     builder.add_edge("fixer", "notes_done")
+    builder.add_edge("aggregates", END)
     graph = builder.compile()
     return graph
 
