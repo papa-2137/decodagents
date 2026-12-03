@@ -13,7 +13,7 @@
 | D - Mapa projektu bez modelu (18-29) | ✅ |
 | E - Notatki (30-40) | ✅ |
 | F - Mapa i agregaty (41-45) | 🟡 |
-| G - Przebiegi, synteza i pytania (46-51) | ⬜ |
+| G - Przebiegi, synteza i pytania (46-51) | 🟡 |
 | H - Rozszerzalność i dokumentacja (52-55) | ⬜ |
 | I - Miasto (56-60) | ⬜ |
 
@@ -21,7 +21,7 @@ Kamienie milowe: M1 szkielet (krok 6) ✅ · M2 model (10) ✅ · M3 formaty, wi
 
 Otwarte sprawy z `plan.md`, sekcja 11: O1 ⬜ · O2 ✅ (`AGENTS.md`, krok 44) · O3 ✅ (bez diagramów, dane przejść, krok 45) · O4 ⬜ · O5 ✅ (`@dataclass`, decyzja przed krokiem 1) · O6 ✅ (`roboforge.md` zatwierdzony w kroku 15)
 
-Stan testów po ostatnim kroku: `python -m pytest tests/unit` → 355 passed, 2 skipped (krok 45; ostrzeżenia `DeprecationWarning` z pluginu `langsmith` - zostawione)
+Stan testów po ostatnim kroku: `python -m pytest tests/unit` → 374 passed, 2 skipped (krok 47; ostrzeżenia `DeprecationWarning` z pluginu `langsmith` - zostawione)
 
 ---
 
@@ -93,6 +93,24 @@ Kroki 30-40 z krokami dodatkowymi 34a, 35a, 35b, 37a, 40a (faza E, zamknięta) w
 - Test użytkownika: pytest 354 passed, 2 skipped (przed rozszerzeniem przejść); `--od-notatek` na robotach 03 i 02 - szkielety `przebieg_frameworku.md` i `przebieg_transakcji.md` (robot 03: 5 etapów, systemy CRM/OMNI, 5 plików i 37 błędów w zasięgu transakcji) oraz `przebieg.md` (robot 02: `przygotuj_dane.bat` → `run.bat` → `przetwarzanie.py` → `raport.py`, 27 błędów). Test ręczny poziomów 0-1 w kilocode (M6) - w toku.
 - Propozycja commita: „Krok 45: szkielety przebiegów i przejścia frameworka (flows.py)”
 
+### Krok 46. Opis przebiegu frameworka - ✅ (zgoda)
+- Co zrobione: `decodagents/agents/flow_writer.py` - `note_excerpts` (fragmenty notatek plików o zasięgu przebieg/oba: sekcje po kluczach `cel`, `czynnosci`, `bledy`, `systemy`), `check_stage_descriptions` (opisy etapów z tymi samymi numerami i nazwami co etapy szkieletu, w tej kolejności), `framework_flow` (prompt: szkielet, fragmenty, plik wiedzy frameworka, błędy z zasięgu, lista etapów; `generate` z szablonem samych sekcji modelu i kontrolą etapów; plik składany ze szkieletu `formats.merge_model_sections`), `write_flows` (gotowy `przebieg_frameworku.md` w katalogu głównym wyników; błąd modelu - `BRAK PRZEBIEGU` w logu, bez pliku; robot bez frameworka - bez wywołania), `flow_writer_node`. `formats.model_part`, `formats.merge_model_sections`. `prompts/flow_writer/` (opis etapu - co robi robot, nie framework; odsyłacze `[plik](notatka)`; fakty z wiedzy oznaczone). Graf: `flows → flow_writer → team_prompt`. `flows.SKELETON_DIR` publiczne.
+- Decyzje zatwierdzone przez użytkownika: 1A (model pisze tylko swoje sekcje, kod składa plik - etapy i przejścia nietknięte z założenia), 2A (fragmenty notatek zamiast pełnych, bez `dane.md`), kontrola numerów i nazw etapów, wynik w katalogu głównym.
+- Warianty przyjęte bez zgody: w trybie `--od-notatek` autor przebiegu działa (jedno wywołanie na robota).
+- Odstępstwa od planu: wejście bez `dane.md` (Czyta/Zapisuje są w czynnościach notatek).
+- Testy: `tests/unit/test_flow_writer.py` - 5 (fragmenty po zasięgu i sekcjach, kontrola etapów, poprawka po złej nazwie etapu przy nietkniętym szkielecie, zapis i pominięcie robota bez frameworka, błąd modelu); `test_formats.py` +1 (składanie pliku mieszanego, sekcja kodu z odpowiedzi modelu pomijana); `test_graph.py` - węzeł `flow_writer`, `przebieg_frameworku.md` po przebiegu, w `--od-notatek` jedyne wywołanie to autor przebiegu; inżynier: 361 passed, 2 skipped.
+- Test użytkownika: pytest 361 passed, 2 skipped; `--od-notatek` na robotach 03 i 01 - po 1 wywołaniu (20359/5263 i 18395/4020 tokenów, 33 s i 25 s), bez poprawek formy, `index.md` z 6 plikami wyniku. Ocena inżyniera (z notatkami i kodem robota 01): opisy etapów mówią, co robi robot (logowanie OMNI i `/health` CRM, odczyt CSV/XLSX z limitem, wyszukanie klienta i PATCH; formularz po etykietach, saldo ParaBank dopisywane po zapisie przed wylogowaniem), z odsyłaczami do notatek i oznaczeniem faktów z wiedzy frameworka; „Ponowienia i błędy” rozdziela reakcję frameworka, błędy biznesowe, techniczne i kończące uruchomienie, wychwytuje niespójność (422 z CRM opisany jako biznesowy, a zgłaszany `RuntimeError`). Drobiazgi: brak zamykającego apostrofu przy `config.yml` w robocie 01; lista zagnieżdżona w sekcji bez wzoru.
+- Propozycja commita: „Krok 46: opis przebiegu frameworka (flow_writer)”
+
+### Krok 47. Opis przebiegu transakcji - ✅ (zgoda)
+- Co zrobione: `agents/flow_writer.py` - `check_transitions` (graf `Przejścia`: kroki numerowane od 1 bez luk, węzły krawędzi to numery kroków albo `start`/`koniec`, dokładnie jedna krawędź ze `start`, nic do `start` i nic z `koniec`, każdy krok ma wyjście, co najmniej jedna krawędź do `koniec`; problemy wracają do modelu jako prośba o poprawkę), `transaction_flow` (prompt `prompts/flow_writer_transakcja/`, model i zużycie `flow_writer`; wejście: szkielet, fragmenty notatek o zasięgu transakcja/oba, plik wiedzy frameworka, błędy z tego zasięgu; plik składany ze szkieletu). `write_flows` pisze `przebieg_frameworku.md` i `przebieg_transakcji.md` niezależnie (błąd jednego nie blokuje drugiego). `formaty/przebieg_transakcji.md`: `Przejścia` wymagane. Opis w `plan_kroki.md` (krok 47) i `formaty/README.md`.
+- Decyzje zatwierdzone przez użytkownika: 1A (osobny prompt dla przebiegu transakcji), wejście jak w kroku 46, kontrola grafu kodem, `Przejścia` wymagane, wynik w katalogu głównym z węzła `flow_writer`.
+- Warianty przyjęte bez zgody: odwrotne apostrofy wokół węzłów (`` `start` ``) dopuszczone w kontroli; w polu warunku krawędzi `zwykłe` krótki opis, kiedy przejście następuje.
+- Odstępstwa od planu: brak.
+- Testy: `test_flow_writer.py` +3 (kontrola grafu - 11 przypadków `parametrize`, poprawka po kroku bez wyjścia przy nietkniętym szkielecie, błąd tylko przy przebiegu transakcji); zapis obu plików i błąd modelu przy obu; `test_graph.py` - udawany autor przebiegu transakcji, `przebieg_transakcji.md` po przebiegu; inżynier: 374 passed, 2 skipped.
+- Test użytkownika: pytest 374 passed, 2 skipped; `--od-notatek` na robotach 03 i 01 - po 2 wywołaniach (przebieg transakcji: 26090/8264 tokenów i 54 s; 17009/5134 i 34 s), bez poprawek formy i grafu. Ocena inżyniera: robot 03 - 6 kroków (walidacja, odnowienie sesji OMNI, wyszukanie klienta, przygotowanie zmiany, PATCH w CRM, `on_error`), decyzje odpowiadają rozgałęzieniom grafu (brak klienta, pusta zmiana → `STATUS_BEZ_ZMIAN`, rodzaj błędu), ponowienie `6 -> 1`, cztery stany końcowe; niespójności 422 i karty bez `id_crm` (`RuntimeError` zamiast `BusinessRuleException`) nazwane wprost. Robot 01 - 6 kroków (formularz, `Submit`, wiersz OK, log, wiersz ERROR, log błędu), trafna uwaga: robot nie zgłasza `BusinessRuleException`, więc każdy błąd jest techniczny, a przy wyczerpaniu prób są dwa wiersze ERROR. Uwagi na później: w robocie 01 powrót `6 -> 1` ma rodzaj `warunek` zamiast `ponowienie`; „Błędy w zasięgu transakcji” obejmują błędy z `main.py` spoza transakcji (zasięg pliku `oba` - szkielet z kroku 45).
+- Propozycja commita: „Krok 47: opis przebiegu transakcji (flow_writer)”
+
 ---
 
 ## Decyzje
@@ -108,3 +126,5 @@ Kroki 30-40 z krokami dodatkowymi 34a, 35a, 35b, 37a, 40a (faza E, zamknięta) w
 | 43 | `index.md` jako osobny węzeł po agregatach; zdanie zastępcze przy braku planu; kolejność czytania tylko z plikami z notatką | indeks w węźle agregatów; `Brak.` w wymaganej sekcji | tryb mieszany |
 | 44 | O2: prompt zespołu w wynikach jako `AGENTS.md` (wczytywany przez kilocode); `team.prompt_output_name` opcjonalny; brak promptu i nieznany znacznik - ostrzeżenia | `.kilocode/rules/` w wynikach; błąd przebiegu przy braku promptu | tryb mieszany |
 | 45 | Bez diagramów: sekcja `Przejścia` - graf jako lista krawędzi `- <z> -> <do> - <rodzaj> - <warunek>` ze `start` i `koniec` (O3 zamknięta); szkielety przebiegów w `_robocze/szkielety/` | diagram Mermaid składany kodem / pisany przez model; DOT; JSON; BPMN XML; szkielety w katalogu głównym | zgoda (bez diagramów, format przejść); tryb mieszany (miejsce szkieletów) |
+| 46 | Autor przebiegu pisze tylko sekcje modelu, kod składa plik ze szkieletem; wejście - fragmenty notatek (cel, czynności, błędy, systemy) o zasięgu przebieg/oba, wiedza frameworka, błędy; kontrola numerów i nazw etapów | cały dokument od modelu z kontrolą nietkniętego szkieletu; pełne notatki; `dane.md` w wejściu | zgoda |
+| 47 | Przebieg transakcji z osobnym promptem `flow_writer_transakcja` (profil i zużycie `flow_writer`); `Przejścia` wymagane i sprawdzane kodem jako graf; oba przebiegi zapisywane niezależnie | jeden prompt z warunkami; `Przejścia` opcjonalne; bez kontroli grafu | zgoda |

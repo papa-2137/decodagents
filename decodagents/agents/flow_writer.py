@@ -24,8 +24,13 @@ import decodagents.state as _state
 
 
 _AGENT = "flow_writer"
+_TRANSACTION_PROMPT = "flow_writer_transakcja"
 _FRAMEWORK_FLOW = "przebieg_frameworku.md"
+_TRANSACTION_FLOW = "przebieg_transakcji.md"
 _RUN_SCOPES = ("przebieg", "oba")
+_TRANSACTION_SCOPES = ("transakcja", "oba")
+_START = "start"
+_END = "koniec"
 _EXCERPT_KEYS = ("cel", "czynnosci", "bledy", "systemy")
 
 
@@ -71,6 +76,44 @@ def check_stage_descriptions(
     if found != expected:
         listed = ", ".join(f"{number}. {name}" for number, name in expected)
         problems.append(f"[Opis etapów] etapy muszą mieć te same numery i nazwy co w szkielecie, w tej kolejności: {listed}.")
+    return problems
+
+
+def check_transitions(
+    text: str,
+    template: _model.Template,
+) -> list[str]:
+    """Sprawdza graf przejść transakcji: kroki numerowane od 1 bez luk, węzły krawędzi istnieją, `start` i `koniec` użyte poprawnie, każdy krok ma wyjście.
+
+    Po co: `Przejścia` to dane do diagramu rysowanego później innym narzędziem - krawędź
+    do nieistniejącego kroku albo krok bez wyjścia dałyby diagram, który się nie domyka.
+    """
+    entries = _formats.extract_entries(text, template)
+    steps = [entry.fields["nr"] for entry in entries if entry.kind == "kroki"]
+    edges = [(entry.fields["z"].strip("`"), entry.fields["do"].strip("`")) for entry in entries if entry.kind == "przejscia"]
+    problems = []
+    expected = [str(number) for number in range(1, len(steps) + 1)]
+    if steps != expected:
+        problems.append(f"[Kroki] kroki muszą być numerowane od 1 bez luk i powtórzeń, jest: {', '.join(steps) or 'brak'}.")
+    known = set(steps)
+    for source, target in edges:
+        if source == _END:
+            problems.append(f"[Przejścia] z `{_END}` nic nie wychodzi: {source} -> {target}.")
+        elif source != _START and source not in known:
+            problems.append(f"[Przejścia] krawędź {source} -> {target}: `{source}` to nie numer kroku z sekcji Kroki ani `{_START}`.")
+        if target == _START:
+            problems.append(f"[Przejścia] do `{_START}` nic nie wchodzi: {source} -> {target}.")
+        elif target != _END and target not in known:
+            problems.append(f"[Przejścia] krawędź {source} -> {target}: `{target}` to nie numer kroku z sekcji Kroki ani `{_END}`.")
+    from_start = [edge for edge in edges if edge[0] == _START]
+    if len(from_start) != 1:
+        problems.append(f"[Przejścia] ze `{_START}` musi wychodzić dokładnie jedna krawędź, jest: {len(from_start)}.")
+    sources = {source for source, _target in edges}
+    without_exit = [step for step in steps if step not in sources]
+    if without_exit:
+        problems.append(f"[Przejścia] każdy krok musi mieć co najmniej jedno wyjście, bez wyjścia: {', '.join(without_exit)}.")
+    if not any(target == _END for _source, target in edges):
+        problems.append(f"[Przejścia] do `{_END}` musi prowadzić co najmniej jedna krawędź.")
     return problems
 
 
@@ -123,29 +166,83 @@ def framework_flow(
     return flow
 
 
+# --- Przebieg transakcji ---
+
+def transaction_flow(
+    project_map: _model.ProjectMap,
+    skeleton: str,
+    notes: list[tuple[str, str, str]],
+    ctx: _context.RunContext,
+) -> tuple[str, list[str]]:
+    """Pisze sekcje opisowe przebiegu transakcji (z przejściami) i składa cały plik ze szkieletem; zwraca (tekst, problemy formy).
+
+    Uwaga: wejście modelu - szkielet, fragmenty notatek plików o zasięgu transakcja/oba, plik
+    wiedzy frameworka i błędy z tych plików; prompt `prompts/flow_writer_transakcja/`, model
+    i zużycie jak `flow_writer`. Graf przejść sprawdza `check_transitions`.
+    """
+    formats_dir = ctx.config.paths.formats
+    template = _formats.load_template(formats_dir, "przebieg_transakcji")
+    note_template = _formats.load_template(formats_dir, "notatka")
+    errors_template = _formats.load_template(formats_dir, "bledy")
+    framework = next(item for item in ctx.knowledge if item.name == project_map.framework)
+    scopes = {entry.path: entry.scope for entry in project_map.files}
+    errors_section = _formats.section_by_lines(errors_template, "bledy")
+    errors = _aggregates.collect_errors(notes, scopes, note_template, errors_section.allowed_values.get("rodzaj", []))
+    model_template = _formats.model_part(template)
+    data = {
+        "robot": project_map.name,
+        "framework": project_map.framework,
+        "szkielet": skeleton.strip(),
+        "notatki": note_excerpts(notes, scopes, _TRANSACTION_SCOPES, note_template),
+        "wiedza": {"nazwa": framework.name, "tekst": framework.text},
+        "bledy": [_formats.fill_line(errors_section, error) for error in errors if error["zasieg"] in _TRANSACTION_SCOPES],
+        "szablon": _formats.template_for_prompt(template),
+    }
+    messages = _prompts.build_messages(ctx.config.paths.prompts, ctx.config.team.dir, _TRANSACTION_PROMPT, data)
+
+    def check_graph(
+        text: str,
+    ) -> list[str]:
+        """Sprawdza graf przejść transakcji."""
+        problems = check_transitions(text, model_template)
+        return problems
+
+    result = _generate.generate(ctx, _AGENT, messages, model_template, "", _TRANSACTION_FLOW, check_graph)
+    text = _formats.merge_model_sections(skeleton, result.text, template)
+    flow = (text, result.problems)
+    return flow
+
+
 def write_flows(
     outcomes: list[_model.NoteOutcome],
     project_map: _model.ProjectMap,
     ctx: _context.RunContext,
 ) -> list[str]:
-    """Zapisuje gotowe przebiegi w katalogu wyników (na razie przebieg frameworka); zwraca ścieżki zapisanych plików.
+    """Zapisuje gotowe przebiegi frameworka i transakcji w katalogu wyników; zwraca ścieżki zapisanych plików.
 
     Uwaga: robot bez frameworka - bez wywołania modelu (przebieg bez frameworka: krok 48).
-    Błąd modelu zostawia przebieg bez pliku (szkielet w `_robocze/szkielety/`), traceback w logu.
+    Każdy przebieg osobno: błąd modelu zostawia ten przebieg bez pliku (szkielet
+    w `_robocze/szkielety/`), traceback w logu, drugi przebieg powstaje normalnie.
     """
     paths = []
     if not project_map.framework:
         return paths
     with ctx.run_log.stage(_AGENT):
-        skeleton_path = os.path.join(ctx.output_dir, *f"{_flows.SKELETON_DIR}/{_FRAMEWORK_FLOW}".split("/"))
         try:
             notes = _aggregates.read_notes(outcomes, ctx.output_dir)
-            text, problems = framework_flow(project_map, _files.read_text_safe(skeleton_path), notes, ctx)
-            paths.append(_output.write_text(ctx.output_dir, _FRAMEWORK_FLOW, text))
-            ctx.run_log.write(_AGENT, f"{_FRAMEWORK_FLOW}: zapisany, problemy formy: {len(problems)}")
         except Exception as error:
             ctx.run_log.error(_AGENT, error)
-            ctx.run_log.write(_AGENT, f"{_FRAMEWORK_FLOW}: BRAK PRZEBIEGU - {type(error).__name__}: {error}")
+            ctx.run_log.write(_AGENT, f"BRAK PRZEBIEGÓW - {type(error).__name__}: {error}")
+            return paths
+        for name, writer in ((_FRAMEWORK_FLOW, framework_flow), (_TRANSACTION_FLOW, transaction_flow)):
+            skeleton_path = os.path.join(ctx.output_dir, *f"{_flows.SKELETON_DIR}/{name}".split("/"))
+            try:
+                text, problems = writer(project_map, _files.read_text_safe(skeleton_path), notes, ctx)
+                paths.append(_output.write_text(ctx.output_dir, name, text))
+                ctx.run_log.write(_AGENT, f"{name}: zapisany, problemy formy: {len(problems)}")
+            except Exception as error:
+                ctx.run_log.error(_AGENT, error)
+                ctx.run_log.write(_AGENT, f"{name}: BRAK PRZEBIEGU - {type(error).__name__}: {error}")
     return paths
 
 
@@ -153,7 +250,7 @@ def flow_writer_node(
     state: _state.RunState,
     runtime: Runtime[_context.RunContext],
 ) -> dict:
-    """Węzeł `flow_writer`: opisy przebiegów do szkieletów, gotowe pliki w katalogu wyników."""
+    """Węzeł `flow_writer`: opisy przebiegów frameworka i transakcji do szkieletów, gotowe pliki w katalogu wyników."""
     write_flows(list(state.get("notes", {}).values()), state["project_map"], runtime.context)
     update = {}
     return update

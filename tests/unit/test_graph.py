@@ -36,6 +36,26 @@ def flow_for_prompt(
     return reply
 
 
+def transaction_for_prompt(
+    messages: list,
+) -> str:
+    """Udawany autor przebiegu transakcji: dwa kroki na pierwszym pliku ze szkieletu, decyzja i graf przejść spełniający kontrolę."""
+    user = messages[1].content
+    found = re.search(r"^- \[(.+?)\]\((.+?)\) - zasięg:", user, flags=re.M)
+    path, note = found.groups() if found else ("main.py", "notatki/main.py.md")
+    reply = (
+        "## Czym jest transakcja\nJeden element listy z etapu pobrania danych (według wiedzy frameworka).\n\n"
+        f"## Kroki\n1. **Odczyt elementu** ([{path}:1]({note}))\n   Robot czyta element.\n"
+        f"2. **Zapis wyniku** ([{path}:2]({note}))\n   Robot zapisuje wynik.\n\n"
+        f"## Decyzje\n- Pusty element - transakcja kończy się bez zapisu ([{path}]({note})).\n\n"
+        "## Błąd biznesowy a techniczny\nBłąd techniczny jest ponawiany (według wiedzy frameworka).\n\n"
+        "## Stany końcowe\n- Zapisana.\n- Pominięta.\n\n"
+        "## Przejścia\n- start -> 1 - zwykłe - początek transakcji\n- 1 -> 2 - warunek - element niepusty\n"
+        "- 1 -> koniec - warunek - element pusty\n- 2 -> koniec - zwykłe - po zapisie\n"
+    )
+    return reply
+
+
 def _respond(
     messages: list,
 ) -> str:
@@ -47,6 +67,8 @@ def _respond(
         reply = NO_REMARKS
     elif "<mapa_projektu>" in user:
         reply = _test_planner.GOOD_PLAN
+    elif "Napisz sekcje opisowe przebiegu transakcji" in user:
+        reply = transaction_for_prompt(messages)
     elif "Napisz sekcje opisowe przebiegu" in user:
         reply = flow_for_prompt(messages)
     else:
@@ -119,7 +141,7 @@ def test_run_graph_puts_map_into_state_and_writes_it(
     assert os.path.isfile(os.path.join(str(tmp_path), "_robocze", "plan.md"))
     assert os.path.isfile(os.path.join(str(tmp_path), "notatki", "src", "pomocnik.py.md"))
     for name in ("dane.md", "bledy.md", "ustawienia.md", "slowniczek.md", "index.md", "AGENTS.md", "przebieg_frameworku.md",
-                 "_robocze/szkielety/przebieg_frameworku.md", "_robocze/szkielety/przebieg_transakcji.md"):
+                 "przebieg_transakcji.md", "_robocze/szkielety/przebieg_frameworku.md", "_robocze/szkielety/przebieg_transakcji.md"):
         assert os.path.isfile(os.path.join(str(tmp_path), name))
     with open(ctx.run_log.path, encoding="utf-8") as file:
         assert "scan: 7 plików, technologia: python, framework: roboforge.md" in file.read()

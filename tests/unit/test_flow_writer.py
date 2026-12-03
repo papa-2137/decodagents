@@ -2,6 +2,8 @@
 
 import os
 
+import pytest
+
 import decodagents.agents.flow_writer as _flow_writer
 import decodagents.flows as _flows
 import decodagents.formats as _formats
@@ -29,6 +31,27 @@ def _skeleton(
     )
     result = (project_map, ctx, notes, skeleton)
     return result
+
+
+def _respond_both(
+    messages: list,
+) -> str:
+    """Udawany autor obu przebiegów: transakcji albo frameworka, zależnie od promptu."""
+    if "przebiegu transakcji" in messages[1].content:
+        return _test_graph.transaction_for_prompt(messages)
+    return _test_graph.flow_for_prompt(messages)
+
+
+_STEPS = "## Kroki\n1. **A** ([main.py:1](notatki/main.py.md))\n   Opis.\n2. **B** ([main.py:2](notatki/main.py.md))\n   Opis.\n\n"
+
+
+def _graph_text(
+    edges: str,
+    steps: str = _STEPS,
+) -> str:
+    """Zwraca tekst sekcji modelu przebiegu transakcji z podanymi krokami i krawędziami."""
+    text = steps + "## Przejścia\n" + edges
+    return text
 
 
 # --- Dane do promptu ---
@@ -101,13 +124,15 @@ def test_write_flows_saves_file_and_skips_robot_without_framework(
     """Robot z frameworkiem: gotowy przebieg w katalogu wyników; robot bez frameworka: bez wywołania modelu i bez pliku."""
     project_map, ctx, _notes, _skeleton_text = _skeleton(tmp_path)
     _flows.write_flow_skeletons([], project_map, ctx)
-    ctx.make_model = lambda config, agent: _fakes.FakeChatModel(respond=_test_graph.flow_for_prompt)
+    ctx.make_model = lambda config, agent: _fakes.FakeChatModel(respond=_respond_both)
 
     paths = _flow_writer.write_flows([], project_map, ctx)
 
-    assert paths == [os.path.join(str(tmp_path), "przebieg_frameworku.md")]
+    assert paths == [os.path.join(str(tmp_path), "przebieg_frameworku.md"), os.path.join(str(tmp_path), "przebieg_transakcji.md")]
     with open(ctx.run_log.path, encoding="utf-8") as file:
-        assert "flow_writer: przebieg_frameworku.md: zapisany, problemy formy: 0" in file.read()
+        log = file.read()
+    assert "flow_writer: przebieg_frameworku.md: zapisany, problemy formy: 0" in log
+    assert "flow_writer: przebieg_transakcji.md: zapisany, problemy formy: 0" in log
     project_map.framework = ""
     assert _flow_writer.write_flows([], project_map, ctx) == []
 
@@ -131,5 +156,107 @@ def test_model_error_leaves_no_flow_file(
 
     assert paths == []
     assert not os.path.exists(os.path.join(str(tmp_path), "przebieg_frameworku.md"))
+    assert not os.path.exists(os.path.join(str(tmp_path), "przebieg_transakcji.md"))
     with open(ctx.run_log.path, encoding="utf-8") as file:
-        assert "flow_writer: przebieg_frameworku.md: BRAK PRZEBIEGU" in file.read()
+        log = file.read()
+    assert "flow_writer: przebieg_frameworku.md: BRAK PRZEBIEGU" in log
+    assert "flow_writer: przebieg_transakcji.md: BRAK PRZEBIEGU" in log
+
+
+def test_transaction_error_keeps_framework_flow(
+    tmp_path,
+) -> None:
+    """Błąd modelu tylko przy przebiegu transakcji: przebieg frameworka zapisany mimo to."""
+    project_map, ctx, _notes, _skeleton_text = _skeleton(tmp_path)
+    _flows.write_flow_skeletons([], project_map, ctx)
+
+    def respond(
+        messages: list,
+    ) -> str:
+        """Przebieg frameworka odpowiada, przebieg transakcji nie."""
+        if "przebiegu transakcji" in messages[1].content:
+            raise ConnectionError("serwer modelu nie odpowiada")
+        return _test_graph.flow_for_prompt(messages)
+
+    ctx.make_model = lambda config, agent: _fakes.FakeChatModel(respond=respond)
+
+    paths = _flow_writer.write_flows([], project_map, ctx)
+
+    assert paths == [os.path.join(str(tmp_path), "przebieg_frameworku.md")]
+
+
+# --- Przebieg transakcji ---
+
+@pytest.mark.parametrize(
+    ("edges", "steps", "expected"),
+    [
+        ("- start -> 1 - zwykłe - początek\n- 1 -> 2 - warunek - ok\n- 1 -> koniec - warunek - pusty\n- 2 -> koniec - zwykłe - po zapisie\n", _STEPS, []),
+        ("- `start` -> `1` - zwykłe - początek\n- 1 -> 2 - zwykłe - dalej\n- 2 -> 1 - pętla - kolejny element\n- 2 -> koniec - zwykłe - koniec listy\n", _STEPS, []),
+        ("- start -> 1 - zwykłe - a\n- 1 -> 3 - zwykłe - b\n- 2 -> koniec - zwykłe - c\n", _STEPS,
+         ["[Przejścia] krawędź 1 -> 3: `3` to nie numer kroku z sekcji Kroki ani `koniec`."]),
+        ("- start -> 1 - zwykłe - a\n- x -> 2 - zwykłe - b\n- 1 -> 2 - zwykłe - c\n- 2 -> koniec - zwykłe - d\n", _STEPS,
+         ["[Przejścia] krawędź x -> 2: `x` to nie numer kroku z sekcji Kroki ani `start`."]),
+        ("- start -> 1 - zwykłe - a\n- start -> 2 - zwykłe - b\n- 1 -> 2 - zwykłe - c\n- 2 -> koniec - zwykłe - d\n", _STEPS,
+         ["[Przejścia] ze `start` musi wychodzić dokładnie jedna krawędź, jest: 2."]),
+        ("- 1 -> 2 - zwykłe - c\n- 2 -> koniec - zwykłe - d\n", _STEPS,
+         ["[Przejścia] ze `start` musi wychodzić dokładnie jedna krawędź, jest: 0."]),
+        ("- start -> 1 - zwykłe - a\n- 1 -> start - pętla - b\n- 1 -> 2 - zwykłe - c\n- 2 -> koniec - zwykłe - d\n", _STEPS,
+         ["[Przejścia] do `start` nic nie wchodzi: 1 -> start."]),
+        ("- start -> 1 - zwykłe - a\n- 1 -> 2 - zwykłe - c\n- 2 -> koniec - zwykłe - d\n- koniec -> 1 - pętla - e\n", _STEPS,
+         ["[Przejścia] z `koniec` nic nie wychodzi: koniec -> 1."]),
+        ("- start -> 1 - zwykłe - a\n- 1 -> koniec - zwykłe - b\n", _STEPS,
+         ["[Przejścia] każdy krok musi mieć co najmniej jedno wyjście, bez wyjścia: 2."]),
+        ("- start -> 1 - zwykłe - a\n- 1 -> 2 - zwykłe - b\n- 2 -> 1 - pętla - c\n", _STEPS,
+         ["[Przejścia] do `koniec` musi prowadzić co najmniej jedna krawędź."]),
+        ("- start -> 1 - zwykłe - a\n- 1 -> 3 - zwykłe - b\n- 3 -> koniec - zwykłe - c\n",
+         _STEPS.replace("2. **B** ([main.py:2]", "3. **B** ([main.py:2]"),
+         ["[Kroki] kroki muszą być numerowane od 1 bez luk i powtórzeń, jest: 1, 3."]),
+    ],
+    ids=["poprawny", "petla_i_backtick", "zly_cel", "zle_zrodlo", "dwa_ze_start", "bez_start", "do_start", "z_koniec", "krok_bez_wyjscia", "bez_koniec", "luka_w_krokach"],
+)
+def test_check_transitions(
+    edges: str,
+    steps: str,
+    expected: list[str],
+) -> None:
+    """Kontrola grafu przejść transakcji: każdy błąd grafu daje jeden problem z opisem dla modelu."""
+    template = _formats.model_part(_test_flows._template("przebieg_transakcji"))
+
+    assert _flow_writer.check_transitions(_graph_text(edges, steps), template) == expected
+
+
+def test_transaction_flow_keeps_skeleton_and_retries_on_bad_graph(
+    tmp_path,
+) -> None:
+    """Krok bez wyjścia wraca do modelu; wynik ma pliki ze szkieletu i sekcje modelu; prompt ma fragmenty notatek o zasięgu transakcja/oba."""
+    project_map, ctx, notes, _skeleton_text = _skeleton(tmp_path)
+    skeleton = _flows.transaction_flow_markdown(project_map, notes, [], _test_flows._template("przebieg_transakcji"), "2026-12-03 21:50")
+    prompts = []
+    fix_requests = []
+
+    def respond(
+        messages: list,
+    ) -> str:
+        """Pierwsza odpowiedź bez wyjścia z kroku 2, druga poprawna."""
+        prompts.append(messages[1].content)
+        fix_requests.append(messages[-1].content)
+        reply = _test_graph.transaction_for_prompt(messages)
+        if len(prompts) == 1:
+            reply = reply.replace("- 2 -> koniec - zwykłe - po zapisie\n", "")
+        return reply
+
+    ctx.make_model = lambda config, agent: _fakes.FakeChatModel(respond=respond)
+
+    text, problems = _flow_writer.transaction_flow(project_map, skeleton, notes, ctx)
+
+    assert problems == []
+    assert len(prompts) == 2
+    assert "każdy krok musi mieć co najmniej jedno wyjście, bez wyjścia: 2" in fix_requests[1]
+    assert prompts[0].startswith("Napisz sekcje opisowe przebiegu transakcji")
+    assert '<notatka_fragment plik="src/pomocnik.py"' in prompts[0]
+    assert '<notatka_fragment plik="src/raport.py"' not in prompts[0]
+    assert '<wiedza plik="roboforge.md" rodzaj="framework">' in prompts[0]
+    assert text.split("## Czym jest transakcja")[0] == skeleton.split("## Czym jest transakcja")[0]
+    assert "## Pliki w zasięgu transakcji\n- [main.py](notatki/main.py.md) - zasięg: oba\n- [src/pomocnik.py]" in text
+    assert "- 2 -> koniec - zwykłe - po zapisie" in text
+    assert _formats.check_form(text, _test_flows._template("przebieg_transakcji"), "") == []

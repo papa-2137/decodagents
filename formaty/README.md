@@ -71,7 +71,7 @@ Pola we wzorze: `<nazwa>` - dowolny tekst, `<nazwa:liczba>` - same cyfry, `<nazw
 
 ### Przejścia (dane do diagramów)
 
-Diagramów (np. Mermaid) nie generujemy. Przebiegi (`przebieg_frameworku.md`, `przebieg_transakcji.md`) mają sekcję `Przejścia`: graf jako lista krawędzi `- <z> -> <do> - <rodzaj> - <warunek>`. Węzły to numery etapów albo kroków z tego samego pliku oraz `start` i `koniec`; rodzaj: `zwykłe`, `warunek`, `wyjątek`, `ponowienie`, `pętla`. Rozgałęzienie to kilka krawędzi z jednego węzła, złączenie - kilka krawędzi do jednego węzła. Z takiej listy kod albo inne narzędzie zrobi później dowolny diagram (decyzja z kroku 45).
+Diagramów (np. Mermaid) nie generujemy. Przebiegi (`przebieg_frameworku.md`, `przebieg_transakcji.md`) mają sekcję `Przejścia`: graf jako lista krawędzi `- <z> -> <do> - <rodzaj> - <warunek>`. Węzły to numery etapów albo kroków z tego samego pliku oraz `start` i `koniec`; rodzaj: `zwykłe`, `warunek`, `wyjątek`, `ponowienie`, `pętla`. Rozgałęzienie to kilka krawędzi z jednego węzła, złączenie - kilka krawędzi do jednego węzła. Z takiej listy kod albo inne narzędzie zrobi później dowolny diagram (decyzja z kroku 45). W `przebieg_transakcji.md` przejścia pisze model (sekcja wymagana, krok 47), a kod sprawdza graf: kroki numerowane od 1 bez luk, węzły istnieją, dokładnie jedna krawędź ze `start`, nic do `start` i nic z `koniec`, każdy krok ma wyjście, co najmniej jedna krawędź do `koniec`.
 
 ## Notatka - skrót składni (źródłem prawdy są wzory w `notatka.md`)
 
