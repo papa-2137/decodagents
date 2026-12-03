@@ -2,6 +2,8 @@
 
 import os
 
+import pytest
+
 import decodagents.agents.analyst as _analyst
 import decodagents.config as _config
 import decodagents.context as _context
@@ -187,3 +189,91 @@ def test_form_depends_on_role(
     assert (config_result.problems, calls_after_config) == ([], 1)
     assert source_result.problems == []
     assert model.calls == 2
+
+
+# --- Długie pliki ---
+
+def _long_robot(
+    tmp_path,
+) -> str:
+    """Tworzy robota z jednym plikiem 120 linii: sześć funkcji po 20 linii."""
+    root = str(tmp_path / "dlugi")
+    os.makedirs(root)
+    lines = []
+    for number in range(1, 7):
+        lines.append(f"def f{number}():")
+        lines += [f"    x = {number}" for _ in range(19)]
+    with open(os.path.join(root, "main.py"), "w", encoding="utf-8", newline="") as file:
+        file.write("\n".join(lines) + "\n")
+    return root
+
+
+EDITED_NOTE = GOOD_NOTE.replace("Liczy kwotę jednego zamówienia w transakcji.", "Plik ustawia x w sześciu funkcjach.")
+
+
+def _chunk_note(
+    messages: list,
+) -> str:
+    """Udawany model: analitykowi kawałka - notatka zależna od numeru kawałka; redaktorowi - notatka całego pliku."""
+    system, user = messages[0].content, messages[1].content
+    if "redaktorem" in system:
+        reply = EDITED_NOTE
+        return reply
+    number = int(user.split("To jest kawałek ")[1].split(" ")[0])
+    reply = GOOD_NOTE.replace("Liczy kwotę jednego zamówienia w transakcji.", f"Kawałek {number} liczy x.")
+    return reply
+
+
+def test_long_file_is_analyzed_in_chunks_and_edited(
+    tmp_path,
+) -> None:
+    """Plik dłuższy niż `chunk_lines`: kawałki po granicach funkcji z numerami bezwzględnymi i celami poprzednich, potem redaktor składa jedną notatkę."""
+    model = _fakes.FakeChatModel(respond=_chunk_note)
+    project_map, ctx, _unused = _setup(tmp_path, [], _long_robot(tmp_path))
+    ctx.make_model = lambda config, agent: model
+    ctx.config.analysis.chunk_lines = 50
+    ctx.config.llm.agents["editor"] = ctx.config.llm.agents["analyst"]
+    prompts = []
+    model_respond = model.respond
+
+    def recording(
+        messages: list,
+    ) -> str:
+        """Zapamiętuje prompt systemowy i prompt użytkownika każdego wywołania."""
+        prompts.append((messages[0].content, messages[1].content))
+        reply = model_respond(messages)
+        return reply
+
+    model.respond = recording
+
+    result = _analyst.analyze_file(project_map, _entry(project_map, "main.py"), None, ctx)
+
+    assert model.calls == 4
+    chunk_user = prompts[1][1]
+    assert "To jest kawałek 2 z 3: linie 41-80 z 120." in chunk_user
+    assert " 41 | def f3():" in chunk_user and "40 | " not in chunk_user
+    assert "- linie 1-40: Kawałek 1 liczy x." in chunk_user
+    assert "- `f3` (41-60)" in chunk_user and "`f1` (1-20)" not in chunk_user
+    editor_system, editor_user = prompts[3]
+    assert "redaktorem" in editor_system
+    assert "z notatek 3 kawałków" in editor_user
+    assert '<notatka_kawalka nr="3" linie="81-120">\n## Cel\nKawałek 3 liczy x.' in editor_user
+    assert "- `f1` (1-20)" in editor_user and "- `f6` (101-120)" in editor_user
+    assert result.text.startswith("# Notatka: main.py\n")
+    assert "## Cel\nPlik ustawia x w sześciu funkcjach.\n" in result.text
+    assert "Kawałek" not in result.text
+    assert (result.problems, result.answers) == ([], 4)
+    assert ctx.usage["editor"].calls == 1 and ctx.usage["analyst"].calls == 3
+
+
+def test_file_over_size_limit_is_not_sent_to_model(
+    tmp_path,
+) -> None:
+    """Plik większy niż `analysis.max_file_size_kb`: `AnalysisError` bez wywołania modelu."""
+    project_map, ctx, model = _setup(tmp_path, [GOOD_NOTE], _long_robot(tmp_path))
+    ctx.config.analysis.max_file_size_kb = 1
+
+    with pytest.raises(_analyst.AnalysisError, match="analysis.max_file_size_kb = 1 KB"):
+        _analyst.analyze_file(project_map, _entry(project_map, "main.py"), None, ctx)
+
+    assert model.calls == 0

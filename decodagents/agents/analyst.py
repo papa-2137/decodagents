@@ -12,6 +12,8 @@ import os
 
 from langgraph.runtime import Runtime
 
+import decodagents.agents.editor as _editor
+import decodagents.chunks as _chunks
 import decodagents.context as _context
 import decodagents.files as _files
 import decodagents.formats as _formats
@@ -27,6 +29,15 @@ _AGENT = "analyst"
 _FRAMEWORK_KIND = "framework"
 _TECHNOLOGY_KIND = "technologia"
 _NO_VALUE = "brak"
+
+
+# --- Błędy ---
+
+class AnalysisError(Exception):
+    """Plik, którego analityk nie opisuje (np. większy niż bezpiecznik `analysis.max_file_size_kb`).
+
+    Po co: plik trafia na listę braków z czytelnym powodem, zamiast zjeść limit modelu.
+    """
 
 
 # --- Kod pliku ---
@@ -109,9 +120,15 @@ def _prompt_data(
     project_plan: _model.Plan | None,
     ctx: _context.RunContext,
     template: _model.Template,
+    code: str,
+    chunk: dict | None,
 ) -> dict:
-    """Zwraca dane dla `prompts/analyst/user.md`: kod, kontekst z mapy i planu, wiedza pliku, szablon dla roli."""
+    """Zwraca dane dla `prompts/analyst/user.md`: kod (cały albo kawałek), kontekst z mapy i planu, wiedza pliku, szablon.
+
+    Uwaga: dla kawałka jednostki są ograniczone do tych, które zachodzą na jego linie.
+    """
     references, users = _neighbours(project_map, entry)
+    units = entry.units if chunk is None else [unit for unit in entry.units if unit.start <= chunk["do"] and unit.end >= chunk["od"]]
     data = {
         "plik": entry.path,
         "rola": entry.role,
@@ -121,7 +138,7 @@ def _prompt_data(
         "framework": project_map.framework or _NO_VALUE,
         "podsumowanie": project_plan.summary if project_plan is not None else "",
         "wskazowka": project_plan.hints.get(entry.path, "") if project_plan is not None else "",
-        "jednostki": [{"nazwa": unit.name, "od": unit.start, "do": unit.end} for unit in entry.units],
+        "jednostki": [{"nazwa": unit.name, "od": unit.start, "do": unit.end} for unit in units],
         "punkty": [
             {"punkt": hook.point, "zakres": hook.scope, "jednostka": hook.unit, "linia": hook.line, "uzywa": [f"`{path}`" for path in hook.uses]}
             for hook in project_map.hooks if hook.path == entry.path
@@ -134,7 +151,8 @@ def _prompt_data(
             {"nazwa": item.name, "rodzaj": item.kind, "tekst": item.text.strip()}
             for item in knowledge_for_file(project_map, entry, project_plan, ctx.knowledge)
         ],
-        "kod": _code_for_model(project_map, entry, ctx.config.scan.secret_values),
+        "kod": code,
+        "kawalek": chunk,
         "szablon": _formats.template_for_prompt(template),
     }
     return data
@@ -166,6 +184,62 @@ def note_head(
 
 # --- Agent ---
 
+def _check_size(
+    project_map: _model.ProjectMap,
+    entry: _model.FileEntry,
+    ctx: _context.RunContext,
+) -> None:
+    """Rzuca `AnalysisError`, gdy plik jest większy niż bezpiecznik `analysis.max_file_size_kb`."""
+    limit_kb = ctx.config.analysis.max_file_size_kb
+    size_kb = os.path.getsize(os.path.join(project_map.root, *entry.path.split("/"))) / 1024
+    if size_kb > limit_kb:
+        raise AnalysisError(f"plik ma {size_kb:.0f} KB, więcej niż analysis.max_file_size_kb = {limit_kb} KB - pominięty bez wywołania modelu")
+
+
+def _ask(
+    project_map: _model.ProjectMap,
+    entry: _model.FileEntry,
+    project_plan: _model.Plan | None,
+    ctx: _context.RunContext,
+    template: _model.Template,
+    code: str,
+    chunk: dict | None,
+    target: str,
+) -> _model.GenerateResult:
+    """Jedno wywołanie analityka (cały plik albo kawałek) przez `generate` z kontrolą formy dla roli pliku."""
+    data = _prompt_data(project_map, entry, project_plan, ctx, template, code, chunk)
+    messages = _prompts.build_messages(ctx.config.paths.prompts, ctx.config.team.dir, _AGENT, data)
+    result = _generate.generate(ctx, _AGENT, messages, template, entry.role, target)
+    return result
+
+
+def _analyze_chunks(
+    project_map: _model.ProjectMap,
+    entry: _model.FileEntry,
+    project_plan: _model.Plan | None,
+    ctx: _context.RunContext,
+    template: _model.Template,
+    code_lines: list[str],
+    ranges: list[tuple[int, int]],
+) -> _model.GenerateResult:
+    """Opisuje plik po kawałkach (po kolei, z celami poprzednich kawałków), a redaktor składa z nich jedną notatkę."""
+    results = []
+    goals = []
+    for number, (first, last) in enumerate(ranges, start=1):
+        chunk = {"nr": number, "z": len(ranges), "od": first, "do": last, "wszystkich": len(code_lines), "wczesniej": list(goals)}
+        target = f"{entry.path} [kawałek {number}/{len(ranges)}, linie {first}-{last}]"
+        result = _ask(project_map, entry, project_plan, ctx, template, "\n".join(code_lines[first - 1:last]), chunk, target)
+        results.append(result)
+        goals.append(f"linie {first}-{last}: {_formats.section_text(result.text, template, 'cel') or 'brak celu'}")
+    chunk_notes = [
+        {"nr": number, "od": first, "do": last, "tekst": result.text.strip()}
+        for number, ((first, last), result) in enumerate(zip(ranges, results), start=1)
+    ]
+    edited = _editor.edit_chunks(entry, len(code_lines), chunk_notes, ctx, template)
+    edited.answers += sum(result.answers for result in results)
+    return edited
+
+
 def analyze_file(
     project_map: _model.ProjectMap,
     entry: _model.FileEntry,
@@ -174,15 +248,27 @@ def analyze_file(
 ) -> _model.GenerateResult:
     """Pisze notatkę jednego pliku: prompt z kodem i kontekstem → `generate` z kontrolą formy dla roli → nagłówek z kodu.
 
+    Plik dłuższy niż `analysis.chunk_lines` linii jest opisywany po kawałkach (`chunks.split_ranges`,
+    numery linii bezwzględne, cele poprzednich kawałków w prompcie), a jedną notatkę
+    z notatek kawałków składa redaktor (`agents/editor.py`, decyzja z kroku 35a).
+
     Po co: jedna notatka, którą da się wywołać bez grafu (próbnik, testy) i z grafu (krok 34).
 
-    Uwaga: wynik ma pełny tekst notatki (nagłówek + sekcje) i problemy formy, które zostały;
-    zapis do `notatki/` należy do wołającego. Plan może być `None` (bez podsumowania i wskazówki).
+    Uwaga: wynik ma pełny tekst notatki (nagłówek + sekcje) i problemy formy, które zostały
+    (przy kawałkach - problemy notatki redaktora); zapis do `notatki/` należy do wołającego. Plan
+    może być `None`. Plik większy niż bezpiecznik daje `AnalysisError`. Podział zakłada,
+    że kod dla modelu ma jedną linię na linię pliku (numerowanie linii).
     """
     template = _formats.load_template(ctx.config.paths.formats, "notatka")
-    data = _prompt_data(project_map, entry, project_plan, ctx, template)
-    messages = _prompts.build_messages(ctx.config.paths.prompts, ctx.config.team.dir, _AGENT, data)
-    result = _generate.generate(ctx, _AGENT, messages, template, entry.role, entry.path)
+    _check_size(project_map, entry, ctx)
+    code = _code_for_model(project_map, entry, ctx.config.scan.secret_values)
+    code_lines = code.split("\n")
+    ranges = _chunks.split_ranges(len(code_lines), entry.units, ctx.config.analysis.chunk_lines)
+    if len(ranges) == 1:
+        result = _ask(project_map, entry, project_plan, ctx, template, code, None, entry.path)
+    else:
+        ctx.run_log.write(_AGENT, f"{entry.path}: {len(code_lines)} linii - {len(ranges)} kawałki: {', '.join(f'{a}-{b}' for a, b in ranges)}")
+        result = _analyze_chunks(project_map, entry, project_plan, ctx, template, code_lines, ranges)
     generated = datetime.datetime.now().strftime("%Y-%m-%d %H:%M")
     result.text = note_head(project_map, entry, template, generated) + "\n\n" + result.text.strip() + "\n"
     return result

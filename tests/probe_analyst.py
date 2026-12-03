@@ -8,7 +8,7 @@ Nie jest testem jednostkowym - pytest go nie zbiera (nazwa nie zaczyna się od `
 Warstwa: narzędzie diagnostyczne.
 
 Uruchomienie (z katalogu głównego repo):
-    python -m tests.probe_analyst --project <katalog robota> --plik raport.py --wyniki <katalog> [--bez-planu]
+    python -m tests.probe_analyst --project <katalog robota> --plik raport.py --wyniki <katalog> [--bez-planu] [--kawalek 150]
 """
 
 import argparse
@@ -38,6 +38,7 @@ def _parse_args(
     parser.add_argument("--wyniki", required=True, help="katalog wyników próbnika (ze znacznikiem albo nowy)")
     parser.add_argument("--config", default=os.path.join(repo_dir, "config.yaml"), help="plik konfiguracyjny")
     parser.add_argument("--bez-planu", action="store_true", help="bez plannera (bez podsumowania i wskazówki)")
+    parser.add_argument("--kawalek", type=int, help="długość kawałka w liniach zamiast analysis.chunk_lines z configu")
     args = parser.parse_args(argv)
     return args
 
@@ -53,6 +54,8 @@ def main(
     """
     args = _parse_args(argv)
     config = _config.load_config(args.config)
+    if args.kawalek:
+        config.analysis.chunk_lines = args.kawalek
     knowledge = _knowledge.load_knowledge(config.paths.knowledge, os.path.join(config.team.dir, "wiedza"), config.paths.formats)
     output_dir = _output.prepare_output_dir(os.path.abspath(args.wyniki))
     run_log = _progress.RunLog(os.path.join(output_dir, "_robocze", "run_log.txt"))

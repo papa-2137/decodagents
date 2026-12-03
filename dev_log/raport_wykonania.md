@@ -21,7 +21,7 @@ Kamienie milowe: M1 szkielet (krok 6) ✅ · M2 model (10) ✅ · M3 formaty, wi
 
 Otwarte sprawy z `plan.md`, sekcja 11: O1 ⬜ · O2 ⬜ · O3 ⬜ · O4 ⬜ · O5 ✅ (`@dataclass`, decyzja przed krokiem 1) · O6 ✅ (`roboforge.md` zatwierdzony w kroku 15)
 
-Stan testów po ostatnim kroku: `python -m pytest tests/unit` → 272 passed, 2 skipped (krok 34; ostrzeżenia `DeprecationWarning` z pluginu `langsmith` - zostawione)
+Stan testów po ostatnim kroku: `python -m pytest tests/unit` → 280 passed, 2 skipped (krok 34a; ostrzeżenia `DeprecationWarning` z pluginu `langsmith` - zostawione)
 
 ---
 
@@ -93,6 +93,15 @@ Kroki 18-29 (faza D, zamknięta) wraz z ich decyzjami: `dev_log/raport_wykonania
 - Test użytkownika: pytest - OK; pełny przebieg robota 02 - notatki 5/5, bez problemów formy na końcu, 126.8 s, 14 wywołań (118905/53034 tokenów). Analiza logu: 8 z 14 wywołań to poprawki formy (pusta sekcja z wyjaśnieniem zamiast `Brak.`, potem sekcja pusta; zakresy linii zamiast liczby; zdania wstępu w sekcjach ze wzorem; elementy list bez odwrotnych apostrofów) → krok 34a.
 - Propozycja commita: „Krok 34: analitycy równolegle w grafie (Send)”
 
+### Krok 34a. Mniej poprawek formy - ✅ (zgoda, poza planem)
+- Co zrobione: `prompts/zasady_formy.md` - wspólne zasady formy (pusta sekcja = sama linia `Brak.`, linie bez wcięcia według wzoru bez wstępów, numer linii jedną liczbą, elementy list w odwrotnych apostrofach, liczba części ` - ` zgodna ze wzorem); `prompts.build_messages` dokleja go do promptu systemowego każdego agenta przed uwagami zespołu. `formats.fill_empty_sections(text, template, role)` - `Brak.` w pustych sekcjach opcjonalnych (dla roli; także z samym komentarzem), pusta sekcja wymagana zostaje problemem; `generate` stosuje to przed kontrolą formy.
+- Decyzje zatwierdzone przez użytkownika: wariant A (zasady w prompcie + uzupełnianie `Brak.` kodem); notatka `wyniki_*.json` zostaje (bez `scan.data`).
+- Warianty przyjęte bez zgody: jeden wspólny plik zasad zamiast kopii w każdym `system.md`.
+- Odstępstwa od planu: krok dodatkowy - powód: w przebiegu robota 02 z kroku 34 8 z 14 wywołań było poprawkami formy.
+- Testy: `test_prompts.py` +1, `test_formats.py` +6 (uzupełnianie sekcji, sekcja wymagana, rola), `test_generate.py` +1 (pusta sekcja bez poprawki), `test_planner.py`/`test_analyst.py` - zasady formy w promptach; inżynier: 280 passed, 2 skipped.
+- Test użytkownika: pytest - OK; przebieg robota 02 - notatki 5/5, **8 wywołań zamiast 14**, tokeny 77241/39642 zamiast 118905/53034 (-35% wejścia). Zostały 2 poprawki: notatka JSON (5 problemów, m.in. kilka terminów w jednej linii) i `przetwarzanie.py` (lista zagnieżdżona pod krokiem zamiast opisu).
+- Propozycja commita: „Krok 34a: mniej poprawek formy - wspólne zasady formy i Brak. w pustych sekcjach”
+
 ---
 
 ## Decyzje
@@ -110,3 +119,4 @@ Kroki 18-29 (faza D, zamknięta) wraz z ich decyzjami: `dev_log/raport_wykonania
 | 33 | Analityk: kod pliku + mapa i plan bez kodu sąsiadów; wiedza pełnymi plikami (technologia, framework przy punktach, systemy pliku i od plannera); `Zasięg` w nagłówku notatki; pliki danych config zostają | kod sąsiadów; sam kod; sekcje wiedzy frameworka; `Zakres` z zakresem punktów; `scan.data` | zgoda |
 | 33 | Zasady w prompcie analityka: Czyta/Zapisuje tylko zasoby spoza programu, system tylko zewnętrzny, kryteria rodzaju błędu; punkty wejścia z powodem | bez doprecyzowania | tryb mieszany (po ocenie notatki) |
 | 34 | Wyjątek pliku łapany (poza Ctrl+C) i zapisany w `NoteOutcome`; zużycie scalane pod blokadą | przerwanie przebiegu; blokada w `invoke_text` | tryb mieszany |
+| 34a | Wspólne zasady formy w `prompts/zasady_formy.md` doklejane do każdego agenta; `Brak.` w pustych sekcjach opcjonalnych wpisuje kod; notatka JSON zostaje | tylko prompt; zakresy linii we wzorach; `scan.data` | zgoda |

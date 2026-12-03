@@ -200,6 +200,20 @@ def _build_roles(
     return roles
 
 
+def _build_analysis(
+    data: object,
+) -> _model.AnalysisConfig:
+    """Sprawdza sekcję `analysis`: dodatnie liczby całkowite `chunk_lines` i `max_file_size_kb`."""
+    data = _check_mapping(data, "analysis")
+    _check_keys(data, ["chunk_lines", "max_file_size_kb"], [], "analysis")
+    for key in ("chunk_lines", "max_file_size_kb"):
+        value = data[key]
+        if isinstance(value, bool) or not isinstance(value, int) or value < 20:
+            raise ConfigError(f"analysis.{key}: oczekiwano liczby całkowitej co najmniej 20, a jest: {value!r}.")
+    analysis = _model.AnalysisConfig(chunk_lines=data["chunk_lines"], max_file_size_kb=data["max_file_size_kb"])
+    return analysis
+
+
 def _check_number(
     value: object,
     where: str,
@@ -244,7 +258,7 @@ def load_config(
     config_dir = os.path.dirname(config_path)
     file_name = os.path.basename(config_path)
     data = _check_mapping(_read_yaml(config_path), file_name)
-    _check_keys(data, ["llm", "paths", "team", "scan"], ["pricing"], file_name)
+    _check_keys(data, ["llm", "paths", "team", "scan", "analysis"], ["pricing"], file_name)
     config = _model.Config(
         config_dir=config_dir,
         llm=_build_llm(data["llm"]),
@@ -252,5 +266,6 @@ def load_config(
         team=_build_team(data["team"], config_dir),
         scan=_build_scan(data["scan"]),
         pricing=_build_pricing(data.get("pricing", {})),
+        analysis=_build_analysis(data["analysis"]),
     )
     return config

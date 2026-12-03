@@ -26,6 +26,7 @@ llm:
   agents:
     planner: medium
     analyst: medium
+    editor: medium
     reviewer: medium
     flow_writer: medium
     overview_writer: small
@@ -62,6 +63,12 @@ scan:
   secret_values:
     - '(?i)\b\w*(password|passwd|pwd|haslo|hasło|token|secret|api_?key)\b["'']?\s*(?:=(?!=)|:)\s*(?!(?:str|int|bool|bytes|None|Any)\b)(?P<wartosc>"[^"\n]*"|''[^''\n]*''|[^\s,;()\[\]"'']+(?![\[(\w.]))'
     - '://[^/\s:@]+:(?P<wartosc>[^@\s/]+)@'
+
+# Analiza plików: plik dłuższy niż chunk_lines linii analityk opisuje po kawałkach (cięcie po granicach
+# funkcji); plik większy niż max_file_size_kb nie trafia do modelu (bezpiecznik, np. wygenerowany kod).
+analysis:
+  chunk_lines: 500
+  max_file_size_kb: 500
 
 # Ceny modeli za milion tokenów - opcjonalne; służą tylko do kosztu w _robocze/zuzycie.md.
 # Zera do uzupełnienia według cennika dostawcy. Klucz = nazwa modelu z profilu.

@@ -87,6 +87,21 @@ class ScanConfig:
 
 
 @dataclass
+class AnalysisConfig:
+    """Ustawienia analizy plików: długość kawałka i bezpiecznik rozmiaru pliku (sekcja `analysis`).
+
+    Po co: plik dłuższy niż `chunk_lines` linii analityk opisuje po kawałkach (limity modelu),
+    a plik większy niż `max_file_size_kb` w ogóle nie trafia do modelu (np. wygenerowany kod).
+
+    Uwaga: wartości domyślne służą testom budującym `Config` ręcznie; config z pliku
+    zawsze podaje oba klucze.
+    """
+
+    chunk_lines: int = 300
+    max_file_size_kb: int = 500
+
+
+@dataclass
 class Pricing:
     """Cena modelu za milion tokenów wejścia i wyjścia (sekcja `pricing` configu).
 
@@ -113,6 +128,7 @@ class Config:
     team: TeamConfig
     scan: ScanConfig
     pricing: dict[str, Pricing] = field(default_factory=dict)
+    analysis: AnalysisConfig = field(default_factory=AnalysisConfig)
 
 
 # --- Zużycie modeli ---

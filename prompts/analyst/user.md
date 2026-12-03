@@ -1,5 +1,13 @@
 Opisz plik `{{ plik }}` (rola: {{ rola }}, zasięg: {{ zasieg }}).
-
+{% if kawalek %}
+Plik jest długi, więc dostajesz go po kawałkach. To jest kawałek {{ kawalek.nr }} z {{ kawalek.z }}: linie {{ kawalek.od }}-{{ kawalek.do }} z {{ kawalek.wszystkich }}. Opisz tylko ten kawałek - program scali notatki kawałków w jedną. W „Cel” napisz jedno zdanie o tym, co robi ten kawałek. Numery linii w kodzie są numerami w całym pliku - używaj ich bez zmian. Kod może zaczynać się albo kończyć w środku funkcji: opisz to, co widzisz, a niewidoczny dalszy ciąg pomiń (inny kawałek go opisze).
+{% if kawalek.wczesniej %}
+Cel wcześniejszych kawałków:
+{% for cel in kawalek.wczesniej -%}
+- {{ cel }}
+{% endfor %}
+{% endif %}
+{% endif %}
 <kontekst_projektu>
 Robot: {{ robot }} (technologia: {{ technologia }}, framework: {{ framework }})
 Podsumowanie projektu: {{ podsumowanie or "brak" }}

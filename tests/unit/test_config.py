@@ -41,6 +41,7 @@ def _valid_config_data() -> dict:
             "secret_files": ["*.pfx"],
             "secret_values": [r"token=(?P<wartosc>\S+)"],
         },
+        "analysis": {"chunk_lines": 300, "max_file_size_kb": 500},
     }
     return data
 
@@ -84,6 +85,7 @@ def test_valid_config_loads(
     assert config.llm.agents["planner"] == "medium"
     assert config.llm.max_concurrency == 4
     assert config.llm.form_fix_attempts == 2
+    assert (config.analysis.chunk_lines, config.analysis.max_file_size_kb) == (300, 500)
 
 
 def test_missing_params_gives_empty_dict(
@@ -298,6 +300,7 @@ def test_missing_team_is_reported(
         (["team"], "katalog"),
         (["scan"], "ignor"),
         (["scan", "roles"], "docs"),
+        (["analysis"], "chunk"),
     ],
 )
 def test_unknown_key_is_reported(
@@ -373,3 +376,20 @@ def test_repo_config_loads() -> None:
     assert config.team.dir == os.path.join(repo_dir, "zespol")
     assert "venv" in config.scan.ignore
     assert sorted(config.scan.roles) == ["config", "dependency", "doc", "launch"]
+
+
+# --- Analiza ---
+
+@pytest.mark.parametrize("value", [0, 10, "300", 1.5, True])
+def test_bad_chunk_lines_is_reported(
+    tmp_path,
+    value: object,
+) -> None:
+    """`analysis.chunk_lines` musi być liczbą całkowitą co najmniej 20."""
+    data = _valid_config_data()
+    data["analysis"]["chunk_lines"] = value
+    path = _write_config(str(tmp_path), data)
+
+    message = _load_error(path)
+
+    assert "analysis.chunk_lines" in message
