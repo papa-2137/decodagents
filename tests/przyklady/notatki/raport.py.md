@@ -2,7 +2,7 @@
 
 Plik: `raport.py`
 Rola: source
-Zakres: brak
+Zasięg: brak
 Punkty frameworka: brak
 Wygenerowano: 2026-12-03
 

@@ -45,6 +45,17 @@ def _problems(
     return problems
 
 
+def _log_problems(
+    log: Callable[[str], None],
+    title: str,
+    problems: list[str],
+) -> None:
+    """Zapisuje w logu linię tytułu i pod nią każdy problem formy w osobnej linii."""
+    log(title)
+    for problem in problems:
+        log(f"  - {problem}")
+
+
 # --- Wywołanie ---
 
 def generate(
@@ -83,7 +94,8 @@ def generate(
     request = list(messages)
     best = None
     for answer in range(1, attempts + 2):
-        text = _llm.invoke_text(model, request, log, target, usage)
+        label = target if answer == 1 else f"{target} (poprawka {answer - 1}/{attempts})"
+        text = _llm.invoke_text(model, request, log, label, usage)
         problems = _problems(text, template, role, extra_check)
         if best is None or len(problems) <= len(best.problems):
             best = _model.GenerateResult(text=text, problems=problems, answers=answer)
@@ -91,8 +103,8 @@ def generate(
         if not problems:
             break
         if answer <= attempts:
-            log(f"{target}: forma - {len(problems)} problemów, poprawka {answer}/{attempts}")
+            _log_problems(log, f"{target}: forma - {len(problems)} problemów, poprawka {answer}/{attempts}", problems)
             request = list(messages) + [AIMessage(content=text), _prompts.build_fix_message(ctx.config.paths.prompts, problems)]
     if best.problems:
-        log(f"{target}: forma - po {best.answers} odpowiedziach zostało {len(best.problems)} problemów")
+        _log_problems(log, f"{target}: forma - po {best.answers} odpowiedziach zostało {len(best.problems)} problemów", best.problems)
     return best

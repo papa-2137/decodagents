@@ -21,7 +21,7 @@ Kamienie milowe: M1 szkielet (krok 6) ✅ · M2 model (10) ✅ · M3 formaty, wi
 
 Otwarte sprawy z `plan.md`, sekcja 11: O1 ⬜ · O2 ⬜ · O3 ⬜ · O4 ⬜ · O5 ✅ (`@dataclass`, decyzja przed krokiem 1) · O6 ✅ (`roboforge.md` zatwierdzony w kroku 15)
 
-Stan testów po ostatnim kroku: `python -m pytest tests/unit` → 253 passed, 2 skipped (krok 30; ostrzeżenia `DeprecationWarning` z pluginu `langsmith` - zostawione)
+Stan testów po ostatnim kroku: `python -m pytest tests/unit` → 260 passed, 2 skipped (krok 31; ostrzeżenia `DeprecationWarning` z pluginu `langsmith` - zostawione)
 
 ---
 
@@ -59,6 +59,14 @@ Kroki 18-29 (faza D, zamknięta) wraz z ich decyzjami: `dev_log/raport_wykonania
 - Test użytkownika: pytest 253 passed, 2 skipped; przebieg bez `--tylko-skan` na robocie 02 - OK.
 - Propozycja commita: „Krok 30: graf LangGraph - stan, kontekst, węzeł scan”
 
+### Krok 31. Wspólne wywołanie z kontrolą formy: `generate.py` - ✅
+- Co zrobione: `decodagents/generate.py` - `generate(ctx, agent, messages, template, role, target, extra_check=None)` → `GenerateResult(text, problems, answers)`: `invoke_text` → `check_form` (+ dodatkowa kontrola) → przy problemach ponowienie z pierwotnymi wiadomościami, poprzednią odpowiedzią i prośbą o poprawkę z listą problemów, najwyżej `llm.form_fix_attempts` razy; wynik - wersja z najmniejszą liczbą problemów (remis - późniejsza); linie w logu pod nazwą agenta; zużycie w `ctx.usage[agent]`; `LlmError` przechodzi do wołającego. `prompts/poprawa_formy.md` + `prompts.build_fix_message`. `RunContext.make_model` (domyślnie `llm.model_for_agent`, w testach udawany model). `model.GenerateResult`.
+- Warianty przyjęte bez zgody: prośba o poprawkę w pliku promptu (nie w kodzie); ponowienie z pierwotnymi wiadomościami i tylko ostatnią odpowiedzią (bez całej historii); fabryka modelu w kontekście zamiast parametru `generate`.
+- Odstępstwa od planu: parametry `role` i `target` w `generate` (kontrola formy zależy od roli pliku; opis w logu).
+- Testy: `tests/unit/test_generate.py` - 7 (od razu dobrze, dobrze po poprawce, źle po limicie, gorsza poprawka, limit 0, dodatkowa kontrola, ucięta odpowiedź); inżynier: 260 passed, 2 skipped.
+- Test użytkownika: pytest 260 passed, 2 skipped - OK.
+- Propozycja commita: „Krok 31: generate.py - wspólne wywołanie z kontrolą formy”
+
 ---
 
 ## Decyzje
@@ -70,3 +78,4 @@ Kroki 18-29 (faza D, zamknięta) wraz z ich decyzjami: `dev_log/raport_wykonania
 | przed 1 | Notatki dla ról `source`, `config`, `launch`; `doc`, `dependency`, `other` tylko w drzewie `index.md` | notatka dla każdego pliku | zgoda (wybór inżyniera na prośbę użytkownika) |
 | przed 1 | Raport kopiowany do plików projektu claude.ai po każdym wpisie | tylko kopia na dysku | zgoda |
 | 30 | `RunContext` bez modeli i promptów (dostęp przez `config.paths` i `llm.model_for_agent`); `project` w stanie, `output_dir` w kontekście | modele tworzone z góry w kontekście | tryb mieszany |
+| 31 | Prośba o poprawkę w `prompts/poprawa_formy.md`; ponowienie z ostatnią odpowiedzią; fabryka modelu `RunContext.make_model` | tekst prośby w kodzie; cała historia; model jako parametr `generate` | tryb mieszany |

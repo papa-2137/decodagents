@@ -1,13 +1,13 @@
 # Notatka: <plik>
 
-<!-- Nagłówek pisze kod, nie model. Model pisze tylko sekcje od "## Cel". Wszystkie sekcje są zawsze obecne, w tej kolejności. Pusta sekcja opcjonalna zawiera dokładnie: Brak.
+<!-- Nagłówek pisze kod, nie model. Zasięg: czy plik działa raz na przebieg, w każdej transakcji, w obu, czy nie da się tego ustalić (ze skanera). Punkty frameworka: metody tego pliku wpięte we framework, z zakresem, albo brak. Model pisze tylko sekcje od "## Cel". Wszystkie sekcje są zawsze obecne, w tej kolejności. Pusta sekcja opcjonalna zawiera dokładnie: Brak.
 wartości rola: source, config, launch
-wartości zakres: przebieg, transakcja, błąd, brak
+wartości zasieg: przebieg, transakcja, oba, brak
 kiedy czytać: Szczegóły jednego pliku robota: co robi krok po kroku, jakie dane czyta i zapisuje, błędy, ustawienia, systemy. -->
 
 Plik: `<plik>`
 Rola: <rola>
-Zakres: <zakres>
+Zasięg: <zasieg>
 Punkty frameworka: <punkty_frameworka>
 Wygenerowano: <data>
 

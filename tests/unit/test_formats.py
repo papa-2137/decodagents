@@ -155,6 +155,7 @@ def test_note_template_head() -> None:
     template = _note_template()
     assert template.head.startswith("# Notatka: <plik>\n\nPlik: `<plik>`\nRola: <rola>")
     assert template.head_values["rola"] == ["source", "config", "launch"]
+    assert template.head_values["zasieg"] == ["przebieg", "transakcja", "oba", "brak"]
     assert template.when_to_read.startswith("Szczegóły jednego pliku")
     assert "<!--" not in template.head
 
@@ -179,9 +180,9 @@ def test_read_head_of_example_note() -> None:
 
 def test_read_head_reports_missing_line_and_bad_value() -> None:
     """Brak linii nagłówka i wartość spoza listy są zgłaszane."""
-    note = _example_note().replace("Zakres: brak\n", "").replace("Rola: source", "Rola: kod")
+    note = _example_note().replace("Zasięg: brak\n", "").replace("Rola: source", "Rola: kod")
     head, problems = _formats.read_head(note, _note_template())
-    assert "Brak linii nagłówka `Zakres: <zakres>`." in problems
+    assert "Brak linii nagłówka `Zasięg: <zasieg>`." in problems
     assert any("wartość `kod` w polu <rola>" in problem for problem in problems)
 
 

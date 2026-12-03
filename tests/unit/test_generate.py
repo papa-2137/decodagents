@@ -90,7 +90,10 @@ def test_good_after_fix(
     assert "nie pasuje do wzoru" in model.last_messages[2].content
     assert "oddaj cały dokument od nowa" in model.last_messages[2].content
     with open(ctx.run_log.path, encoding="utf-8") as file:
-        assert "planner: test.py: forma - 1 problemów, poprawka 1/2" in file.read()
+        log = file.read()
+    assert "planner: test.py: forma - 1 problemów, poprawka 1/2" in log
+    assert "planner:   - [Pliki] linia" in log
+    assert "planner: test.py (poprawka 1/2): model - próba 1" in log
 
 
 def test_bad_after_limit(
