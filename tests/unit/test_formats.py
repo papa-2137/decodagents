@@ -434,3 +434,42 @@ def test_template_for_prompt_skips_code_sections() -> None:
     assert "## Ponowienia i błędy" in prompt_text
     assert "## Diagram" not in prompt_text
     assert "## Etapy" not in prompt_text
+
+
+# --- Uzupełnienie formy ---
+
+@pytest.mark.parametrize(
+    "body, expected",
+    [
+        ("", "Brak."),
+        ("\n\n", "Brak."),
+        ("<!-- komentarz -->", "<!-- komentarz -->\nBrak."),
+        ("Brak.", "Brak."),
+        ("- `LIMIT` (stała w kodzie, linia 3) - limit", "- `LIMIT` (stała w kodzie, linia 3) - limit"),
+    ],
+)
+def test_fill_empty_sections_in_optional_section(
+    body: str,
+    expected: str,
+) -> None:
+    """Pusta sekcja opcjonalna (także z samym komentarzem) dostaje `Brak.`; niepusta zostaje bez zmian."""
+    text = _replace_body(_example_note(), "Ustawienia", body)
+
+    filled = _formats.fill_empty_sections(text, _note_template(), "source")
+
+    section = [item for item in _formats.split_sections(filled).sections if item.name == "Ustawienia"][0]
+    assert section.body.strip() == expected
+    assert _formats.check_form(filled, _note_template(), "source") == []
+
+
+def test_fill_empty_sections_keeps_required_empty_and_depends_on_role() -> None:
+    """Pusta sekcja wymagana zostaje pusta (problem dla modelu); „Funkcje” uzupełniane dla configu, nie dla kodu."""
+    text = _replace_body(_replace_body(_example_note(), "Cel", ""), "Funkcje", "")
+
+    for_source = _formats.fill_empty_sections(text, _note_template(), "source")
+    for_config = _formats.fill_empty_sections(text, _note_template(), "config")
+
+    sections = {item.name: item.body.strip() for item in _formats.split_sections(for_source).sections}
+    assert sections["Cel"] == ""
+    assert "## Funkcje\nBrak." not in for_source
+    assert "## Funkcje\nBrak." in for_config

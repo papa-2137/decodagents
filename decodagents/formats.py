@@ -483,6 +483,52 @@ def check_form(
     return problems
 
 
+# --- Uzupełnienie formy ---
+
+def fill_empty_sections(
+    text: str,
+    template: _model.Template,
+    role: str,
+) -> str:
+    """Wpisuje `Brak.` w sekcje opcjonalne (dla roli), które model zostawił puste; reszta tekstu bez zmian.
+
+    Po co: pusta sekcja opcjonalna to najczęstszy problem formy, a poprawka jest czysto
+    mechaniczna - kod robi ją sam, zamiast płacić za kolejne wywołanie modelu.
+
+    Uwaga: sekcja z samym komentarzem `<!-- -->` też jest pusta. Pustej sekcji wymaganej
+    nie uzupełnia - zostaje problemem formy dla modelu.
+    """
+    optional = {section.name for section in template.sections if not is_required(section, role)}
+    lines = text.split("\n")
+    result = []
+    current = None
+    body = []
+
+    def flush() -> None:
+        """Dopisuje treść bieżącej sekcji, z `Brak.`, gdy jest pusta i opcjonalna."""
+        content = _without_comments("\n".join(body)).strip()
+        if current in optional and content == "":
+            while body and body[-1].strip() == "":
+                body.pop()
+            body.append(_EMPTY_SECTION)
+            body.append("")
+        result.extend(body)
+
+    for line in lines:
+        if line.startswith("## "):
+            flush()
+            result.append(line)
+            current = line[3:].strip()
+            body = []
+        elif current is None:
+            result.append(line)
+        else:
+            body.append(line)
+    flush()
+    filled = "\n".join(result)
+    return filled
+
+
 # --- Wpisy ---
 
 def _split_list(

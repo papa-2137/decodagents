@@ -21,7 +21,7 @@ Kamienie milowe: M1 szkielet (krok 6) ✅ · M2 model (10) ✅ · M3 formaty, wi
 
 Otwarte sprawy z `plan.md`, sekcja 11: O1 ⬜ · O2 ⬜ · O3 ⬜ · O4 ⬜ · O5 ✅ (`@dataclass`, decyzja przed krokiem 1) · O6 ✅ (`roboforge.md` zatwierdzony w kroku 15)
 
-Stan testów po ostatnim kroku: `python -m pytest tests/unit` → 265 passed, 2 skipped (krok 32; ostrzeżenia `DeprecationWarning` z pluginu `langsmith` - zostawione)
+Stan testów po ostatnim kroku: `python -m pytest tests/unit` → 272 passed, 2 skipped (krok 34; ostrzeżenia `DeprecationWarning` z pluginu `langsmith` - zostawione)
 
 ---
 
@@ -76,6 +76,23 @@ Kroki 18-29 (faza D, zamknięta) wraz z ich decyzjami: `dev_log/raport_wykonania
 - Test użytkownika: pytest 265 passed, 2 skipped; przebieg na robocie 02 - 2 wywołania (1 poprawka formy), 6306/2341 tokenów, 14.5 s; plan: wskazówki 5/5, podsumowanie ostrożne, bez zmyśleń (wprost: „z mapy nie wynika, z jakimi systemami…”), wskazówki trafne. Uwagi do dalszych kroków: plik danych `dane/wyjscie/wyniki_20261124.json` ma rolę config, więc dostaje notatkę (rola z kroku 26 po rozszerzeniu); log nie pokazuje treści problemów formy, a druga odpowiedź ma w logu też „próba 1”.
 - Propozycja commita: „Krok 32: planner - podsumowanie projektu i wskazówki dla analityków”
 
+### Krok 33. Analityk jednego pliku - ✅ (zgoda)
+- Co zrobione: `decodagents/agents/analyst.py` - `analyze_file(project_map, entry, plan, ctx)` przez `generate` (forma zależna od roli pliku), kod pliku: `read_text_safe` → `mask_secrets` → `prepare_code` technologii (numery linii); kontekst: rola, zasięg, jednostki z zakresami, podsumowanie i wskazówka plannera, punkty frameworka w pliku, sąsiedzi z mapy (odwołania z jednostkami, „używany przez” z punktami), pakiety, punkty wejścia z powodem; `knowledge_for_file` (technologia zawsze dla pliku kodu, framework tylko przy punktach albo dopasowanym wzorcu, systemy dopasowane w pliku i dodatkowe od plannera); `note_head` - nagłówek z kodu. `prompts/analyst/system.md` + `user.md` (znaczniki `<kontekst_projektu>`, `<wiedza>`, `<kod>`; zasada „czego nie ma - nie pisz, wpisz do Niepewne”; zasady dla Czyta/Zapisuje, systemów i rodzaju błędu - dopisane po ocenie). `formaty/notatka.md` - linia nagłówka `Zasięg: <zasieg>` (przebieg, transakcja, oba, brak) zamiast `Zakres`; notatka wzorcowa i testy formatów poprawione. `generate.py` - log z treścią każdego problemu formy i oznaczeniem `(poprawka N/M)`. `tests/probe_analyst.py` - próbnik jednego pliku (skan, planner opcjonalnie, analityk).
+- Decyzje zatwierdzone przez użytkownika: (1) kontekst A - kod pliku + mapa i plan bez kodu sąsiadów; (2) wiedza: pełne pliki - technologia, framework przy punktach/wzorcu, systemy pliku i od plannera; (3) `Zasięg` w nagłówku notatki zamiast `Zakres`; (4) pliki danych z rolą config zostają (wrócić po kroku 34).
+- Warianty przyjęte bez zgody: kolejność wiedzy w prompcie: technologia, framework, reszta; próbnik zapisuje notatkę w `notatki/<plik>.md` katalogu wyników.
+- Odstępstwa od planu: zmiana linii nagłówka szablonu notatki (za zgodą).
+- Testy: `tests/unit/test_analyst.py` - 5 (prompt: kod z numerami, kontekst, tylko wiedza pliku, punkty wejścia z powodem; wybór wiedzy; maskowanie sekretów; nagłówek z kodu; forma zależna od roli); `test_generate.py` - linie logu; `test_formats.py` - wartości `zasieg`; inżynier: 270 passed, 2 skipped.
+- Test użytkownika: pytest - OK; próbnik na `raport.py` robota 02. Ocena inżyniera (z kodem): numery linii wszystkie trafione, brak zmyśleń, treść bogatsza od wzorca (klucze JSON, pułapka północy, nieobsłużone wyjątki); usterki: pola JSON i obiekty w pamięci w Czyta/Zapisuje, „lokalny system plików” jako system, brak pliku wejściowego jako błąd biznesowy, punkty wejścia bez powodu - poprawione promptem i danymi.
+- Propozycja commita: „Krok 33: analityk jednego pliku”
+
+### Krok 34. Analitycy równolegle w grafie - ✅
+- Co zrobione: graf `scan → planner → analyst ×N (Send) → END` (`_to_analysts`: jedno zadanie na plik z `note_files`; bez plików - koniec); `RunState.notes` z reducerem `operator.add`, `state.AnalystTask` (wejście analityka: mapa, plan, plik), `model.NoteOutcome(path, note, problems, error)`; `analyst.write_note` (zapis `notatki/<plik>.md`, wyjątek → wynik z błędem, traceback w logu, linia `BRAK NOTATKI`; Ctrl+C nie jest łapany), `analyst_node`; limit równoległości `llm.max_concurrency` (`invoke(config={"max_concurrency": ...})`); `generate` liczy zużycie lokalnie i dolicza pod `RunContext.lock`; `main.py` - linia `notatki: X/Y, z problemami formy, bez notatki`. Wyjaśnione użytkownikowi: `Send` i reducer.
+- Warianty przyjęte bez zgody: łapany każdy wyjątek pliku poza Ctrl+C; w stanie tylko wynik bez treści notatki; zużycie scalane pod blokadą zamiast blokady w `invoke_text`.
+- Odstępstwa od planu: brak.
+- Testy: `test_graph.py` - krawędzie z `Send`, notatka na dysku, 7 plików z jednym błędem (6 notatek, błąd w stanie i logu, zużycie), limit równoległości (szczyt 2 przy limicie 2); inżynier: 272 passed, 2 skipped.
+- Test użytkownika: pytest - OK; pełny przebieg robota 02 - notatki 5/5, bez problemów formy na końcu, 126.8 s, 14 wywołań (118905/53034 tokenów). Analiza logu: 8 z 14 wywołań to poprawki formy (pusta sekcja z wyjaśnieniem zamiast `Brak.`, potem sekcja pusta; zakresy linii zamiast liczby; zdania wstępu w sekcjach ze wzorem; elementy list bez odwrotnych apostrofów) → krok 34a.
+- Propozycja commita: „Krok 34: analitycy równolegle w grafie (Send)”
+
 ---
 
 ## Decyzje
@@ -90,3 +107,6 @@ Kroki 18-29 (faza D, zamknięta) wraz z ich decyzjami: `dev_log/raport_wykonania
 | 31 | Prośba o poprawkę w `prompts/poprawa_formy.md`; ponowienie z ostatnią odpowiedzią; fabryka modelu `RunContext.make_model` | tekst prośby w kodzie; cała historia; model jako parametr `generate` | tryb mieszany |
 | 32 | Planner: mapa bez kodu i spis wiedzy; bez pomijania plików; kontrola treści planu kodem | mapa z początkiem plików albo z całym kodem; pomijanie plików z powodem; plan bez kontroli treści | zgoda |
 | 32 | Plik bez wskazówki tylko w logu; etykiety mapy w `user.md` | błąd formy za brak wskazówki; etykiety w kodzie | tryb mieszany |
+| 33 | Analityk: kod pliku + mapa i plan bez kodu sąsiadów; wiedza pełnymi plikami (technologia, framework przy punktach, systemy pliku i od plannera); `Zasięg` w nagłówku notatki; pliki danych config zostają | kod sąsiadów; sam kod; sekcje wiedzy frameworka; `Zakres` z zakresem punktów; `scan.data` | zgoda |
+| 33 | Zasady w prompcie analityka: Czyta/Zapisuje tylko zasoby spoza programu, system tylko zewnętrzny, kryteria rodzaju błędu; punkty wejścia z powodem | bez doprecyzowania | tryb mieszany (po ocenie notatki) |
+| 34 | Wyjątek pliku łapany (poza Ctrl+C) i zapisany w `NoteOutcome`; zużycie scalane pod blokadą | przerwanie przebiegu; blokada w `invoke_text` | tryb mieszany |

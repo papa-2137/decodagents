@@ -12,6 +12,9 @@ import jinja2
 from langchain_core.messages import BaseMessage, HumanMessage, SystemMessage
 
 
+_FORM_RULES = "zasady_formy.md"
+
+
 # --- Błędy ---
 
 class PromptError(Exception):
@@ -92,7 +95,8 @@ def build_messages(
 ) -> list[BaseMessage]:
     """Składa wiadomości dla modelu: systemowa (prompt bazowy + uwagi zespołu) i użytkownika (dane).
 
-    Prompt systemowy to `prompts/<agent>/system.md` z doklejonymi uwagami z `zespol/uwagi/wszyscy.md`
+    Prompt systemowy to `prompts/<agent>/system.md` ze wspólnymi zasadami formy
+    (`prompts/zasady_formy.md`, jeśli jest) i z doklejonymi uwagami z `zespol/uwagi/wszyscy.md`
     i `zespol/uwagi/<agent>.md` w znaczniku `<uwagi_zespolu>`, z informacją o ich pierwszeństwie.
     Wiadomość użytkownika to `prompts/<agent>/user.md` wypełniony słownikiem `data`.
 
@@ -105,6 +109,9 @@ def build_messages(
     """
     agent_dir = os.path.join(prompts_dir, agent)
     base = _read_prompt(os.path.join(agent_dir, "system.md"), agent)
+    form_rules_path = os.path.join(prompts_dir, _FORM_RULES)
+    if os.path.isfile(form_rules_path):
+        base = base.strip() + "\n\n" + _read_prompt(form_rules_path, agent).strip()
     template_text = _read_prompt(os.path.join(agent_dir, "user.md"), agent)
     messages = [
         SystemMessage(content=_system_text(base, _team_notes(team_dir, agent))),

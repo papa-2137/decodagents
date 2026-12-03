@@ -107,6 +107,7 @@ def test_prompt_has_numbered_code_context_and_only_matching_knowledge(
 
     system, user = model.last_messages[0].content, model.last_messages[1].content
     assert "Czego nie ma w kodzie ani w dołączonej wiedzy, tego nie pisz" in system
+    assert "nigdy zakres `44-50`" in system
     assert "Opisz plik `src/pomocnik.py` (rola: source, zasięg: transakcja)." in user
     assert "Wskazówka plannera dla tego pliku: Licz uważnie." in user
     assert "- `main.py` - w punktach frameworka: automation_process" in user

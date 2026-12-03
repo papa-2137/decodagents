@@ -69,6 +69,7 @@ def test_prompt_has_map_and_knowledge_without_code(
 
     system, user = model.last_messages[0].content, model.last_messages[1].content
     assert "planistą" in system
+    assert "dokładnie jedną linię: `Brak.`" in system
     assert "Nie traktuj dostępu do GIT-a" in system
     assert "<mapa_projektu>" in user and "<baza_wiedzy>" in user
     assert "- `src/pomocnik.py` - rola: source - zasięg: transakcja - jednostki: policz" in user

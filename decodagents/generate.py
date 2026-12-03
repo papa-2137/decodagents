@@ -74,7 +74,7 @@ def generate(
 ) -> _model.GenerateResult:
     """Wywołuje model agenta, sprawdza formę odpowiedzi i przy problemach prosi o poprawkę.
 
-    Kolejne próby: odpowiedź → `check_form` (+ `extra_check`, np. linie zgodne z kodem) →
+    Kolejne próby: odpowiedź → `Brak.` w pustych sekcjach opcjonalnych (`fill_empty_sections`) → `check_form` (+ `extra_check`, np. linie zgodne z kodem) →
     przy problemach nowe wywołanie z pierwotnymi wiadomościami, poprzednią odpowiedzią
     i prośbą o poprawkę z listą problemów (`prompts/poprawa_formy.md`), najwyżej
     `llm.form_fix_attempts` razy.
@@ -102,7 +102,7 @@ def generate(
     try:
         for answer in range(1, attempts + 2):
             label = target if answer == 1 else f"{target} (poprawka {answer - 1}/{attempts})"
-            text = _llm.invoke_text(model, request, log, label, usage)
+            text = _formats.fill_empty_sections(_llm.invoke_text(model, request, log, label, usage), template, role)
             problems = _problems(text, template, role, extra_check)
             if best is None or len(problems) <= len(best.problems):
                 best = _model.GenerateResult(text=text, problems=problems, answers=answer)

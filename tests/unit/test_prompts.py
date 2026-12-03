@@ -108,3 +108,19 @@ def test_template_syntax_error_is_reported(
 
     with pytest.raises(_prompts.PromptError, match="linia 2"):
         _prompts.build_messages(prompts_dir, team_dir, "analyst", {"plik": "a"})
+
+
+def test_common_form_rules_are_appended_before_team_notes(
+    tmp_path,
+) -> None:
+    """Wspólne zasady formy (`prompts/zasady_formy.md`) są doklejane do promptu systemowego przed uwagami zespołu."""
+    prompts_dir, team_dir = _make_prompts(tmp_path)
+    _write(os.path.join(prompts_dir, "zasady_formy.md"), "Pusta sekcja to Brak.\n")
+    _write(os.path.join(team_dir, "uwagi", "wszyscy.md"), "Uwaga zespołu.\n")
+
+    messages = _prompts.build_messages(prompts_dir, team_dir, "analyst", {"plik": "a.py", "kod": "x"})
+
+    system = messages[0].content
+    assert system.startswith("Jesteś analitykiem.\n\nPusta sekcja to Brak.\n\n")
+    assert system.index("Pusta sekcja to Brak.") < system.index("<uwagi_zespolu>")
+

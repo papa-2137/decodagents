@@ -147,3 +147,13 @@ def test_model_error_is_passed_on(
     """Ucięta odpowiedź (`LlmError`) przechodzi do wołającego - generate jej nie ukrywa."""
     with pytest.raises(_llm.LlmError, match="ucięta"):
         _run(tmp_path, [_fakes.FakeResponse("## Cel\nRo", finish_reason="length")])
+
+
+def test_empty_optional_section_is_filled_without_fix_call(
+    tmp_path,
+) -> None:
+    """Pusta sekcja opcjonalna: kod wpisuje `Brak.` sam, bez wywołania poprawki."""
+    result, model, ctx = _run(tmp_path, ["## Cel\nRobot liczy zamówienia.\n\n## Pliki\n"])
+
+    assert (result.problems, model.calls) == ([], 1)
+    assert result.text.rstrip().endswith("## Pliki\nBrak.")
