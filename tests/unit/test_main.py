@@ -159,13 +159,52 @@ def test_foreign_output_dir_gives_error_code_and_is_kept(
     assert os.listdir(output_dir) == ["cudze.txt"]
 
 
-def test_unavailable_mode_gives_error_code(
+def test_from_notes_without_notes_gives_error_code(
     tmp_path,
 ) -> None:
-    """Tryb, który jeszcze nie istnieje, daje kod 1 i niczego nie tworzy."""
+    """`--od-notatek` bez notatek z poprzedniego przebiegu daje kod 1 i niczego nie tworzy."""
     project = _make_project(tmp_path)
 
     exit_code = _main.main(["--project", project, "--od-notatek"])
 
     assert exit_code == 1
     assert os.listdir(project) == ["main.py"]
+
+
+def test_two_modes_give_error_code(
+    tmp_path,
+) -> None:
+    """`--tylko-skan` razem z `--od-notatek` daje kod 1 i niczego nie tworzy."""
+    project = _make_project(tmp_path)
+
+    exit_code = _main.main(["--project", project, "--tylko-skan", "--od-notatek"])
+
+    assert exit_code == 1
+    assert os.listdir(project) == ["main.py"]
+
+
+def test_from_notes_keeps_notes_and_plan_and_clears_the_rest(
+    tmp_path,
+) -> None:
+    """`--od-notatek`: notatki i plan zostają, reszta katalogu wyników jest czyszczona, bez wywołań modelu."""
+    project = _make_project(tmp_path)
+    output_dir = os.path.join(str(tmp_path), "wyniki")
+    assert _main.main(["--project", project, "--wyniki", output_dir, "--tylko-skan"]) == 0
+    for name, text in [("notatki/main.py.md", "# Notatka: main.py\n"), ("_robocze/plan.md", "# Plan\n"), ("index.md", "stary\n")]:
+        path = os.path.join(output_dir, *name.split("/"))
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as file:
+            file.write(text)
+
+    exit_code = _main.main(["--project", project, "--wyniki", output_dir, "--od-notatek"])
+
+    assert exit_code == 0
+    assert os.path.isfile(os.path.join(output_dir, "notatki", "main.py.md"))
+    assert os.path.isfile(os.path.join(output_dir, "_robocze", "plan.md"))
+    assert not os.path.exists(os.path.join(output_dir, "index.md"))
+    log = _read_log(output_dir)
+    assert "load_notes: notatki: wczytane 1/1" in log
+    assert "main: notatki: 1/1, z problemami formy: main.py" in log
+    assert "recenzje:" not in log
+    assert "tryb --od-notatek" in log
+    assert "0 wywołań modelu" in log

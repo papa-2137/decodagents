@@ -44,6 +44,7 @@ def _context_for(
     output_dir: str,
     only_scan: bool = False,
     respond: object = _respond,
+    from_notes: bool = False,
 ) -> _context.RunContext:
     """Zwraca kontekst przebiegu z configiem i wiedzą repo, logiem bez ekranu i udawanym modelem."""
     config = _config.load_config(os.path.join(_REPO_DIR, "config.yaml"))
@@ -53,7 +54,7 @@ def _context_for(
     run_log = _progress.RunLog(os.path.join(output_dir, "_robocze", "run_log.txt"), show_on_screen=False)
     model = _fakes.FakeChatModel(respond=respond)
     ctx = _context.RunContext(
-        config=config, knowledge=knowledge, output_dir=output_dir, run_log=run_log, only_scan=only_scan,
+        config=config, knowledge=knowledge, output_dir=output_dir, run_log=run_log, only_scan=only_scan, from_notes=from_notes,
         make_model=lambda config, agent: model,
     )
     return ctx
@@ -62,14 +63,16 @@ def _context_for(
 # --- Graf ---
 
 def test_graph_nodes_and_edges() -> None:
-    """Graf: scan → planner → analitycy (Send) → zbieracz → recenzenci (Send) → zbieracz → poprawki (Send) → zbieracz notatek."""
+    """Graf: scan → planner albo load_notes → analitycy (Send) → zbieracz → recenzenci (Send) → zbieracz → poprawki (Send) → zbieracz notatek."""
     graph = _graph.build_graph().get_graph()
 
-    assert {"scan", "planner", "analyst", "notes_done", "reviewer", "reviews_done", "fixer"} <= set(graph.nodes)
+    assert {"scan", "planner", "load_notes", "analyst", "notes_done", "reviewer", "reviews_done", "fixer"} <= set(graph.nodes)
     assert {(edge.source, edge.target, edge.conditional) for edge in graph.edges} == {
         ("__start__", "scan", False),
         ("scan", "planner", True),
+        ("scan", "load_notes", True),
         ("scan", "__end__", True),
+        ("load_notes", "__end__", False),
         ("planner", "analyst", True),
         ("planner", "__end__", True),
         ("analyst", "notes_done", False),
@@ -160,6 +163,52 @@ def test_only_scan_ends_after_scan(
 
     assert "plan" not in final_state
     assert ctx.usage == {}
+
+
+def test_from_notes_loads_notes_and_plan_without_model(
+    tmp_path,
+) -> None:
+    """`--od-notatek`: plan i notatki z poprzedniego przebiegu do stanu, bez wywołań modelu; braki i forma w logu."""
+    _graph.run_graph(_EXAMPLE, _context_for(str(tmp_path)))
+    notes_dir = os.path.join(str(tmp_path), "notatki")
+    with open(os.path.join(notes_dir, "run.bat.md"), "w", encoding="utf-8") as file:
+        file.write("# Notatka: run.bat\n\n## Cel\nUruchamia robota.\n")
+    with open(os.path.join(notes_dir, "stary.py.md"), "w", encoding="utf-8") as file:
+        file.write("# Notatka: stary.py\n")
+    ctx = _context_for(str(tmp_path), from_notes=True)
+    first_run_log = os.path.getsize(ctx.run_log.path)
+
+    final_state = _graph.run_graph(_EXAMPLE, ctx)
+
+    assert ctx.usage == {}
+    assert final_state["plan"].summary.startswith("Mini robot")
+    outcomes = final_state["notes"]
+    assert sorted(outcomes) == ["config.yml", "main.py", "run.bat", "src/pomocnik.py", "src/raport.py", "src/wspolne.py"]
+    assert outcomes["src/raport.py"].error == "brak notatki z poprzedniego przebiegu"
+    assert outcomes["main.py"].note == "notatki/main.py.md"
+    assert outcomes["main.py"].problems == []
+    assert outcomes["main.py"].reviewed
+    assert outcomes["run.bat"].problems
+    with open(ctx.run_log.path, "rb") as file:
+        log = file.read()[first_run_log:].decode("utf-8")
+    assert "load_notes: src/raport.py: BRAK NOTATKI" in log
+    assert "load_notes: run.bat: forma - " in log
+    assert "load_notes: notatki: wczytane 5/6, notatki plików spoza mapy: stary.py" in log
+    assert "planner:" not in log
+
+
+def test_from_notes_without_plan_gives_empty_summary(
+    tmp_path,
+) -> None:
+    """`--od-notatek` bez `_robocze/plan.md`: pusty plan i linia w logu, notatki wczytane dalej."""
+    ctx = _context_for(str(tmp_path), from_notes=True)
+
+    final_state = _graph.run_graph(_EXAMPLE, ctx)
+
+    assert final_state["plan"].summary == ""
+    assert all(outcome.error for outcome in final_state["notes"].values())
+    with open(ctx.run_log.path, encoding="utf-8") as file:
+        assert "brak _robocze/plan.md - podsumowanie projektu puste" in file.read()
 
 
 def test_scan_works_without_graph(

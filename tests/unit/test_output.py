@@ -68,6 +68,25 @@ def test_directory_with_marker_is_cleared(
     assert os.listdir(path) == [_output.MARKER_FILE]
 
 
+def test_kept_paths_survive_clearing(
+    tmp_path,
+) -> None:
+    """Ścieżki z `keep` zostają (także plik w podkatalogu), reszta katalogu jest czyszczona."""
+    path = os.path.join(str(tmp_path), "wyniki")
+    _output.prepare_output_dir(path)
+    _write_file(os.path.join(path, "index.md"))
+    _write_file(os.path.join(path, "notatki", "src", "a.py.md"))
+    _write_file(os.path.join(path, "_robocze", "plan.md"))
+    _write_file(os.path.join(path, "_robocze", "run_log.txt"))
+    _write_file(os.path.join(path, "_robocze", "recenzje", "a.py.runda1.md"))
+
+    _output.prepare_output_dir(path, ["notatki", "_robocze/plan.md"])
+
+    assert sorted(os.listdir(path)) == sorted([_output.MARKER_FILE, "notatki", "_robocze"])
+    assert os.listdir(os.path.join(path, "_robocze")) == ["plan.md"]
+    assert os.path.isfile(os.path.join(path, "notatki", "src", "a.py.md"))
+
+
 def test_foreign_directory_is_refused_and_kept(
     tmp_path,
 ) -> None:

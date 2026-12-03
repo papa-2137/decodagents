@@ -21,7 +21,7 @@ Kamienie milowe: M1 szkielet (krok 6) ✅ · M2 model (10) ✅ · M3 formaty, wi
 
 Otwarte sprawy z `plan.md`, sekcja 11: O1 ⬜ · O2 ⬜ · O3 ⬜ · O4 ⬜ · O5 ✅ (`@dataclass`, decyzja przed krokiem 1) · O6 ✅ (`roboforge.md` zatwierdzony w kroku 15)
 
-Stan testów po ostatnim kroku: `python -m pytest tests/unit` → 321 passed, 2 skipped (krok 37a; ostrzeżenia `DeprecationWarning` z pluginu `langsmith` - zostawione)
+Stan testów po ostatnim kroku: `python -m pytest tests/unit` → 322 passed, 2 skipped (krok 38; ostrzeżenia `DeprecationWarning` z pluginu `langsmith` - zostawione)
 
 ---
 
@@ -152,6 +152,14 @@ Kroki 18-29 (faza D, zamknięta) wraz z ich decyzjami: `dev_log/raport_wykonania
 - Test użytkownika: przebieg robota 03 - notatki 8/8, 23 wywołania, 235723/81343 tokenów; recenzje: 9, uwagi tylko do `src/omni_page.py` (2), obie trafne (nieobsłużony `ElementNotFoundException` z linii 25-27 w `zaloguj` i 44/47 w `znajdz_klienta` - sprawdzone z kodem); 1 poprawka, recenzja sprawdzająca bez uwag. Recenzja + poprawka ≈ 48% tokenów wejściowych przebiegu. Pozostałe poprawki formy (4 pliki): rodzaj ustawienia „argument funkcji X” spoza listy, terminy bez odwrotnych apostrofów, zdanie zamiast pozycji w „Błędach” - do przejrzenia w kroku 38.
 - Propozycja commita: „Krok 37a: recenzent z kontekstem projektu, klasy jako jednostki”
 
+### Krok 38. Wiedza i uwagi zespołu w praktyce - ✅
+- Co zrobione: sprawdzenie W10 i W11 na notatkach robota 03 (przebieg po 37a): fakty z `omni.md` i `crm.md` tylko w `main.py`, `src/omni_page.py`, `src/crm_api.py`, każdy z oznaczeniem źródła (`crm_api.py` rozdziela „kod” i „baza wiedzy”); `reguly.py`, `raport.py`, `wspolne.py`, `config.yml`, `run.bat` - bez faktów z wiedzy; GIT nie występuje w żadnej notatce, choć oba pliki systemów wymieniają go w „Dostępach”. `prompts/zasady_formy.md` - trzy zasady z poprawek formy kroku 37a: jedna wartość z listy bez dopisków, pole w odwrotnych apostrofach także dla zwykłych słów i bez wtrąceń przed nawiasem, uwaga ogólna poza sekcją ze wzorem. Użytkownik dopisał uwagę do `zespol/uwagi/wszyscy.md` (zachowanie robota przy niedostępnym systemie zewnętrznym).
+- Warianty przyjęte bez zgody: korekta tylko wspólnych zasad formy (bez zmian promptu analityka - W10/W11 spełnione bez korekt).
+- Odstępstwa od planu: brak.
+- Testy: `test_analyst.py` +1 (prompt systemowy analityka: zasady formy, a po nich uwagi z `wszyscy.md` w `<uwagi_zespolu>`; wiedza tylko dopasowana - test z kroku 33); inżynier: 322 passed, 2 skipped.
+- Test użytkownika: pytest 322 passed, 2 skipped; przebieg robota 03 - notatki 8/8, 23 wywołania, 235767/89713 tokenów, 204 s; poprawki formy 2 zamiast 4 (`config.yml` - „Czynności” z samym `Brak.`; `reguly.py` - termin bez odwrotnych apostrofów); recenzje 10, uwagi 3, wszystkie trafne (powód archiwizacji spoza kodu w `raport.py`; przypisanie metod do punktów frameworka bez oparcia i brak `ElementNotFoundException` z linii 44/47 w `omni_page.py`), 2 poprawki, recenzje sprawdzające bez uwag. Uwaga zespołu zadziałała: „Uwagi utrzymaniowe” w `main.py`, `omni_page.py`, `crm_api.py` opisują skutki niedostępności OMNI i CRM (na starcie, w trakcie, przy wylogowaniu; 401, 429, 5xx) - zgodnie z kodem i z oznaczeniem faktów z wiedzy.
+- Propozycja commita: „Krok 38: wiedza i uwagi zespołu w praktyce”
+
 ---
 
 ## Decyzje
@@ -176,3 +184,4 @@ Kroki 18-29 (faza D, zamknięta) wraz z ich decyzjami: `dev_log/raport_wykonania
 | 36 | Zgodność z kodem: tolerancja 2 linii dla zakresu funkcji, nie-jednostki tylko w granicach pliku; pusty plik bez notatki | ścisła zgodność zakresu; błąd za każdą nieznaną nazwę w odwołaniu; notatka pustego pliku | tryb mieszany |
 | 37 | Recenzja jako osobny etap grafu; `review_rounds` (najwięcej poprawek, domyślnie 1, 0 wyłącza, recenzja sprawdzająca po ostatniej poprawce); poprawka - cała notatka od nowa; pliki po kawałkach bez recenzji (do zaadresowania) | recenzja w tym samym `Send`; `review: bool` + `review_rounds`; poprawka tylko sekcji | zgoda |
 | 37a | Recenzent z kontekstem projektu analityka; klasy jako jednostki skanera | recenzent tylko z kodem; rozpoznawanie klas po metodach | zgoda |
+| 38 | W10/W11 spełnione bez korekt promptu analityka; trzy wspólne zasady formy (jedna wartość z listy, apostrofy dla zwykłych słów, uwagi ogólne poza sekcją ze wzorem) | reguły formy w prompcie analityka; luźniejsza kontrola formy | tryb mieszany |

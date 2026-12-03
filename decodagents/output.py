@@ -55,13 +55,23 @@ def _write_marker(
 
 def _clear_directory(
     directory: str,
+    keep: list[str],
+    prefix: str = "",
 ) -> None:
-    """Usuwa całą zawartość katalogu oprócz pliku-znacznika."""
+    """Usuwa zawartość katalogu oprócz pliku-znacznika i ścieżek z `keep` (względnych, z `/`).
+
+    Uwaga: katalog, w którym leży ścieżka do zachowania (np. `_robocze` dla `_robocze/plan.md`),
+    jest czyszczony rekurencyjnie, a nie usuwany w całości.
+    """
     for name in os.listdir(directory):
-        if name == MARKER_FILE:
+        relative = f"{prefix}{name}"
+        if relative == MARKER_FILE or relative in keep:
             continue
         path = os.path.join(directory, name)
-        if os.path.isdir(path) and not os.path.islink(path):
+        is_dir = os.path.isdir(path) and not os.path.islink(path)
+        if is_dir and any(item.startswith(relative + "/") for item in keep):
+            _clear_directory(path, keep, relative + "/")
+        elif is_dir:
             shutil.rmtree(path)
         else:
             os.remove(path)
@@ -69,6 +79,7 @@ def _clear_directory(
 
 def prepare_output_dir(
     path: str,
+    keep: list[str] | None = None,
 ) -> str:
     """Przygotowuje katalog wyników do nowego przebiegu i zwraca jego ścieżkę bezwzględną.
 
@@ -80,7 +91,8 @@ def prepare_output_dir(
     czegoś, czego samo nie utworzyło.
 
     Uwaga: prawo zapisu jest sprawdzane (zapis znacznika) przed czyszczeniem, więc przy
-    braku prawa zapisu nic nie zostaje usunięte.
+    braku prawa zapisu nic nie zostaje usunięte. `keep` - ścieżki względne (z `/`), które
+    czyszczenie pomija (tryb `--od-notatek`: `notatki`, `_robocze/plan.md`).
     """
     directory = os.path.abspath(path)
     if os.path.exists(directory) and not os.path.isdir(directory):
@@ -100,7 +112,7 @@ def prepare_output_dir(
             raise OutputError(f"Nie można utworzyć katalogu wyników: {directory} ({error})") from error
     _write_marker(directory)
     try:
-        _clear_directory(directory)
+        _clear_directory(directory, keep or [])
     except OSError as error:
         raise OutputError(
             f"Nie można wyczyścić katalogu wyników: {directory} ({error}). "

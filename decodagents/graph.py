@@ -4,7 +4,8 @@ Istnieje jako jedno miejsce, w którym widać kolejność etapów przebiegu. Ka�
 jest cienką nakładką na czystą funkcję (reguła 2 w `AGENTS.md`): funkcję da się wywołać
 i przetestować bez grafu. Na razie: `scan` → `planner` → `analyst` (jeden na plik, przez
 `Send`, równolegle) → recenzja i poprawki w pętli (`reviewer`, `fixer`, z limitem
-`analysis.review_rounds`) → koniec; przy `--tylko-skan` przebieg kończy się po `scan`.
+`analysis.review_rounds`) → koniec; przy `--tylko-skan` przebieg kończy się po `scan`,
+przy `--od-notatek` po `scan` idzie `load_notes` (plan i notatki z poprzedniego przebiegu).
 Warstwa: graf, uruchamiany przez `main.py`.
 """
 
@@ -22,6 +23,7 @@ import decodagents.context as _context
 import decodagents.formats as _formats
 import decodagents.map_report as _map_report
 import decodagents.model as _model
+import decodagents.notes_reader as _notes_reader
 import decodagents.output as _output
 import decodagents.scanner as _scanner
 import decodagents.state as _state
@@ -67,8 +69,13 @@ def _after_scan(
     state: _state.RunState,
     runtime: Runtime[_context.RunContext],
 ) -> str:
-    """Wybiera krawędź po skanie: koniec przy `--tylko-skan`, inaczej planner."""
-    target = "koniec" if runtime.context.only_scan else "planner"
+    """Wybiera krawędź po skanie: koniec przy `--tylko-skan`, wczytanie notatek przy `--od-notatek`, inaczej planner."""
+    if runtime.context.only_scan:
+        target = "koniec"
+    elif runtime.context.from_notes:
+        target = "load_notes"
+    else:
+        target = "planner"
     return target
 
 
@@ -148,13 +155,15 @@ def build_graph() -> CompiledStateGraph:
     builder = StateGraph(_state.RunState, context_schema=_context.RunContext)
     builder.add_node("scan", scan_node)
     builder.add_node("planner", _planner.planner_node)
+    builder.add_node("load_notes", _notes_reader.load_notes_node)
     builder.add_node("analyst", _analyst.analyst_node, input_schema=_state.AnalystTask)
     builder.add_node("notes_done", _wait)
     builder.add_node("reviewer", _reviewer.reviewer_node, input_schema=_state.ReviewTask)
     builder.add_node("reviews_done", _wait)
     builder.add_node("fixer", _analyst.fixer_node, input_schema=_state.ReviewTask)
     builder.add_edge(START, "scan")
-    builder.add_conditional_edges("scan", _after_scan, {"koniec": END, "planner": "planner"})
+    builder.add_conditional_edges("scan", _after_scan, {"koniec": END, "planner": "planner", "load_notes": "load_notes"})
+    builder.add_edge("load_notes", END)
     builder.add_conditional_edges("planner", _to_analysts, ["analyst", END])
     builder.add_edge("analyst", "notes_done")
     builder.add_conditional_edges("notes_done", _to_reviewers, ["reviewer", END])
