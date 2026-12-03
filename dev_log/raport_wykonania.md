@@ -21,7 +21,7 @@ Kamienie milowe: M1 szkielet (krok 6) ✅ · M2 model (10) ✅ · M3 formaty, wi
 
 Otwarte sprawy z `plan.md`, sekcja 11: O1 ⬜ · O2 ⬜ · O3 ⬜ · O4 ⬜ · O5 ✅ (`@dataclass`, decyzja przed krokiem 1) · O6 ✅ (`roboforge.md` zatwierdzony w kroku 15)
 
-Stan testów po ostatnim kroku: `python -m pytest tests/unit` → 191 passed, 2 skipped (krok 25; ostrzeżenia `DeprecationWarning` z pluginu `langsmith` - zostawione)
+Stan testów po ostatnim kroku: `python -m pytest tests/unit` → 221 passed, 2 skipped (krok 26; ostrzeżenia `DeprecationWarning` z pluginu `langsmith` - zostawione)
 
 ---
 
@@ -116,6 +116,14 @@ Kroki 1-17 (fazy A-C, zamknięte) wraz z ich decyzjami: `dev_log/raport_wykonani
 - Test użytkownika: pytest 191 passed, 2 skipped - OK.
 - Propozycja commita: „Krok 25: python.py - punkty frameworka (Hook.uses) i kod dla modelu”
 
+### Krok 26. Skaner, część 1: pliki i role - ✅
+- Co zrobione: `config.yaml` - `scan.ignore` (nazwy katalogów i plików do pominięcia: venv, .git, `__pycache__`, `decodagents_notes`, `dev_agents_doc`, `*.pyc` itd.) i `scan.roles` (dependency, launch, config, doc → listy wzorców); config sprawdza klucze i listy, pola w `ScanConfig` (z domyślnymi pustymi). `decodagents/scanner.py`: `list_files(root, scan, output_dir)` - ścieżki względne z `/`, posortowane; pomija nazwy z `ignore` (fnmatch bez wielkości liter), każdy katalog z `pyvenv.cfg`, każdy katalog ze znacznikiem `.decodagents_output` i katalog wyników (także bez znacznika); `file_entries(root, files, scan, technology)` - role w kolejności secret → source → dependency → launch → config → doc → other, wzorzec z `/` porównywany ze ścieżką, bez otwierania plików (rozmiar z systemu plików), `technology=None` → brak roli source. Sprawdzone na robotach: 01 - 15 plików (`test-venv` i `dev_agents_doc` pominięte, `certs/client.pfx` jako secret), 02 - 20, 03 - 11.
+- Warianty przyjęte bez zgody: `ignore` dotyczy nazw katalogów i plików; secret przed source; role plików niebędących kodem po samym rozszerzeniu (pliki danych `.txt`/`.json` dostają doc/config - do korekty wzorcami w configu, jeśli będzie przeszkadzać).
+- Odstępstwa od planu: brak.
+- Testy: `tests/unit/test_scanner.py` - 26 (lista, pominięcia, `pyvenv.cfg`, katalogi wyników, 16 ról, technologia i rozmiar, secret przed innymi, wzorzec ze ścieżką, brak technologii, sekret nieotwierany), `test_config.py` +4 (złe `ignore`/`roles`), nieznany klucz w `scan.roles`; inżynier: 221 passed, 2 skipped.
+- Test użytkownika: pytest 221 passed, 2 skipped - OK.
+- Propozycja commita: „Krok 26: skaner, część 1 - lista plików i role”
+
 ---
 
 ## Decyzje
@@ -149,3 +157,5 @@ Kroki 1-17 (fazy A-C, zamknięte) wraz z ich decyzjami: `dev_log/raport_wykonani
 | 25 | `Hook.uses` - pliki używane przez metodę punktu (importy, `self.x = Klasa()`, `self.m()`); zasięg w kroku 28 od `uses` | graf zależności plików (plan); zasięg od modelu | zgoda |
 | 25 | Zakres `błąd` w zasięgach liczony jak `transakcja` (krok 28) | osobny zasięg błędu | zgoda |
 | 25 | Punktami frameworka są tylko metody w klasach robota | także funkcje modułu | tryb mieszany |
+| 26 | `scan.ignore` dotyczy nazw katalogów i plików; katalog z `pyvenv.cfg` i katalog ze znacznikiem wyników pomijane zawsze | tylko katalogi; lista venv w configu | tryb mieszany |
+| 26 | Kolejność ról: secret, source, dependency, launch, config, doc, other; role po wzorcach nazw z configu | rozpoznanie treści pliku | tryb mieszany |

@@ -4,19 +4,26 @@ Istnieje, żeby reszta programu dostawała pewną, sprawdzoną listę plików pr
 wywołania modelu: bez środowisk wirtualnych, wyników poprzednich przebiegów i treści
 sekretów (reguły 14 i 15 w `AGENTS.md`). Wzorce nazw są w sekcji `scan` configu, więc
 zespół zmienia je bez zmian w kodzie.
-Warstwa: rdzeń, używany przez budowę mapy projektu.
+Buduje mapę projektu: technologia, framework, dopasowania bazy wiedzy, jednostki,
+odwołania, punkty wejścia i punkty frameworka - wszystko bez modelu.
+Warstwa: rdzeń, wołany przez `main.py` (przebieg i `--tylko-skan`).
 """
 
 import fnmatch
 import os
 
+import decodagents.files as _files
+import decodagents.knowledge as _knowledge
 import decodagents.model as _model
 import decodagents.output as _output
+import decodagents.technologies as _technologies
 import decodagents.technologies.base as _base
 
 
 _VENV_MARKER = "pyvenv.cfg"
 _ROLE_ORDER = ("dependency", "launch", "config", "doc")
+_MATCHED_ROLES = ("source", "config", "launch")
+_FRAMEWORK_KIND = "framework"
 
 
 # --- Dopasowanie wzorców ---
@@ -126,3 +133,126 @@ def file_entries(
         )
         entries.append(entry)
     return entries
+
+
+# --- Wiedza i framework ---
+
+def _knowledge_matches(
+    root: str,
+    entry: _model.FileEntry,
+    knowledge: list[_model.KnowledgeFile],
+) -> list[_model.KnowledgeMatch]:
+    """Zwraca dopasowania bazy wiedzy dla pliku z notatką (source, config, launch); inne pliki i błąd odczytu - brak."""
+    if entry.role not in _MATCHED_ROLES:
+        no_matches = []
+        return no_matches
+    try:
+        text = _files.read_text_safe(os.path.join(root, *entry.path.split("/")))
+    except OSError:
+        text = ""
+    matches = _knowledge.match_patterns(text, knowledge)
+    return matches
+
+
+def _find_framework(
+    entries: list[_model.FileEntry],
+    knowledge: list[_model.KnowledgeFile],
+) -> _model.KnowledgeFile | None:
+    """Zwraca plik wiedzy frameworka dopasowany w pliku robota (nie w plikach samego frameworka) albo `None`.
+
+    Przy kilku frameworkach wygrywa ten dopasowany w największej liczbie plików, potem nazwa.
+    """
+    counts = {}
+    for item in [item for item in knowledge if item.kind == _FRAMEWORK_KIND]:
+        robot_files = [entry for entry in entries if not _matches(entry.path, item.framework_files)]
+        counts[item.name] = (item, sum(1 for entry in robot_files if any(match.name == item.name for match in entry.knowledge)))
+    found = sorted([value for value in counts.values() if value[1]], key=lambda value: (-value[1], value[0].name))
+    framework = found[0][0] if found else None
+    return framework
+
+
+def _mark_framework_files(
+    entries: list[_model.FileEntry],
+    framework: _model.KnowledgeFile | None,
+) -> None:
+    """Oznacza pliki pasujące do `Pliki frameworka:` i czyści ich dopasowania wiedzy - nie są analizowane."""
+    for entry in entries:
+        if framework is not None and _matches(entry.path, framework.framework_files):
+            entry.is_framework = True
+            entry.knowledge = []
+
+
+# --- Fakty z technologii ---
+
+def _add_code_facts(
+    root: str,
+    entries: list[_model.FileEntry],
+    technology: _base.Technology,
+) -> None:
+    """Dopisuje do plików kodu robota jednostki i odwołania; odwołania tylko do plików robota (bez frameworka)."""
+    robot_paths = {entry.path for entry in entries if not entry.is_framework}
+    for entry in [entry for entry in entries if entry.role == "source" and not entry.is_framework]:
+        entry.units = technology.units(root, entry.path)
+        references = technology.references(root, entry.path)
+        entry.references = _model.References(
+            files=[path for path in references.files if path in robot_paths],
+            packages=references.packages,
+        )
+
+
+def _robot_hooks(
+    root: str,
+    robot_files: list[str],
+    technology: _base.Technology,
+    framework: _model.KnowledgeFile | None,
+) -> list[_model.Hook]:
+    """Zwraca punkty frameworka w kodzie robota; `uses` tylko z plikami robota; bez frameworka - brak."""
+    if framework is None:
+        no_hooks = []
+        return no_hooks
+    hooks = technology.find_hooks(root, robot_files, framework.extension_points)
+    for hook in hooks:
+        hook.uses = [path for path in hook.uses if path in robot_files]
+    return hooks
+
+
+# --- Mapa projektu ---
+
+def build_project_map(
+    config: _model.Config,
+    root: str,
+    knowledge: list[_model.KnowledgeFile],
+    output_dir: str,
+) -> _model.ProjectMap:
+    """Buduje mapę projektu robota bez modelu: pliki z rolami, technologia, framework, wiedza, punkty.
+
+    Po co: wspólna podstawa dla plannera, analityków, agregatów, przebiegów i `index.md`;
+    człowiek ogląda ją w `_robocze/mapa.md`, zanim zapłaci za model.
+
+    Uwaga: framework to plik wiedzy `Rodzaj: framework` dopasowany w pliku robota; pliki
+    pasujące do jego `Pliki frameworka:` mają `is_framework` i nie dostają wiedzy, jednostek,
+    odwołań ani punktów. Dopasowania wiedzy tylko dla plików z notatką (source, config,
+    launch). Bez rozpoznanej technologii mapa ma same pliki z rolami i wiedzę z plików
+    config/launch. Kolejność czytania i zasięgi liczy krok następny (`dependencies.py`).
+    """
+    root = os.path.abspath(root)
+    files = list_files(root, config.scan, output_dir)
+    technology = _technologies.detect_technology(root, files)
+    entries = file_entries(root, files, config.scan, technology)
+    for entry in entries:
+        entry.knowledge = _knowledge_matches(root, entry, knowledge)
+    framework = _find_framework(entries, knowledge)
+    _mark_framework_files(entries, framework)
+    robot_files = [entry.path for entry in entries if not entry.is_framework]
+    project_map = _model.ProjectMap(
+        name=os.path.basename(root),
+        root=root,
+        technology=technology.name if technology is not None else "",
+        framework=framework.name if framework is not None else "",
+        files=entries,
+    )
+    if technology is not None:
+        _add_code_facts(root, entries, technology)
+        project_map.entrypoints = [point for point in technology.find_entrypoints(root, robot_files) if point.path in robot_files]
+        project_map.hooks = _robot_hooks(root, robot_files, technology, framework)
+    return project_map
