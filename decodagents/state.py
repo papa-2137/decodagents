@@ -7,10 +7,22 @@ plików i bez zależności (te są w `RunContext`).
 Warstwa: graf.
 """
 
-import operator
 from typing import Annotated, TypedDict
 
 import decodagents.model as _model
+
+
+def merge_notes(
+    current: dict[str, _model.NoteOutcome],
+    update: dict[str, _model.NoteOutcome],
+) -> dict[str, _model.NoteOutcome]:
+    """Reducer `notes`: wynik pliku z aktualizacji zastępuje poprzedni wynik tego pliku, pozostałe zostają.
+
+    Po co: analityk, recenzent i poprawka zwracają nowy stan jednego pliku, a węzły
+    działają równolegle dla wielu plików.
+    """
+    merged = {**current, **update}
+    return merged
 
 
 class RunState(TypedDict, total=False):
@@ -20,23 +32,35 @@ class RunState(TypedDict, total=False):
     LangGraph scala ten słownik ze stanem.
 
     Uwaga: `total=False` - klucze dochodzą w miarę przebiegu (np. `project_map` po skanie),
-    więc węzeł sięga tylko po klucze wyprodukowane przez węzły przed nim. `notes` ma reducer
-    `operator.add`: wyniki równoległych analityków są doklejane do listy, a nie nadpisywane.
+    więc węzeł sięga tylko po klucze wyprodukowane przez węzły przed nim. `notes` (ścieżka →
+    wynik pliku) ma reducer `merge_notes`: równoległe węzły aktualizują każdy swój plik.
     """
 
     project: str
     project_map: _model.ProjectMap
     plan: _model.Plan
-    notes: Annotated[list[_model.NoteOutcome], operator.add]
+    notes: Annotated[dict[str, _model.NoteOutcome], merge_notes]
 
 
 class AnalystTask(TypedDict):
     """Zadanie jednego analityka wysłane przez `Send`: mapa, plan i plik do opisania.
 
-    Po co: każdy analityk dostaje własne wejście (inny plik), a wynik dopisuje do wspólnej
-    listy `notes` w stanie.
+    Po co: każdy analityk dostaje własne wejście (inny plik), a wynik zapisuje pod ścieżką
+    pliku w `notes` w stanie.
     """
 
     project_map: _model.ProjectMap
     plan: _model.Plan
     entry: _model.FileEntry
+
+
+class ReviewTask(TypedDict):
+    """Zadanie recenzenta albo poprawki wysłane przez `Send`: mapa, plan, plik i jego obecny wynik.
+
+    Po co: recenzja i poprawka dotyczą jednego pliku i jego ostatniej notatki (z dysku).
+    """
+
+    project_map: _model.ProjectMap
+    plan: _model.Plan
+    entry: _model.FileEntry
+    outcome: _model.NoteOutcome

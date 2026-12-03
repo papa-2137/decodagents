@@ -47,11 +47,12 @@ def _collect_units(
     prefix: str,
     units: list[_model.Unit],
 ) -> None:
-    """Dopisuje funkcje i metody z listy węzłów; klasy dają przedrostek nazwy, funkcji zagnieżdżonych nie zbiera."""
+    """Dopisuje klasy, funkcje i metody z listy węzłów; klasa daje też przedrostek nazw metod, funkcji zagnieżdżonych nie zbiera."""
     for node in nodes:
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
             units.append(_model.Unit(name=prefix + node.name, start=node.lineno, end=node.end_lineno))
         elif isinstance(node, ast.ClassDef):
+            units.append(_model.Unit(name=prefix + node.name, start=node.lineno, end=node.end_lineno))
             _collect_units(node.body, prefix + node.name + ".", units)
 
 

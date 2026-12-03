@@ -93,12 +93,16 @@ class AnalysisConfig:
     Po co: plik dłuższy niż `chunk_lines` linii analityk opisuje po kawałkach (limity modelu),
     a plik większy niż `max_file_size_kb` w ogóle nie trafia do modelu (np. wygenerowany kod).
 
+    `review_rounds` to najwięcej poprawek notatki po recenzji (0 - bez recenzji); po ostatniej
+    poprawce jest jeszcze recenzja sprawdzająca, bez kolejnej poprawki.
+
     Uwaga: wartości domyślne służą testom budującym `Config` ręcznie; config z pliku
-    zawsze podaje oba klucze.
+    zawsze podaje wszystkie klucze.
     """
 
-    chunk_lines: int = 300
+    chunk_lines: int = 500
     max_file_size_kb: int = 500
+    review_rounds: int = 1
 
 
 @dataclass
@@ -172,13 +176,21 @@ class NoteOutcome:
     pokrycie w `index.md` pokaże pliki bez notatki i notatki z problemami.
 
     Uwaga: `note` to ścieżka względna w katalogu wyników (np. `notatki/src/reguly.py.md`),
-    pusta, gdy analiza się nie udała - wtedy `error` ma opis błędu.
+    pusta, gdy analiza się nie udała - wtedy `error` ma opis błędu. Recenzja: `reviews` -
+    liczba recenzji, `fixes` - liczba poprawek, `remarks` - uwagi ostatniej recenzji,
+    `reviewed` - czy obecna wersja notatki jest już zrecenzowana; `chunked` - plik opisany
+    po kawałkach (na razie bez recenzji).
     """
 
     path: str
     note: str = ""
     problems: list[str] = field(default_factory=list)
     error: str = ""
+    chunked: bool = False
+    reviews: int = 0
+    fixes: int = 0
+    remarks: list[str] = field(default_factory=list)
+    reviewed: bool = False
 
 
 # --- Baza wiedzy ---
@@ -236,7 +248,7 @@ class KnowledgeMatch:
 
 @dataclass
 class Unit:
-    """Jednostka kodu: funkcja, metoda (`Klasa.metoda`) albo workflow, z zakresem linii.
+    """Jednostka kodu: klasa, funkcja, metoda (`Klasa.metoda`) albo workflow, z zakresem linii.
 
     Po co: podział długich plików na kawałki po granicach jednostek i kontrola, czy notatka
     podaje funkcje i linie zgodne z kodem.

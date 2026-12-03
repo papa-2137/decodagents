@@ -42,24 +42,24 @@ def test_detect_and_is_source() -> None:
 # --- Jednostki ---
 
 def test_units_of_example_worker() -> None:
-    """Metody workera mają nazwy `Klasa.metoda` i zakresy linii z pliku."""
+    """Klasa workera i jej metody (`Klasa.metoda`) z zakresami linii z pliku."""
     units = _python.PythonTechnology().units(_example_root(), "main.py")
     names = [unit.name for unit in units]
     assert names == [
-        "MiniWorker.initialization", "MiniWorker.get_data", "MiniWorker.automation_process",
+        "MiniWorker", "MiniWorker.initialization", "MiniWorker.get_data", "MiniWorker.automation_process",
         "MiniWorker.on_error", "MiniWorker.end_process",
     ]
-    assert (units[2].start, units[2].end) == (19, 22)
+    assert (units[3].start, units[3].end) == (19, 22)
 
 
 def test_units_nested_class_async_and_inner_function(
     tmp_path,
 ) -> None:
-    """Klasa zagnieżdżona daje dłuższy przedrostek, `async def` jest jednostką, funkcja wewnętrzna nie."""
+    """Klasa (także zagnieżdżona) jest jednostką i przedrostkiem metod, `async def` jest jednostką, funkcja wewnętrzna nie."""
     root = str(tmp_path)
     _write(root, "a.py", "class A:\n    class B:\n        def m(self):\n            pass\n\nasync def f():\n    def inner():\n        pass\n    return 1\n")
     units = _python.PythonTechnology().units(root, "a.py")
-    assert [(unit.name, unit.start, unit.end) for unit in units] == [("A.B.m", 3, 4), ("f", 6, 9)]
+    assert [(unit.name, unit.start, unit.end) for unit in units] == [("A", 1, 4), ("A.B", 2, 4), ("A.B.m", 3, 4), ("f", 6, 9)]
 
 
 def test_units_with_windows_path_in_plain_string(

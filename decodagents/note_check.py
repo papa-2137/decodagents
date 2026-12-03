@@ -69,7 +69,7 @@ def _function_problems(
             problems.append(f"{where}: `{name}` ma w kodzie linie {unit.start}-{unit.end}, a w notatce {first}-{last}.")
     elif not _is_class(name, units):
         known = ", ".join(f"`{unit.name}`" for unit in units)
-        problems.append(f"{where}: funkcji `{name}` nie ma w pliku. Funkcje i metody pliku: {known}.")
+        problems.append(f"{where}: funkcji `{name}` nie ma w pliku. Funkcje, metody i klasy pliku: {known}.")
     return problems
 
 

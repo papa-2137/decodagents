@@ -43,7 +43,7 @@ def test_example_note_matches_code() -> None:
 @pytest.mark.parametrize(
     "old, new, expected",
     [
-        ("- `main` (13-71)", "- `glowna` (13-71)", "funkcji `glowna` nie ma w pliku. Funkcje i metody pliku: `main`."),
+        ("- `main` (13-71)", "- `glowna` (13-71)", "funkcji `glowna` nie ma w pliku. Funkcje, metody i klasy pliku: `main`."),
         ("- `main` (13-71)", "- `main` (20-71)", "`main` ma w kodzie linie 13-71, a w notatce 20-71."),
         ("(`main`:64)", "(`main`:72)", "linia 72 nie należy do `main` (13-71)."),
         ("(`main`:64)", "(`main`:90)", "linia 90 jest poza plikiem - plik ma 75 linii."),
@@ -88,3 +88,13 @@ def test_file_without_units_checks_only_bounds() -> None:
     assert problems == [problem for problem in problems if "poza plikiem" in problem]
     assert any("linia 64 jest poza plikiem" in problem for problem in problems)
     assert not any("nie ma w pliku" in problem for problem in problems)
+
+
+def test_class_without_methods_is_a_unit() -> None:
+    """Klasa bez metod (np. wyjątek `class X(Exception): pass`) jest jednostką - jej pozycja w liście funkcji jest dobra."""
+    units = _UNITS + [_model.Unit(name="BrakWynikow", start=5, end=6)]
+    text = _example_note().replace("- `main` (13-71)", "- `BrakWynikow` (5-6) - wyjątek\n- `main` (13-71)")
+
+    problems = _note_check.check_note_against_code(text, _template(), units, _TOTAL)
+
+    assert problems == []

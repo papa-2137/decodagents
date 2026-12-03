@@ -342,5 +342,5 @@ def test_note_with_function_outside_file_goes_back_to_analyst(
     result = _analyst.analyze_file(project_map, _entry(project_map, "main.py"), None, ctx)
 
     assert model.calls == 2
-    assert "funkcji `policz` nie ma w pliku. Funkcje i metody pliku: `MiniWorker.initialization`" in model.last_messages[-1].content
+    assert "funkcji `policz` nie ma w pliku. Funkcje, metody i klasy pliku: `MiniWorker`, `MiniWorker.initialization`" in model.last_messages[-1].content
     assert result.problems == []

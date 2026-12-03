@@ -278,7 +278,7 @@ def test_map_has_units_references_and_knowledge() -> None:
     project_map = _map_of(os.path.join(_REPO_DIR, "tests", "przyklady", "python"))
     main = _entry(project_map, "main.py")
 
-    assert [unit.name for unit in main.units][:2] == ["MiniWorker.initialization", "MiniWorker.get_data"]
+    assert [unit.name for unit in main.units][:3] == ["MiniWorker", "MiniWorker.initialization", "MiniWorker.get_data"]
     assert sorted(main.references.files) == ["src/pomocnik.py", "src/raport.py", "src/wspolne.py"]
     assert main.references.packages == ["roboforge"]
     roboforge = next(match for match in main.knowledge if match.name == "roboforge.md")

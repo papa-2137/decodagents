@@ -41,7 +41,7 @@ def _valid_config_data() -> dict:
             "secret_files": ["*.pfx"],
             "secret_values": [r"token=(?P<wartosc>\S+)"],
         },
-        "analysis": {"chunk_lines": 300, "max_file_size_kb": 500},
+        "analysis": {"chunk_lines": 300, "max_file_size_kb": 500, "review_rounds": 1},
     }
     return data
 
@@ -85,7 +85,7 @@ def test_valid_config_loads(
     assert config.llm.agents["planner"] == "medium"
     assert config.llm.max_concurrency == 4
     assert config.llm.form_fix_attempts == 2
-    assert (config.analysis.chunk_lines, config.analysis.max_file_size_kb) == (300, 500)
+    assert (config.analysis.chunk_lines, config.analysis.max_file_size_kb, config.analysis.review_rounds) == (300, 500, 1)
 
 
 def test_missing_params_gives_empty_dict(
@@ -393,3 +393,18 @@ def test_bad_chunk_lines_is_reported(
     message = _load_error(path)
 
     assert "analysis.chunk_lines" in message
+
+
+@pytest.mark.parametrize("value", [-1, "1", True])
+def test_bad_review_rounds_is_reported(
+    tmp_path,
+    value: object,
+) -> None:
+    """`analysis.review_rounds` musi być liczbą całkowitą co najmniej 0 (0 wyłącza recenzję)."""
+    data = _valid_config_data()
+    data["analysis"]["review_rounds"] = value
+    path = _write_config(str(tmp_path), data)
+
+    message = _load_error(path)
+
+    assert "analysis.review_rounds" in message

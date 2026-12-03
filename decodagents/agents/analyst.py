@@ -7,6 +7,7 @@ z kroku 33). Nagłówek notatki składa kod, model pisze sekcje od „Cel”.
 Warstwa: agenci.
 """
 
+import dataclasses
 import datetime
 import os
 
@@ -43,12 +44,15 @@ class AnalysisError(Exception):
 
 # --- Kod pliku ---
 
-def _code_for_model(
+def code_for_model(
     project_map: _model.ProjectMap,
     entry: _model.FileEntry,
     secret_patterns: list[str],
 ) -> str:
-    """Zwraca kod pliku dla modelu: odczyt obcego pliku, maskowanie sekretów, postać z technologii (numery linii)."""
+    """Zwraca kod pliku dla modelu: odczyt obcego pliku, maskowanie sekretów, postać z technologii (numery linii).
+
+    Uwaga: używa go też recenzent - widzi ten sam kod co analityk.
+    """
     text = _files.mask_secrets(_files.read_text_safe(os.path.join(project_map.root, *entry.path.split("/"))), secret_patterns)
     technology_class = _technologies.TECHNOLOGIES.get(entry.technology)
     if technology_class is not None:
@@ -115,7 +119,7 @@ def _neighbours(
     return result
 
 
-def _prompt_data(
+def prompt_data(
     project_map: _model.ProjectMap,
     entry: _model.FileEntry,
     project_plan: _model.Plan | None,
@@ -123,10 +127,14 @@ def _prompt_data(
     template: _model.Template,
     code: str,
     chunk: dict | None,
+    fix: dict | None = None,
 ) -> dict:
     """Zwraca dane dla `prompts/analyst/user.md`: kod (cały albo kawałek), kontekst z mapy i planu, wiedza pliku, szablon.
 
+    Po co: ten sam kontekst dostaje recenzent - ocenia notatkę na tych samych danych co analityk.
+
     Uwaga: dla kawałka jednostki są ograniczone do tych, które zachodzą na jego linie.
+    `fix` (poprawka po recenzji) ma poprzednią notatkę i uwagi recenzenta.
     """
     references, users = _neighbours(project_map, entry)
     units = entry.units if chunk is None else [unit for unit in entry.units if unit.start <= chunk["do"] and unit.end >= chunk["od"]]
@@ -154,6 +162,7 @@ def _prompt_data(
         ],
         "kod": code,
         "kawalek": chunk,
+        "poprawka": fix,
         "szablon": _formats.template_for_prompt(template),
     }
     return data
@@ -207,9 +216,10 @@ def _ask(
     chunk: dict | None,
     target: str,
     total_lines: int,
+    fix: dict | None = None,
 ) -> _model.GenerateResult:
-    """Jedno wywołanie analityka (cały plik albo kawałek) przez `generate` z kontrolą formy dla roli i zgodności z kodem."""
-    data = _prompt_data(project_map, entry, project_plan, ctx, template, code, chunk)
+    """Jedno wywołanie analityka (cały plik, kawałek albo poprawka) przez `generate` z kontrolą formy dla roli i zgodności z kodem."""
+    data = prompt_data(project_map, entry, project_plan, ctx, template, code, chunk, fix)
     messages = _prompts.build_messages(ctx.config.paths.prompts, ctx.config.team.dir, _AGENT, data)
 
     def check_code(
@@ -283,7 +293,7 @@ def analyze_file(
     """
     template = _formats.load_template(ctx.config.paths.formats, "notatka")
     _check_size(project_map, entry, ctx)
-    code = _code_for_model(project_map, entry, ctx.config.scan.secret_values)
+    code = code_for_model(project_map, entry, ctx.config.scan.secret_values)
     code_lines = code.split("\n")
     ranges = _chunks.split_ranges(len(code_lines), entry.units, ctx.config.analysis.chunk_lines)
     if len(ranges) == 1:
@@ -294,6 +304,17 @@ def analyze_file(
     generated = datetime.datetime.now().strftime("%Y-%m-%d %H:%M")
     result.text = note_head(project_map, entry, template, generated) + "\n\n" + result.text.strip() + "\n"
     return result
+
+
+def is_chunked(
+    project_map: _model.ProjectMap,
+    entry: _model.FileEntry,
+    ctx: _context.RunContext,
+) -> bool:
+    """Mówi, czy plik jest opisywany po kawałkach (dłuższy niż `analysis.chunk_lines` linii)."""
+    lines = len(code_for_model(project_map, entry, ctx.config.scan.secret_values).split("\n"))
+    chunked = len(_chunks.split_ranges(lines, entry.units, ctx.config.analysis.chunk_lines)) > 1
+    return chunked
 
 
 def write_note(
@@ -313,7 +334,7 @@ def write_note(
         result = analyze_file(project_map, entry, project_plan, ctx)
         note = f"notatki/{entry.path}.md"
         _output.write_text(ctx.output_dir, note, result.text)
-        outcome = _model.NoteOutcome(path=entry.path, note=note, problems=result.problems)
+        outcome = _model.NoteOutcome(path=entry.path, note=note, problems=result.problems, chunked=is_chunked(project_map, entry, ctx))
         ctx.run_log.write(_AGENT, f"{entry.path}: notatka zapisana, problemy formy: {len(result.problems)}, odpowiedzi: {result.answers}")
     except Exception as error:
         ctx.run_log.error(_AGENT, error)
@@ -326,6 +347,66 @@ def analyst_node(
     task: _state.AnalystTask,
     runtime: Runtime[_context.RunContext],
 ) -> dict:
-    """Węzeł `analyst`: notatka jednego pliku (zadanie z `Send`) dopisana do listy `notes` w stanie."""
-    update = {"notes": [write_note(task["project_map"], task["entry"], task["plan"], runtime.context)]}
+    """Węzeł `analyst`: notatka jednego pliku (zadanie z `Send`) zapisana pod ścieżką pliku w `notes`."""
+    outcome = write_note(task["project_map"], task["entry"], task["plan"], runtime.context)
+    update = {"notes": {outcome.path: outcome}}
+    return update
+
+
+# --- Poprawka po recenzji ---
+
+def fix_note(
+    project_map: _model.ProjectMap,
+    entry: _model.FileEntry,
+    project_plan: _model.Plan | None,
+    previous_note: str,
+    remarks: list[str],
+    ctx: _context.RunContext,
+) -> _model.GenerateResult:
+    """Poprawia notatkę według uwag recenzenta: zwykły prompt analityka + poprzednia notatka i uwagi → cała notatka od nowa.
+
+    Po co: analityk widzi kod i sam ocenia uwagi recenzenta (uwagę niezgodną z kodem pomija);
+    poprawiona notatka przechodzi tę samą kontrolę formy i zgodności z kodem.
+    """
+    template = _formats.load_template(ctx.config.paths.formats, "notatka")
+    code = code_for_model(project_map, entry, ctx.config.scan.secret_values)
+    fix = {"notatka": previous_note.strip(), "uwagi": remarks}
+    target = f"{entry.path} (poprawka po recenzji)"
+    result = _ask(project_map, entry, project_plan, ctx, template, code, None, target, len(code.split("\n")), fix)
+    generated = datetime.datetime.now().strftime("%Y-%m-%d %H:%M")
+    result.text = note_head(project_map, entry, template, generated) + "\n\n" + result.text.strip() + "\n"
+    return result
+
+
+def rewrite_note(
+    project_map: _model.ProjectMap,
+    entry: _model.FileEntry,
+    project_plan: _model.Plan | None,
+    outcome: _model.NoteOutcome,
+    ctx: _context.RunContext,
+) -> _model.NoteOutcome:
+    """Poprawia zapisaną notatkę według uwag z `outcome`, nadpisuje ją i zwraca nowy wynik pliku (do ponownej recenzji).
+
+    Uwaga: błąd poprawki zostawia poprzednią notatkę i uwagi (bez ponownej recenzji), traceback w logu.
+    """
+    try:
+        previous = _files.read_text_safe(os.path.join(ctx.output_dir, *outcome.note.split("/")))
+        result = fix_note(project_map, entry, project_plan, previous, outcome.remarks, ctx)
+        _output.write_text(ctx.output_dir, outcome.note, result.text)
+        updated = dataclasses.replace(outcome, problems=result.problems, fixes=outcome.fixes + 1, remarks=[], reviewed=False)
+        ctx.run_log.write(_AGENT, f"{entry.path}: poprawka po recenzji {updated.fixes} zapisana, problemy formy: {len(result.problems)}")
+    except Exception as error:
+        ctx.run_log.error(_AGENT, error)
+        updated = dataclasses.replace(outcome, fixes=outcome.fixes + 1)
+        ctx.run_log.write(_AGENT, f"{entry.path}: poprawka po recenzji nieudana - zostaje poprzednia notatka")
+    return updated
+
+
+def fixer_node(
+    task: _state.ReviewTask,
+    runtime: Runtime[_context.RunContext],
+) -> dict:
+    """Węzeł `fixer`: poprawka notatki jednego pliku po recenzji (zadanie z `Send`)."""
+    outcome = rewrite_note(task["project_map"], task["entry"], task["plan"], task["outcome"], runtime.context)
+    update = {"notes": {outcome.path: outcome}}
     return update

@@ -3,7 +3,8 @@
 Istnieje jako jedno miejsce, w którym widać kolejność etapów przebiegu. Każdy węzeł
 jest cienką nakładką na czystą funkcję (reguła 2 w `AGENTS.md`): funkcję da się wywołać
 i przetestować bez grafu. Na razie: `scan` → `planner` → `analyst` (jeden na plik, przez
-`Send`, równolegle) → koniec; przy `--tylko-skan` przebieg kończy się po `scan`.
+`Send`, równolegle) → recenzja i poprawki w pętli (`reviewer`, `fixer`, z limitem
+`analysis.review_rounds`) → koniec; przy `--tylko-skan` przebieg kończy się po `scan`.
 Warstwa: graf, uruchamiany przez `main.py`.
 """
 
@@ -16,6 +17,7 @@ from langgraph.types import Send
 
 import decodagents.agents.analyst as _analyst
 import decodagents.agents.planner as _planner
+import decodagents.agents.reviewer as _reviewer
 import decodagents.context as _context
 import decodagents.formats as _formats
 import decodagents.map_report as _map_report
@@ -82,6 +84,54 @@ def _to_analysts(
     return targets
 
 
+def _wait(
+    state: _state.RunState,
+) -> dict:
+    """Węzeł-zbieracz: czeka, aż skończą wszystkie równoległe zadania etapu (analitycy, recenzenci, poprawki)."""
+    update = {}
+    return update
+
+
+def _review_task(
+    state: _state.RunState,
+    target: str,
+    outcome: _model.NoteOutcome,
+) -> Send:
+    """Zwraca zadanie `Send` recenzji albo poprawki jednego pliku."""
+    entry = next(item for item in state["project_map"].files if item.path == outcome.path)
+    task = Send(target, {"project_map": state["project_map"], "plan": state["plan"], "entry": entry, "outcome": outcome})
+    return task
+
+
+def _to_reviewers(
+    state: _state.RunState,
+    runtime: Runtime[_context.RunContext],
+) -> list[Send] | str:
+    """Rozsyła do recenzji notatki jeszcze niezrecenzowane (nowe albo poprawione); bez recenzji (`review_rounds: 0`) - koniec.
+
+    Uwaga: pliki opisane po kawałkach są na razie bez recenzji (decyzja z kroku 37).
+    """
+    if runtime.context.config.analysis.review_rounds == 0:
+        return END
+    outcomes = [
+        outcome for outcome in state.get("notes", {}).values()
+        if outcome.note and not outcome.chunked and not outcome.reviewed
+    ]
+    targets = [_review_task(state, "reviewer", outcome) for outcome in outcomes] or END
+    return targets
+
+
+def _to_fixes(
+    state: _state.RunState,
+    runtime: Runtime[_context.RunContext],
+) -> list[Send] | str:
+    """Rozsyła do poprawki notatki z uwagami, które nie wyczerpały limitu `analysis.review_rounds`; inaczej koniec."""
+    limit = runtime.context.config.analysis.review_rounds
+    outcomes = [outcome for outcome in state.get("notes", {}).values() if outcome.remarks and outcome.fixes < limit]
+    targets = [_review_task(state, "fixer", outcome) for outcome in outcomes] or END
+    return targets
+
+
 # --- Graf ---
 
 def build_graph() -> CompiledStateGraph:
@@ -90,17 +140,27 @@ def build_graph() -> CompiledStateGraph:
     Po co: kolejność etapów w jednym miejscu; kolejne kroki dopisują węzły i krawędzie.
 
     Uwaga: kontekst nie jest częścią stanu - podaje się go przy `invoke(..., context=ctx)`.
-    Analitycy dostają zadania przez `Send` (każdy swój plik), a ich wyniki zbiera reducer
-    listy `notes` w stanie.
+    Analitycy, recenzenci i poprawki dostają zadania przez `Send` (każdy swój plik), a ich
+    wyniki zbiera reducer `notes` w stanie. Węzły `notes_done` i `reviews_done` czekają na
+    koniec etapu; pętla `notes_done → reviewer → reviews_done → fixer → notes_done` kończy
+    się, gdy nie ma notatek do recenzji albo do poprawki (limit `analysis.review_rounds`).
     """
     builder = StateGraph(_state.RunState, context_schema=_context.RunContext)
     builder.add_node("scan", scan_node)
     builder.add_node("planner", _planner.planner_node)
     builder.add_node("analyst", _analyst.analyst_node, input_schema=_state.AnalystTask)
+    builder.add_node("notes_done", _wait)
+    builder.add_node("reviewer", _reviewer.reviewer_node, input_schema=_state.ReviewTask)
+    builder.add_node("reviews_done", _wait)
+    builder.add_node("fixer", _analyst.fixer_node, input_schema=_state.ReviewTask)
     builder.add_edge(START, "scan")
     builder.add_conditional_edges("scan", _after_scan, {"koniec": END, "planner": "planner"})
     builder.add_conditional_edges("planner", _to_analysts, ["analyst", END])
-    builder.add_edge("analyst", END)
+    builder.add_edge("analyst", "notes_done")
+    builder.add_conditional_edges("notes_done", _to_reviewers, ["reviewer", END])
+    builder.add_edge("reviewer", "reviews_done")
+    builder.add_conditional_edges("reviews_done", _to_fixes, ["fixer", END])
+    builder.add_edge("fixer", "notes_done")
     graph = builder.compile()
     return graph
 

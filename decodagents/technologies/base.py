@@ -15,7 +15,7 @@ Kontrakt (ścieżki plików projektu: względne od `root`, zawsze z `/`; `root` 
 | `detect(root, files)` | tak | czy projekt jest w tej technologii |
 | `is_source(path)` | tak | czy plik jest kodem źródłowym |
 | `find_entrypoints(root, files)` | tak | punkty wejścia (`EntryPoint`) |
-| `units(root, path)` | nie | jednostki (funkcje, metody, workflow) z zakresami linii |
+| `units(root, path)` | nie | jednostki (klasy, funkcje, metody, workflow) z zakresami linii |
 | `references(root, path)` | nie | pliki projektu i pakiety, do których plik się odwołuje |
 | `find_hooks(root, files, points)` | nie | miejsca w kodzie robota implementujące punkty rozszerzenia frameworka (`Hook`), z plikami projektu, których używa sama metoda punktu (`Hook.uses`; może być puste) |
 | `prepare_code(root, path, text)` | nie | kod w postaci dla modelu; domyślnie numerowane linie |

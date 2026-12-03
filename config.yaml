@@ -66,9 +66,12 @@ scan:
 
 # Analiza plików: plik dłuższy niż chunk_lines linii analityk opisuje po kawałkach (cięcie po granicach
 # funkcji); plik większy niż max_file_size_kb nie trafia do modelu (bezpiecznik, np. wygenerowany kod).
+# review_rounds: najwięcej poprawek notatki po recenzji (0 - bez recenzji); po ostatniej poprawce jest
+# jeszcze recenzja sprawdzająca. Pliki cięte na kawałki są na razie bez recenzji.
 analysis:
   chunk_lines: 500
   max_file_size_kb: 500
+  review_rounds: 1
 
 # Ceny modeli za milion tokenów - opcjonalne; służą tylko do kosztu w _robocze/zuzycie.md.
 # Zera do uzupełnienia według cennika dostawcy. Klucz = nazwa modelu z profilu.

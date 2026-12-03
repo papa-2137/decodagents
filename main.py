@@ -113,7 +113,7 @@ def _run(
             config=config, knowledge=knowledge, output_dir=output_dir, run_log=run_log, usage=usage, only_scan=only_scan,
         )
         final_state = _graph.run_graph(project, ctx)
-        notes = final_state.get("notes", [])
+        notes = list(final_state.get("notes", {}).values())
         if notes:
             failed = [outcome.path for outcome in notes if outcome.error]
             with_problems = [outcome.path for outcome in notes if outcome.problems]
@@ -121,6 +121,13 @@ def _run(
                 "main",
                 f"notatki: {len(notes) - len(failed)}/{len(notes)}, z problemami formy: {', '.join(with_problems) or 'brak'}, "
                 f"bez notatki: {', '.join(failed) or 'brak'}",
+            )
+            reviewed = [outcome for outcome in notes if outcome.reviews]
+            run_log.write(
+                "main",
+                f"recenzje: {sum(outcome.reviews for outcome in notes)} (plików: {len(reviewed)}), poprawki: {sum(outcome.fixes for outcome in notes)}, "
+                f"z uwagami po ostatniej recenzji: {', '.join(outcome.path for outcome in notes if outcome.remarks) or 'brak'}, "
+                f"bez recenzji (po kawałkach): {', '.join(outcome.path for outcome in notes if outcome.chunked) or 'brak'}",
             )
         if only_scan:
             run_log.write("main", "tryb --tylko-skan: koniec po mapie projektu")

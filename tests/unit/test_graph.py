@@ -21,6 +21,9 @@ _EXAMPLE = os.path.join(_REPO_DIR, "tests", "przyklady", "python")
 
 # --- Dane testowe ---
 
+NO_REMARKS = "## Uwagi\nBrak.\n"
+
+
 def _respond(
     messages: list,
 ) -> str:
@@ -28,7 +31,12 @@ def _respond(
     user = messages[1].content
     if "Opisz plik `src/raport.py`" in user:
         raise ConnectionError("serwer modelu nie odpowiada")
-    reply = _test_planner.GOOD_PLAN if "<mapa_projektu>" in user else _test_analyst.note_for_prompt(messages)
+    if "Zrecenzuj notatkę" in user:
+        reply = NO_REMARKS
+    elif "<mapa_projektu>" in user:
+        reply = _test_planner.GOOD_PLAN
+    else:
+        reply = _test_analyst.note_for_prompt(messages)
     return reply
 
 
@@ -54,17 +62,23 @@ def _context_for(
 # --- Graf ---
 
 def test_graph_nodes_and_edges() -> None:
-    """Graf: start → scan, po scan warunkowo planner albo koniec, po plannerze analitycy (Send) albo koniec."""
+    """Graf: scan → planner → analitycy (Send) → zbieracz → recenzenci (Send) → zbieracz → poprawki (Send) → zbieracz notatek."""
     graph = _graph.build_graph().get_graph()
 
-    assert {"scan", "planner", "analyst"} <= set(graph.nodes)
+    assert {"scan", "planner", "analyst", "notes_done", "reviewer", "reviews_done", "fixer"} <= set(graph.nodes)
     assert {(edge.source, edge.target, edge.conditional) for edge in graph.edges} == {
         ("__start__", "scan", False),
         ("scan", "planner", True),
         ("scan", "__end__", True),
         ("planner", "analyst", True),
         ("planner", "__end__", True),
-        ("analyst", "__end__", False),
+        ("analyst", "notes_done", False),
+        ("notes_done", "reviewer", True),
+        ("notes_done", "__end__", True),
+        ("reviewer", "reviews_done", False),
+        ("reviews_done", "fixer", True),
+        ("reviews_done", "__end__", True),
+        ("fixer", "notes_done", False),
     }
 
 
@@ -94,7 +108,7 @@ def test_one_failing_file_does_not_stop_the_run(
 
     final_state = _graph.run_graph(_EXAMPLE, ctx)
 
-    outcomes = {outcome.path: outcome for outcome in final_state["notes"]}
+    outcomes = final_state["notes"]
     assert sorted(outcomes) == ["config.yml", "main.py", "run.bat", "src/pomocnik.py", "src/raport.py", "src/wspolne.py"]
     assert outcomes["src/raport.py"].error == "LlmError: src/raport.py: błąd wywołania modelu - ConnectionError: serwer modelu nie odpowiada"
     assert outcomes["src/raport.py"].note == ""
@@ -123,11 +137,12 @@ def test_analysts_respect_max_concurrency(
         time.sleep(0.05)
         with lock:
             counters["active"] -= 1
-        reply = _test_planner.GOOD_PLAN if "<mapa_projektu>" in messages[1].content else _test_analyst.note_for_prompt(messages)
+        reply = _respond(messages)
         return reply
 
     ctx = _context_for(str(tmp_path), respond=slow_respond)
     ctx.config.llm.max_concurrency = 2
+    ctx.config.analysis.review_rounds = 0
 
     final_state = _graph.run_graph(_EXAMPLE, ctx)
 

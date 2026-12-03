@@ -21,7 +21,7 @@ Kamienie milowe: M1 szkielet (krok 6) ✅ · M2 model (10) ✅ · M3 formaty, wi
 
 Otwarte sprawy z `plan.md`, sekcja 11: O1 ⬜ · O2 ⬜ · O3 ⬜ · O4 ⬜ · O5 ✅ (`@dataclass`, decyzja przed krokiem 1) · O6 ✅ (`roboforge.md` zatwierdzony w kroku 15)
 
-Stan testów po ostatnim kroku: `python -m pytest tests/unit` → 299 passed, 2 skipped (krok 35a; ostrzeżenia `DeprecationWarning` z pluginu `langsmith` - zostawione)
+Stan testów po ostatnim kroku: `python -m pytest tests/unit` → 299 passed, 2 skipped (krok 35b; ostrzeżenia `DeprecationWarning` z pluginu `langsmith` - zostawione)
 
 ---
 
@@ -118,6 +118,15 @@ Kroki 18-29 (faza D, zamknięta) wraz z ich decyzjami: `dev_log/raport_wykonania
 - Test użytkownika: `przetwarzanie.py` z `--kawalek 150` - 3 kawałki (3 poprawki formy) + redaktor bez poprawek: 8 wywołań, 92808/55593 tokenów. Ocena inżyniera (z kodem): notatka spójna, bez powtórzeń, wszystkie gałęzie i numery linii trafione, reguły rabatów zgodne z kodem. Zostały 2 artefakty cięcia: fałszywa uwaga „nagłówek sprawdzany po wczytaniu wszystkich wierszy” (w kodzie `break` w linii 126) i „nie widać inicjalizacji `wiersze_ok`/`wiersze_zle`” (linie 113-114). Osobny problem: maskowanie sekretów zamaskowało `ENV_PASSWORD = "ROBOT02_PASS"` (nazwa zmiennej, nie hasło) - stąd mylna pozycja w Niepewne.
 - Propozycja commita: „Krok 35a: redaktor scala notatki kawałków długiego pliku”
 
+### Krok 35b. Kawałki znają poprzednie notatki, redaktor wie o zakładce - ✅ (zgoda, poza planem)
+- Co zrobione: analityk kawałka dostaje cel, czynności i błędy z notatek poprzednich kawałków (`<notatka_kawalka linie="...">` w `prompts/analyst/user.md`; fragmenty wyciąga `formats.section_text` po kluczach `cel`, `czynnosci`, `bledy`); `prompts/editor/system.md` - kawałki cięte na zakładkę, rzecz z zakładki zostaje raz, zależności lepiej opisuje późniejszy kawałek; `prompts/analyst/system.md` - wyjaśnienie ostrożnego maskowania stałych z `PASSWORD`/`TOKEN`/`SECRET` używanych jako nazwa zmiennej środowiskowej (maskowanie bez zmian).
+- Decyzje zatwierdzone przez użytkownika: rekomendacja A+B (redaktor wie o zakładce; kawałek zna czynności i błędy poprzednich); większa zakładka odrzucona - błędy wynikały z odległości w kodzie (~70-100 linii), nie z miejsca cięcia.
+- Warianty przyjęte bez zgody: sprawa `ENV_PASSWORD` rozwiązana promptem, bez zmiany wzorców maskowania (odsłonięcie hasła gorsze niż mylna wątpliwość).
+- Odstępstwa od planu: krok dodatkowy (jakość notatek długich plików).
+- Testy: `test_analyst.py` - kawałek 2 dostaje notatkę kawałka 1 (cel, czynności, błędy), kawałek 3 - obu poprzednich, redaktor ma informację o zakładce; inżynier: 299 passed, 2 skipped.
+- Test użytkownika: pytest 299 passed, 2 skipped; `przetwarzanie.py` z `--kawalek 150` - 6 wywołań (1 poprawka formy) zamiast 8, 74799/40225 tokenów zamiast 92808/55593. Wszystkie 3 błędy z kroku 35a usunięte: nagłówek opisany poprawnie („przerwanie czytania pliku, potem przeniesienie do odrzuconych (linia 197)”), brak fałszywej wątpliwości o `wiersze_ok`/`wiersze_zle`, `ENV_PASSWORD` - „nazwa zmiennej środowiskowej z hasłem do API, a nie samo hasło”.
+- Propozycja commita: „Krok 35b: kawałki znają poprzednie notatki, redaktor wie o zakładce”
+
 ---
 
 ## Decyzje
@@ -138,3 +147,4 @@ Kroki 18-29 (faza D, zamknięta) wraz z ich decyzjami: `dev_log/raport_wykonania
 | 34a | Wspólne zasady formy w `prompts/zasady_formy.md` doklejane do każdego agenta; `Brak.` w pustych sekcjach opcjonalnych wpisuje kod; notatka JSON zostaje | tylko prompt; zakresy linii we wzorach; `scan.data` | zgoda |
 | 35 | `chunk_lines` 500; cięcie po granicach jednostek, bez granicy z zakładką 5 linii; bezpiecznik rozmiaru bez wywołania modelu | `chunk_lines` 300; zakładka w configu | tryb mieszany |
 | 35a | Notatki kawałków scala redaktor (model), nie kod | scalanie kodem z kluczami (`unikalne` po pierwszym polu); nagłówek pliku i zasady w promptach kawałków | zgoda |
+| 35b | Kawałek dostaje cel, czynności i błędy poprzednich kawałków; redaktor wie o zakładce; `ENV_PASSWORD` - wyjaśnienie w prompcie zamiast zmiany maskowania | większa zakładka; wzorzec maskowania z wyjątkiem dla nazw zmiennych | zgoda |

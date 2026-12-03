@@ -203,14 +203,16 @@ def _build_roles(
 def _build_analysis(
     data: object,
 ) -> _model.AnalysisConfig:
-    """Sprawdza sekcję `analysis`: dodatnie liczby całkowite `chunk_lines` i `max_file_size_kb`."""
+    """Sprawdza sekcję `analysis`: `chunk_lines` i `max_file_size_kb` (co najmniej 20), `review_rounds` (co najmniej 0)."""
     data = _check_mapping(data, "analysis")
-    _check_keys(data, ["chunk_lines", "max_file_size_kb"], [], "analysis")
-    for key in ("chunk_lines", "max_file_size_kb"):
+    _check_keys(data, ["chunk_lines", "max_file_size_kb", "review_rounds"], [], "analysis")
+    for key, minimum in (("chunk_lines", 20), ("max_file_size_kb", 20), ("review_rounds", 0)):
         value = data[key]
-        if isinstance(value, bool) or not isinstance(value, int) or value < 20:
-            raise ConfigError(f"analysis.{key}: oczekiwano liczby całkowitej co najmniej 20, a jest: {value!r}.")
-    analysis = _model.AnalysisConfig(chunk_lines=data["chunk_lines"], max_file_size_kb=data["max_file_size_kb"])
+        if isinstance(value, bool) or not isinstance(value, int) or value < minimum:
+            raise ConfigError(f"analysis.{key}: oczekiwano liczby całkowitej co najmniej {minimum}, a jest: {value!r}.")
+    analysis = _model.AnalysisConfig(
+        chunk_lines=data["chunk_lines"], max_file_size_kb=data["max_file_size_kb"], review_rounds=data["review_rounds"],
+    )
     return analysis
 
 
