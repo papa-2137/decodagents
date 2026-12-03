@@ -7,8 +7,8 @@
 
 | Faza | Status |
 |---|---|
-| A - Fundament (kroki 1-6) | 🟡 |
-| B - Dostęp do modelu (7-10) | ⬜ |
+| A - Fundament (kroki 1-6) | ✅ |
+| B - Dostęp do modelu (7-10) | 🟡 |
 | C - Formaty, wiedza i prompty (11-17) | ⬜ |
 | D - Mapa projektu bez modelu (18-29) | ⬜ |
 | E - Notatki (30-40) | ⬜ |
@@ -17,11 +17,11 @@
 | H - Rozszerzalność i dokumentacja (52-55) | ⬜ |
 | I - Miasto (56-60) | ⬜ |
 
-Kamienie milowe: M1 szkielet (krok 6) ⬜ · M2 model (10) ⬜ · M3 formaty, wiedza, prompty (17) ⬜ · M4 mapa robotów 01-03 (29) ⬜ · M5 notatki (40) ⬜ · M6 poziomy 0-1 (45) ⬜ · M7 komplet wyników i decyzja o poziomie 2 (51) ⬜ · M8 rozszerzalność i dokumentacja (55) ⬜ · M9 miasto i ocena zespołu (60) ⬜
+Kamienie milowe: M1 szkielet (krok 6) ✅ · M2 model (10) ⬜ · M3 formaty, wiedza, prompty (17) ⬜ · M4 mapa robotów 01-03 (29) ⬜ · M5 notatki (40) ⬜ · M6 poziomy 0-1 (45) ⬜ · M7 komplet wyników i decyzja o poziomie 2 (51) ⬜ · M8 rozszerzalność i dokumentacja (55) ⬜ · M9 miasto i ocena zespołu (60) ⬜
 
 Otwarte sprawy z `plan.md`, sekcja 11: O1 ⬜ · O2 ⬜ · O3 ⬜ · O4 ⬜ · O5 ✅ (`@dataclass`, decyzja przed krokiem 1) · O6 ⬜
 
-Stan testów po ostatnim kroku: `python -m pytest tests/unit` → 37 passed (krok 5)
+Stan testów po ostatnim kroku: `python -m pytest tests/unit` → 43 passed (krok 7; 17 ostrzeżeń `DeprecationWarning` z pluginu `langsmith`)
 
 ---
 
@@ -88,6 +88,22 @@ Odpowiedzi użytkownika na pytania inżyniera po lekturze dokumentów (2026-12-0
 - Test użytkownika: `python -m pytest tests/unit -v` → 37 passed - OK.
 - Propozycja commita: „Krok 5: progress.py - linie postępu, czasy etapów i run_log.txt”
 
+### Krok 6. `main.py` - ✅ (M1)
+- Co zrobione: `main.py` - spis treści: argumenty (`--project` wymagany, `--config` domyślnie obok `main.py`, `--wyniki` domyślnie `<project>/decodagents_notes`, `--tylko-skan`, `--od-notatek`), config, katalog wyników, `RunLog` w `_robocze/run_log.txt`, przebieg (na razie zapis parametrów: projekt, config, wyniki, przypisanie agentów), podsumowanie. Kody wyjścia 0 / 1 / 130 (Ctrl+C).
+- Warianty przyjęte bez zgody: błędy startu (projekt, config, katalog wyników) jedną linią `BŁĄD: ...` bez tracebacku (logu jeszcze nie ma); nieoczekiwany błąd w przebiegu - jedna linia na ekranie, traceback w logu, wskazówka „szczegóły w logu”; `--tylko-skan` również „jeszcze niedostępne (krok 29)” zamiast udawania trybu; test przez `main(argv)` bez nowego procesu. Komunikaty `argparse` (usage, brak argumentu) pozostają po angielsku - biblioteka standardowa.
+- Odstępstwa od planu: brak.
+- Testy: `tests/unit/test_main.py` - 6 testów; inżynier: 43 passed.
+- Test użytkownika: pytest 43 passed; przebieg na robocie 02 → `decodagents_notes` ze znacznikiem i `_robocze/run_log.txt`; uruchomienie spoza repo działa; nieistniejący projekt → czytelny błąd, kod 1 - OK.
+- Propozycja commita: „Krok 6: main.py - punkt wejścia (M1)”
+
+### Krok 7. Biblioteki modelu - ✅
+- Co zrobione: `requirements.txt` - `langchain-core`, `langchain-openai` (bez wersji); instalacja w venv przez użytkownika.
+- Warianty przyjęte bez zgody: brak.
+- Odstępstwa od planu: brak. Uwaga: `langchain-core` instaluje `langsmith`, który rejestruje się w pytest jako plugin (obok `anyio`) - pytest ładuje go automatycznie; na Pythonie 3.14 daje 17 ostrzeżeń `DeprecationWarning` (`asyncio.iscoroutinefunction`) w kodzie biblioteki. Nieszkodliwe; decyzja o wyłączeniu pluginów - u użytkownika.
+- Testy: bez zmian - 43 passed.
+- Test użytkownika: import `langchain_openai`, `langchain_core` OK; `python -m pytest tests/unit` → 43 passed, 17 warnings (Python 3.14.10, pytest 9.2.0) - OK.
+- Propozycja commita: „Krok 7: biblioteki modelu - langchain-core, langchain-openai”
+
 ---
 
 ## Decyzje
@@ -117,3 +133,6 @@ Odpowiedzi użytkownika na pytania inżyniera po lekturze dokumentów (2026-12-0
 | 5 | `RunLog` - zapis linia po linii (otwarcie i zamknięcie pliku przy każdej linii) | otwarty plik z `flush`; moduł `logging` | tryb mieszany; `logging` - zgoda: odłożony na koniec projektu |
 | 5 | Etap jako `with run_log.stage(...)`; traceback tylko przez `error()` | para `start`/`finish`; traceback w `stage` | tryb mieszany |
 | 5 | Blokada wątków w `RunLog` dopiero w kroku 34 | blokada od razu | tryb mieszany |
+| 6 | Błędy startu jedną linią na ekranie, bez tracebacku; nieoczekiwany błąd: traceback tylko w logu | traceback na ekranie | tryb mieszany |
+| 6 | `--tylko-skan` i `--od-notatek` zwracają „jeszcze niedostępne” do kroków 29 i 39 | `--tylko-skan` działający jak zwykły przebieg | tryb mieszany |
+| 6 | Test `main.py` przez `main(argv)` | uruchamianie procesu | tryb mieszany |
