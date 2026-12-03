@@ -21,7 +21,7 @@ Kamienie milowe: M1 szkielet (krok 6) ⬜ · M2 model (10) ⬜ · M3 formaty, wi
 
 Otwarte sprawy z `plan.md`, sekcja 11: O1 ⬜ · O2 ⬜ · O3 ⬜ · O4 ⬜ · O5 ✅ (`@dataclass`, decyzja przed krokiem 1) · O6 ⬜
 
-Stan testów po ostatnim kroku: `python -m pytest tests/unit` → 32 passed (krok 4)
+Stan testów po ostatnim kroku: `python -m pytest tests/unit` → 37 passed (krok 5)
 
 ---
 
@@ -80,6 +80,14 @@ Odpowiedzi użytkownika na pytania inżyniera po lekturze dokumentów (2026-12-0
 - Test użytkownika: `python -m pytest tests/unit -v` → 32 passed - OK.
 - Propozycja commita: „Krok 4: output.py - katalog wyników ze znacznikiem i bezpieczny zapis”. Od kroku 4 inżynier podaje gotowy blok `git add -A` / `git commit` do skopiowania (prośba użytkownika).
 
+### Krok 5. Postęp i log przebiegu: `progress.py` - ✅
+- Co zrobione: `decodagents/progress.py` - klasa `RunLog(path, show_on_screen=True)`: `write(stage, text)` (linia `[gg:mm:ss] etap: tekst` do pliku i na ekran), `stage(name)` jako `with` (start, `koniec (X s)` albo `przerwany po X s` i przepuszczenie wyjątku), `error(stage, error)` (jedna linia na ekranie i w pliku, traceback tylko w pliku). Zwykły zapis do pliku, bez `logging`.
+- Warianty przyjęte bez zgody: plik otwierany w trybie dopisywania i zamykany przy każdej linii (zamiast otwartego pliku z `flush`); etap przez `contextlib.contextmanager`; `stage` nie zapisuje tracebacku (robi to `error`, bez powtórzeń przy zagnieżdżeniu); klasa zamiast funkcji (ścieżka i przełącznik ekranu podane raz); testy z `show_on_screen=False` (bez `capsys`, którego `AGENTS.md` nie dopuszcza); reguła 8 także dla `self`.
+- Odstępstwa od planu: brak. Użytkownik zapytał o moduł `logging` - sprawdzone, że doc-agents i dev-agents go nie używały (dev-agents: ten sam wzorzec zapisu linia po linii); decyzja: `logging` i przechwytywanie logów bibliotek (`openai`, `httpx`, `langchain`) rozważamy na końcu projektu. Blokada dla zapisu z wielu wątków - w kroku 34 (analitycy równolegle).
+- Testy: `tests/unit/test_progress.py` - 5 testów; inżynier: 37 passed.
+- Test użytkownika: `python -m pytest tests/unit -v` → 37 passed - OK.
+- Propozycja commita: „Krok 5: progress.py - linie postępu, czasy etapów i run_log.txt”
+
 ---
 
 ## Decyzje
@@ -106,3 +114,6 @@ Odpowiedzi użytkownika na pytania inżyniera po lekturze dokumentów (2026-12-0
 | 4 | Pusty istniejący katalog wyników przejmowany (znacznik) | błąd dla każdego katalogu bez znacznika | tryb mieszany |
 | 4 | Końce linii w wynikach zawsze `\n` | końce linii systemu | tryb mieszany |
 | 4 | Gotowe polecenia commita do skopiowania po każdym kroku | sama treść commita | zgoda (prośba użytkownika) |
+| 5 | `RunLog` - zapis linia po linii (otwarcie i zamknięcie pliku przy każdej linii) | otwarty plik z `flush`; moduł `logging` | tryb mieszany; `logging` - zgoda: odłożony na koniec projektu |
+| 5 | Etap jako `with run_log.stage(...)`; traceback tylko przez `error()` | para `start`/`finish`; traceback w `stage` | tryb mieszany |
+| 5 | Blokada wątków w `RunLog` dopiero w kroku 34 | blokada od razu | tryb mieszany |

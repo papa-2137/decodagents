@@ -1,0 +1,146 @@
+"""Punkt wejścia decodagents uruchamiany z PowerShella.
+
+Istnieje jako spis treści programu: argumenty → config → katalog wyników → log →
+etapy przebiegu → podsumowanie. Błędy użytkownika (zły katalog projektu, zły config,
+obcy katalog wyników) pokazuje jedną czytelną linią, bez tracebacku; traceback
+nieoczekiwanego błędu trafia do `_robocze/run_log.txt`.
+Warstwa: program - jedyne miejsce, które składa moduły rdzenia w całość.
+
+Uruchomienie (z dowolnego katalogu):
+    python main.py --project <katalog robota> [--wyniki <katalog>] [--config <plik>]
+"""
+
+import argparse
+import os
+import sys
+
+import decodagents.config as _config
+import decodagents.model as _model
+import decodagents.output as _output
+import decodagents.progress as _progress
+
+
+# --- Błędy ---
+
+class _StartError(Exception):
+    """Błąd argumentów wykryty przed startem przebiegu."""
+
+
+# --- Argumenty ---
+
+def _parse_args(
+    argv: list[str] | None,
+) -> argparse.Namespace:
+    """Odczytuje argumenty wiersza poleceń."""
+    repo_dir = os.path.dirname(os.path.abspath(__file__))
+    parser = argparse.ArgumentParser(
+        prog="main.py",
+        description="decodagents - notatki Markdown o robocie RPA na podstawie jego kodu.",
+    )
+    parser.add_argument("--project", required=True, help="katalog główny analizowanego robota")
+    parser.add_argument(
+        "--config",
+        default=os.path.join(repo_dir, "config.yaml"),
+        help="plik konfiguracyjny (domyślnie config.yaml obok main.py)",
+    )
+    parser.add_argument("--wyniki", help="katalog wyników (domyślnie <project>/decodagents_notes)")
+    parser.add_argument("--tylko-skan", action="store_true", help="zakończ po skanerze (krok 29)")
+    parser.add_argument("--od-notatek", action="store_true", help="zacznij od istniejących notatek (krok 39)")
+    args = parser.parse_args(argv)
+    return args
+
+
+def _resolve_project(
+    path: str,
+) -> str:
+    """Zwraca ścieżkę bezwzględną katalogu projektu; brak katalogu daje `_StartError`."""
+    project = os.path.abspath(path)
+    if not os.path.isdir(project):
+        raise _StartError(f"Nie znaleziono katalogu projektu: {project}")
+    return project
+
+
+def _check_modes(
+    args: argparse.Namespace,
+) -> None:
+    """Rzuca `_StartError`, gdy wybrano tryb, który jeszcze nie istnieje."""
+    if args.tylko_skan:
+        raise _StartError("Tryb --tylko-skan jest jeszcze niedostępny (powstaje w kroku 29).")
+    if args.od_notatek:
+        raise _StartError("Tryb --od-notatek jest jeszcze niedostępny (powstaje w kroku 39).")
+
+
+def _output_path(
+    project: str,
+    wyniki: str | None,
+) -> str:
+    """Zwraca ścieżkę katalogu wyników: z `--wyniki` albo `decodagents_notes` w projekcie."""
+    if wyniki:
+        path = os.path.abspath(wyniki)
+    else:
+        path = os.path.join(project, "decodagents_notes")
+    return path
+
+
+# --- Przebieg ---
+
+def _run(
+    run_log: _progress.RunLog,
+    project: str,
+    output_dir: str,
+    config_path: str,
+    config: _model.Config,
+) -> None:
+    """Wykonuje etapy przebiegu; na razie zapisuje tylko jego parametry."""
+    with run_log.stage("main"):
+        run_log.write("main", f"projekt: {project}")
+        run_log.write("main", f"config: {config_path}")
+        run_log.write("main", f"wyniki: {output_dir}")
+        agents = ", ".join(f"{agent}={profile}" for agent, profile in config.llm.agents.items())
+        run_log.write("main", f"agenci: {agents}")
+
+
+# --- Wyświetlanie ---
+
+def _show_error(
+    message: str,
+) -> None:
+    """Wypisuje błąd startu jedną linią na ekran błędów."""
+    print(f"BŁĄD: {message}", file=sys.stderr, flush=True)
+
+
+# --- Program ---
+
+def main(
+    argv: list[str] | None = None,
+) -> int:
+    """Uruchamia decodagents i zwraca kod wyjścia (0 - sukces, 1 - błąd, 130 - przerwane).
+
+    Po co: spis treści programu - kolejne kroki po kolei, bez szczegółów.
+    """
+    args = _parse_args(argv)
+    try:
+        project = _resolve_project(args.project)
+        _check_modes(args)
+        config_path = os.path.abspath(args.config)
+        config = _config.load_config(config_path)
+        output_dir = _output.prepare_output_dir(_output_path(project, args.wyniki))
+    except (_StartError, _config.ConfigError, _output.OutputError) as error:
+        _show_error(str(error))
+        return 1
+    run_log = _progress.RunLog(os.path.join(output_dir, "_robocze", "run_log.txt"))
+    try:
+        _run(run_log, project, output_dir, config_path, config)
+    except KeyboardInterrupt:
+        run_log.write("main", "przerwano (Ctrl+C)")
+        return 130
+    except Exception as error:
+        run_log.error("main", error)
+        run_log.write("main", f"szczegóły w logu: {run_log.path}")
+        return 1
+    run_log.write("main", f"gotowe - wyniki: {output_dir}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
