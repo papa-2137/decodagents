@@ -23,7 +23,7 @@ import decodagents.state as _state
 
 
 _STAGE = "flows"
-_SKELETON_DIR = "_robocze/szkielety"
+SKELETON_DIR = "_robocze/szkielety"
 _NO_VALUE = "brak"
 _TRANSACTION_SCOPES = ("transakcja", "oba")
 
@@ -251,8 +251,8 @@ def write_flow_skeletons(
                 _formats.load_template(formats_dir, "przebieg"),
                 generated,
             )
-        paths = [_output.write_text(ctx.output_dir, f"{_SKELETON_DIR}/{name}", text) for name, text in documents.items()]
-        ctx.run_log.write(_STAGE, f"szkielety przebiegów: {', '.join(documents)} - {_SKELETON_DIR}")
+        paths = [_output.write_text(ctx.output_dir, f"{SKELETON_DIR}/{name}", text) for name, text in documents.items()]
+        ctx.run_log.write(_STAGE, f"szkielety przebiegów: {', '.join(documents)} - {SKELETON_DIR}")
     return paths
 
 

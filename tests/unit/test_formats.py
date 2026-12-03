@@ -435,3 +435,17 @@ def test_fill_empty_sections_keeps_required_empty_and_depends_on_role() -> None:
     assert sections["Cel"] == ""
     assert "## Funkcje\nBrak." not in for_source
     assert "## Funkcje\nBrak." in for_config
+
+
+# --- Pliki mieszane ---
+
+def test_merge_model_sections_keeps_code_sections() -> None:
+    """Sekcje kodu i nagłówek ze szkieletu, sekcje modelu z odpowiedzi; sekcja kodu w odpowiedzi modelu jest pomijana."""
+    template = _formats.load_template(os.path.join(_repo_dir(), "formaty"), "przebieg_frameworku")
+    base = "# Przebieg frameworka: R\n\nFramework: f\nWygenerowano: d\n\n## Etapy\nETAPY\n\n## Przejścia\nPRZEJSCIA\n\n## Opis etapów\nBrak.\n\n## Ponowienia i błędy\nBrak.\n"
+    answer = "## Etapy\nZMIENIONE\n\n## Opis etapów\nOPIS\n\n## Ponowienia i błędy\nPONOWIENIA\n"
+
+    merged = _formats.merge_model_sections(base, answer, template)
+
+    assert merged == "# Przebieg frameworka: R\n\nFramework: f\nWygenerowano: d\n\n## Etapy\nETAPY\n\n## Przejścia\nPRZEJSCIA\n\n## Opis etapów\nOPIS\n\n## Ponowienia i błędy\nPONOWIENIA\n"
+    assert [section.name for section in _formats.model_part(template).sections] == ["Opis etapów", "Ponowienia i błędy"]

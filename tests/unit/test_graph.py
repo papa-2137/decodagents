@@ -1,6 +1,7 @@
 """Testy grafu przebiegu (`decodagents/graph.py`): węzeł skanu i uruchomienie grafu z kontekstem."""
 
 import os
+import re
 
 import decodagents.config as _config
 import decodagents.context as _context
@@ -24,6 +25,17 @@ _EXAMPLE = os.path.join(_REPO_DIR, "tests", "przyklady", "python")
 NO_REMARKS = "## Uwagi\nBrak.\n"
 
 
+def flow_for_prompt(
+    messages: list,
+) -> str:
+    """Udawany autor przebiegu: opisy etapów z listy „Etapy do opisania” promptu (te same numery i nazwy) i akapit o ponowieniach."""
+    user = messages[1].content
+    stages = re.findall(r"^(\d+)\. \*\*(.+?)\*\*$", user.split("Etapy do opisania")[1], flags=re.M)
+    lines = [f"{number}. **{name}**\n   Robot wykonuje etap {name} według [main.py](notatki/main.py.md)." for number, name in stages]
+    reply = "## Opis etapów\n" + "\n".join(lines) + "\n\n## Ponowienia i błędy\nBłąd techniczny jest ponawiany (według wiedzy frameworka).\n"
+    return reply
+
+
 def _respond(
     messages: list,
 ) -> str:
@@ -35,6 +47,8 @@ def _respond(
         reply = NO_REMARKS
     elif "<mapa_projektu>" in user:
         reply = _test_planner.GOOD_PLAN
+    elif "Napisz sekcje opisowe przebiegu" in user:
+        reply = flow_for_prompt(messages)
     else:
         reply = _test_analyst.note_for_prompt(messages)
     return reply
@@ -66,7 +80,7 @@ def test_graph_nodes_and_edges() -> None:
     """Graf: scan → planner albo load_notes → analitycy (Send) → zbieracz → recenzenci (Send) → zbieracz → poprawki (Send) → zbieracz notatek."""
     graph = _graph.build_graph().get_graph()
 
-    assert {"scan", "planner", "load_notes", "analyst", "notes_done", "reviewer", "reviews_done", "fixer", "aggregates", "flows", "team_prompt", "index"} <= set(graph.nodes)
+    assert {"scan", "planner", "load_notes", "analyst", "notes_done", "reviewer", "reviews_done", "fixer", "aggregates", "flows", "flow_writer", "team_prompt", "index"} <= set(graph.nodes)
     assert {(edge.source, edge.target, edge.conditional) for edge in graph.edges} == {
         ("__start__", "scan", False),
         ("scan", "planner", True),
@@ -83,7 +97,8 @@ def test_graph_nodes_and_edges() -> None:
         ("reviews_done", "aggregates", True),
         ("fixer", "notes_done", False),
         ("aggregates", "flows", False),
-        ("flows", "team_prompt", False),
+        ("flows", "flow_writer", False),
+        ("flow_writer", "team_prompt", False),
         ("team_prompt", "index", False),
         ("index", "__end__", False),
     }
@@ -103,7 +118,7 @@ def test_run_graph_puts_map_into_state_and_writes_it(
     assert os.path.isfile(os.path.join(str(tmp_path), "_robocze", "mapa.md"))
     assert os.path.isfile(os.path.join(str(tmp_path), "_robocze", "plan.md"))
     assert os.path.isfile(os.path.join(str(tmp_path), "notatki", "src", "pomocnik.py.md"))
-    for name in ("dane.md", "bledy.md", "ustawienia.md", "slowniczek.md", "index.md", "AGENTS.md",
+    for name in ("dane.md", "bledy.md", "ustawienia.md", "slowniczek.md", "index.md", "AGENTS.md", "przebieg_frameworku.md",
                  "_robocze/szkielety/przebieg_frameworku.md", "_robocze/szkielety/przebieg_transakcji.md"):
         assert os.path.isfile(os.path.join(str(tmp_path), name))
     with open(ctx.run_log.path, encoding="utf-8") as file:
@@ -175,7 +190,7 @@ def test_only_scan_ends_after_scan(
 def test_from_notes_loads_notes_and_plan_without_model(
     tmp_path,
 ) -> None:
-    """`--od-notatek`: plan i notatki z poprzedniego przebiegu do stanu, bez wywołań modelu; braki i forma w logu."""
+    """`--od-notatek`: plan i notatki z poprzedniego przebiegu do stanu, bez wywołań modelu na etapie notatek (tylko autor przebiegu); braki i forma w logu."""
     _graph.run_graph(_EXAMPLE, _context_for(str(tmp_path)))
     notes_dir = os.path.join(str(tmp_path), "notatki")
     with open(os.path.join(notes_dir, "run.bat.md"), "w", encoding="utf-8") as file:
@@ -187,7 +202,7 @@ def test_from_notes_loads_notes_and_plan_without_model(
 
     final_state = _graph.run_graph(_EXAMPLE, ctx)
 
-    assert ctx.usage == {}
+    assert set(ctx.usage) == {"flow_writer"}
     assert final_state["plan"].summary.startswith("Mini robot")
     outcomes = final_state["notes"]
     assert sorted(outcomes) == ["config.yml", "main.py", "run.bat", "src/pomocnik.py", "src/raport.py", "src/wspolne.py"]

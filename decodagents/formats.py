@@ -760,6 +760,43 @@ def render_document(
     return text
 
 
+# --- Pliki mieszane (kod + model) ---
+
+def model_part(
+    template: _model.Template,
+) -> _model.Template:
+    """Zwraca szablon z samymi sekcjami pisanymi przez model (bez nagłówka) - do kontroli odpowiedzi modelu w plikach mieszanych.
+
+    Po co: w plikach mieszanych (np. przebiegi) model pisze tylko swoje sekcje, a kod resztę;
+    kontrola formy odpowiedzi nie może wymagać sekcji, których model nie pisze.
+    """
+    part = _model.Template(name=template.name, sections=[section for section in template.sections if section.writer == "model"])
+    return part
+
+
+def merge_model_sections(
+    base_text: str,
+    model_text: str,
+    template: _model.Template,
+) -> str:
+    """Składa dokument: nagłówek i sekcje kodu z `base_text`, sekcje modelu z `model_text`, w kolejności szablonu.
+
+    Po co: sekcje pisane przez kod (szkielet) zostają nietknięte niezależnie od odpowiedzi modelu.
+
+    Uwaga: sekcja modelu, której brak w `model_text`, bierze treść z `base_text` (np. `Brak.` szkieletu).
+    """
+    base = split_sections(base_text)
+    answer = split_sections(model_text)
+    base_bodies = {section.name: section.body.strip("\n") for section in base.sections}
+    answer_bodies = {section.name: section.body.strip("\n") for section in answer.sections}
+    parts = [base.head.strip("\n")]
+    for section in template.sections:
+        body = answer_bodies.get(section.name) if section.writer == "model" else None
+        parts.append(f"## {section.name}\n" + (body or base_bodies.get(section.name, _EMPTY_SECTION)))
+    text = "\n\n".join(parts) + "\n"
+    return text
+
+
 # --- Szablon do promptu ---
 
 def template_for_prompt(
