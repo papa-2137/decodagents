@@ -30,7 +30,12 @@ Ten plik jest używany przez:
 - brak
 {% endfor %}
 Pakiety zewnętrzne: {{ pakiety | join(", ") or "brak" }}
-Punkty wejścia robota: {{ punkty_wejscia | join(", ") or "brak" }}
+Punkty wejścia robota:
+{% for punkt in punkty_wejscia -%}
+- `{{ punkt.plik }}`:{{ punkt.linia }} - {{ punkt.powod }}
+{% else -%}
+- brak
+{% endfor %}
 </kontekst_projektu>
 
 {% for plik_wiedzy in wiedza -%}

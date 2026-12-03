@@ -112,6 +112,7 @@ def test_prompt_has_numbered_code_context_and_only_matching_knowledge(
     assert "- `main.py` - w punktach frameworka: automation_process" in user
     assert "- `src/wspolne.py` - jednostki: wczytaj_zamowienia, kwota" in user
     assert "5 | def policz(zamowienie):" in user
+    assert "- `main.py`:1 - uruchamiany z run.bat:3" in user
     assert '<wiedza plik="python.md" rodzaj="technologia">' in user
     assert '<wiedza plik="roboforge.md"' not in user
     assert "omni.md" not in user

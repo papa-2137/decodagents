@@ -125,7 +125,7 @@ def _prompt_data(
         "odwolania": references,
         "uzywany_przez": users,
         "pakiety": entry.references.packages,
-        "punkty_wejscia": [f"`{point.path}`:{point.line}" for point in project_map.entrypoints],
+        "punkty_wejscia": [{"plik": point.path, "linia": point.line, "powod": point.reason} for point in project_map.entrypoints],
         "wiedza": [
             {"nazwa": item.name, "rodzaj": item.kind, "tekst": item.text.strip()}
             for item in knowledge_for_file(project_map, entry, project_plan, ctx.knowledge)
