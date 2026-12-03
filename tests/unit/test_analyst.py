@@ -1,6 +1,7 @@
 """Testy analityka (`decodagents/agents/analyst.py`) na udawanym modelu i projekcie przykładowym."""
 
 import os
+import re
 
 import pytest
 
@@ -56,6 +57,26 @@ Brak.
 ## Niepewne
 Brak.
 """
+
+
+def note_for_prompt(
+    messages: list,
+) -> str:
+    """Udawany analityk: dobra notatka dla pliku z promptu - funkcja i linia kroku z pierwszej jednostki pliku albo linia 1.
+
+    Po co: kontrola zgodności z kodem odrzuca notatkę z funkcją spoza pliku, więc testy
+    przebiegu potrzebują notatki pasującej do opisywanego pliku.
+    """
+    user = messages[1].content
+    found = re.search(r"Jednostki tego pliku \(z numerami linii\):\n- `([^`]+)` \((\d+)-(\d+)\)", user)
+    if found:
+        name, first, last = found.group(1), int(found.group(2)), int(found.group(3))
+        functions, step = f"- `{name}` ({first}-{last}) - robi to, co opisano", f"(`{name}`:{first})"
+    else:
+        plik = re.search(r"Opisz plik `([^`]+)`", user).group(1)
+        functions, step = "Brak.", f"(`{plik}`:1)"
+    note = GOOD_NOTE.replace("- `policz` (5-6) - zwraca numer i kwotę zamówienia", functions).replace("(`policz`:6)", step)
+    return note
 
 
 # --- Dane testowe ---
@@ -161,7 +182,8 @@ def test_note_head_comes_from_code(
     tmp_path,
 ) -> None:
     """Nagłówek notatki: plik, rola, zasięg i punkty frameworka ze skanera; czyta się według szablonu bez problemów."""
-    project_map, ctx, model = _setup(tmp_path, [GOOD_NOTE])
+    project_map, ctx, model = _setup(tmp_path, [])
+    model.respond = note_for_prompt
 
     result = _analyst.analyze_file(project_map, _entry(project_map, "main.py"), None, ctx)
 
@@ -173,14 +195,27 @@ def test_note_head_comes_from_code(
     )
     assert "## Cel\nLiczy kwotę" in result.text
     assert result.problems == []
+    assert model.calls == 1
 
 
 def test_form_depends_on_role(
     tmp_path,
 ) -> None:
     """Puste „Funkcje” są dobre dla configu, a dla pliku kodu wymagają poprawki."""
-    empty_functions = GOOD_NOTE.replace("- `policz` (5-6) - zwraca numer i kwotę zamówienia", "Brak.")
-    project_map, ctx, model = _setup(tmp_path, [empty_functions, GOOD_NOTE])
+    replies = iter(["config", "source-pusty", "source"])
+
+    def respond(
+        messages: list,
+    ) -> str:
+        """Configowi i pierwszej odpowiedzi dla kodu oddaje notatkę z pustymi „Funkcjami”, potem dobrą."""
+        kind = next(replies)
+        note = note_for_prompt(messages)
+        if kind != "source":
+            note = re.sub(r"## Funkcje\n.*?\n\n", "## Funkcje\nBrak.\n\n", note, flags=re.S)
+        return note
+
+    project_map, ctx, model = _setup(tmp_path, [])
+    model.respond = respond
 
     config_result = _analyst.analyze_file(project_map, _entry(project_map, "config.yml"), None, ctx)
     calls_after_config = model.calls
@@ -188,7 +223,7 @@ def test_form_depends_on_role(
 
     assert (config_result.problems, calls_after_config) == ([], 1)
     assert source_result.problems == []
-    assert model.calls == 2
+    assert model.calls == 3
 
 
 # --- Długie pliki ---
@@ -208,7 +243,11 @@ def _long_robot(
     return root
 
 
-EDITED_NOTE = GOOD_NOTE.replace("Liczy kwotę jednego zamówienia w transakcji.", "Plik ustawia x w sześciu funkcjach.")
+EDITED_NOTE = (
+    GOOD_NOTE.replace("Liczy kwotę jednego zamówienia w transakcji.", "Plik ustawia x w sześciu funkcjach.")
+    .replace("- `policz` (5-6) - zwraca numer i kwotę zamówienia", "- `f1` (1-20) - ustawia x")
+    .replace("(`policz`:6)", "(`f1`:2)")
+)
 
 
 def _chunk_note(
@@ -220,7 +259,7 @@ def _chunk_note(
         reply = EDITED_NOTE
         return reply
     number = int(user.split("To jest kawałek ")[1].split(" ")[0])
-    reply = GOOD_NOTE.replace("Liczy kwotę jednego zamówienia w transakcji.", f"Kawałek {number} liczy x.")
+    reply = note_for_prompt(messages).replace("Liczy kwotę jednego zamówienia w transakcji.", f"Kawałek {number} liczy x.")
     return reply
 
 
@@ -252,7 +291,7 @@ def test_long_file_is_analyzed_in_chunks_and_edited(
     chunk_user = prompts[1][1]
     assert "To jest kawałek 2 z 3: linie 41-80 z 120." in chunk_user
     assert " 41 | def f3():" in chunk_user and "40 | " not in chunk_user
-    assert '<notatka_kawalka linie="1-40">\nCel: Kawałek 1 liczy x.\n\nCzynności:\n1. **Policz kwotę** (`policz`:6)' in chunk_user
+    assert '<notatka_kawalka linie="1-40">\nCel: Kawałek 1 liczy x.\n\nCzynności:\n1. **Policz kwotę** (`f1`:1)' in chunk_user
     assert "Błędy i wyjątki:\nbrak" in chunk_user
     assert '<notatka_kawalka linie="41-80">' in prompts[2][1]
     assert "- `f3` (41-60)" in chunk_user and "`f1` (1-20)" not in chunk_user
@@ -280,3 +319,28 @@ def test_file_over_size_limit_is_not_sent_to_model(
         _analyst.analyze_file(project_map, _entry(project_map, "main.py"), None, ctx)
 
     assert model.calls == 0
+
+
+# --- Zgodność z kodem ---
+
+def test_note_with_function_outside_file_goes_back_to_analyst(
+    tmp_path,
+) -> None:
+    """Notatka z funkcją, której nie ma w pliku, wraca do analityka z problemem zgodności z kodem."""
+    replies = iter([GOOD_NOTE, None])
+
+    def respond(
+        messages: list,
+    ) -> str:
+        """Najpierw notatka o `policz` (nie ma jej w `main.py`), potem notatka pasująca do pliku."""
+        reply = next(replies) or note_for_prompt(messages)
+        return reply
+
+    project_map, ctx, model = _setup(tmp_path, [])
+    model.respond = respond
+
+    result = _analyst.analyze_file(project_map, _entry(project_map, "main.py"), None, ctx)
+
+    assert model.calls == 2
+    assert "funkcji `policz` nie ma w pliku. Funkcje i metody pliku: `MiniWorker.initialization`" in model.last_messages[-1].content
+    assert result.problems == []

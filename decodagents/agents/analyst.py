@@ -19,6 +19,7 @@ import decodagents.files as _files
 import decodagents.formats as _formats
 import decodagents.generate as _generate
 import decodagents.model as _model
+import decodagents.note_check as _note_check
 import decodagents.output as _output
 import decodagents.prompts as _prompts
 import decodagents.state as _state
@@ -205,11 +206,20 @@ def _ask(
     code: str,
     chunk: dict | None,
     target: str,
+    total_lines: int,
 ) -> _model.GenerateResult:
-    """Jedno wywołanie analityka (cały plik albo kawałek) przez `generate` z kontrolą formy dla roli pliku."""
+    """Jedno wywołanie analityka (cały plik albo kawałek) przez `generate` z kontrolą formy dla roli i zgodności z kodem."""
     data = _prompt_data(project_map, entry, project_plan, ctx, template, code, chunk)
     messages = _prompts.build_messages(ctx.config.paths.prompts, ctx.config.team.dir, _AGENT, data)
-    result = _generate.generate(ctx, _AGENT, messages, template, entry.role, target)
+
+    def check_code(
+        text: str,
+    ) -> list[str]:
+        """Sprawdza funkcje i numery linii notatki względem jednostek pliku ze skanera."""
+        problems = _note_check.check_note_against_code(text, template, entry.units, total_lines)
+        return problems
+
+    result = _generate.generate(ctx, _AGENT, messages, template, entry.role, target, check_code)
     return result
 
 
@@ -233,7 +243,7 @@ def _analyze_chunks(
     for number, (first, last) in enumerate(ranges, start=1):
         chunk = {"nr": number, "z": len(ranges), "od": first, "do": last, "wszystkich": len(code_lines), "wczesniej": list(earlier)}
         target = f"{entry.path} [kawałek {number}/{len(ranges)}, linie {first}-{last}]"
-        result = _ask(project_map, entry, project_plan, ctx, template, "\n".join(code_lines[first - 1:last]), chunk, target)
+        result = _ask(project_map, entry, project_plan, ctx, template, "\n".join(code_lines[first - 1:last]), chunk, target, len(code_lines))
         results.append(result)
         earlier.append({
             "od": first,
@@ -259,7 +269,8 @@ def analyze_file(
 ) -> _model.GenerateResult:
     """Pisze notatkę jednego pliku: prompt z kodem i kontekstem → `generate` z kontrolą formy dla roli → nagłówek z kodu.
 
-    Plik dłuższy niż `analysis.chunk_lines` linii jest opisywany po kawałkach (`chunks.split_ranges`,
+    Każda odpowiedź (cały plik, kawałek, redakcja) przechodzi kontrolę formy i zgodności
+    z kodem (`note_check`: funkcje i numery linii względem skanera). Plik dłuższy niż `analysis.chunk_lines` linii jest opisywany po kawałkach (`chunks.split_ranges`,
     numery linii bezwzględne, cel, czynności i błędy poprzednich kawałków w prompcie), a jedną notatkę
     z notatek kawałków składa redaktor (`agents/editor.py`, decyzja z kroku 35a).
 
@@ -276,7 +287,7 @@ def analyze_file(
     code_lines = code.split("\n")
     ranges = _chunks.split_ranges(len(code_lines), entry.units, ctx.config.analysis.chunk_lines)
     if len(ranges) == 1:
-        result = _ask(project_map, entry, project_plan, ctx, template, code, None, entry.path)
+        result = _ask(project_map, entry, project_plan, ctx, template, code, None, entry.path, len(code_lines))
     else:
         ctx.run_log.write(_AGENT, f"{entry.path}: {len(code_lines)} linii - {len(ranges)} kawałki: {', '.join(f'{a}-{b}' for a, b in ranges)}")
         result = _analyze_chunks(project_map, entry, project_plan, ctx, template, code_lines, ranges)

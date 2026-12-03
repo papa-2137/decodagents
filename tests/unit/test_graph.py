@@ -28,7 +28,7 @@ def _respond(
     user = messages[1].content
     if "Opisz plik `src/raport.py`" in user:
         raise ConnectionError("serwer modelu nie odpowiada")
-    reply = _test_planner.GOOD_PLAN if "<mapa_projektu>" in user else _test_analyst.GOOD_NOTE
+    reply = _test_planner.GOOD_PLAN if "<mapa_projektu>" in user else _test_analyst.note_for_prompt(messages)
     return reply
 
 
@@ -89,13 +89,13 @@ def test_run_graph_puts_map_into_state_and_writes_it(
 def test_one_failing_file_does_not_stop_the_run(
     tmp_path,
 ) -> None:
-    """Analitycy: notatka dla każdego pliku do notatek; błąd jednego pliku trafia do stanu i logu, reszta powstaje."""
+    """Analitycy: notatka dla każdego niepustego pliku do notatek; błąd jednego pliku trafia do stanu i logu, reszta powstaje."""
     ctx = _context_for(str(tmp_path))
 
     final_state = _graph.run_graph(_EXAMPLE, ctx)
 
     outcomes = {outcome.path: outcome for outcome in final_state["notes"]}
-    assert sorted(outcomes) == ["config.yml", "main.py", "run.bat", "src/__init__.py", "src/pomocnik.py", "src/raport.py", "src/wspolne.py"]
+    assert sorted(outcomes) == ["config.yml", "main.py", "run.bat", "src/pomocnik.py", "src/raport.py", "src/wspolne.py"]
     assert outcomes["src/raport.py"].error == "LlmError: src/raport.py: błąd wywołania modelu - ConnectionError: serwer modelu nie odpowiada"
     assert outcomes["src/raport.py"].note == ""
     assert outcomes["main.py"].note == "notatki/main.py.md"
@@ -103,7 +103,7 @@ def test_one_failing_file_does_not_stop_the_run(
     with open(ctx.run_log.path, encoding="utf-8") as file:
         log = file.read()
     assert "analyst: src/raport.py: BRAK NOTATKI - LlmError" in log
-    assert ctx.usage["analyst"].calls == 6
+    assert ctx.usage["analyst"].calls == 5
 
 
 def test_analysts_respect_max_concurrency(
@@ -123,7 +123,7 @@ def test_analysts_respect_max_concurrency(
         time.sleep(0.05)
         with lock:
             counters["active"] -= 1
-        reply = _test_planner.GOOD_PLAN if "<mapa_projektu>" in messages[1].content else _test_analyst.GOOD_NOTE
+        reply = _test_planner.GOOD_PLAN if "<mapa_projektu>" in messages[1].content else _test_analyst.note_for_prompt(messages)
         return reply
 
     ctx = _context_for(str(tmp_path), respond=slow_respond)
@@ -131,7 +131,7 @@ def test_analysts_respect_max_concurrency(
 
     final_state = _graph.run_graph(_EXAMPLE, ctx)
 
-    assert len(final_state["notes"]) == 7
+    assert len(final_state["notes"]) == 6
     assert counters["peak"] == 2
 
 

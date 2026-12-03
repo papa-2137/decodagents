@@ -30,11 +30,14 @@ _NOTE_ROLES = ("source", "config", "launch")
 def note_files(
     project_map: _model.ProjectMap,
 ) -> list[_model.FileEntry]:
-    """Zwraca pliki, które dostaną notatkę: role source, config, launch, bez plików frameworka.
+    """Zwraca pliki, które dostaną notatkę: role source, config, launch, bez plików frameworka i bez pustych plików.
 
     Po co: planner pisze wskazówki dokładnie dla tych plików, a analitycy je opisują.
+
+    Uwaga: pusty plik (np. `__init__.py` o rozmiarze 0) nie ma czego opisać - jest tylko
+    w drzewie `index.md` (decyzja z kroku 36).
     """
-    files = [entry for entry in project_map.files if entry.role in _NOTE_ROLES and not entry.is_framework]
+    files = [entry for entry in project_map.files if entry.role in _NOTE_ROLES and not entry.is_framework and entry.size > 0]
     return files
 
 

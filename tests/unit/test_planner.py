@@ -99,7 +99,7 @@ def test_plan_is_read_and_written(
     assert "## Podsumowanie projektu\nMini robot" in text
     with open(ctx.run_log.path, encoding="utf-8") as file:
         log = file.read()
-    assert "planner: wskazówki: 3/7, dodatkowa wiedza: 1, problemy formy: 0, bez wskazówki: config.yml, run.bat, src/__init__.py, src/wspolne.py" in log
+    assert "planner: wskazówki: 3/6, dodatkowa wiedza: 1, problemy formy: 0, bez wskazówki: config.yml, run.bat, src/wspolne.py" in log
 
 
 def test_unknown_paths_and_knowledge_are_sent_back(
@@ -130,3 +130,15 @@ def test_read_plan_joins_hints_and_ignores_empty_knowledge() -> None:
     assert project_plan.hints == {"a.py": "pierwsza. druga."}
     assert project_plan.extra_knowledge == {}
     assert project_plan.summary == "Robot."
+
+
+def test_empty_files_get_no_note(
+    tmp_path,
+) -> None:
+    """Pusty plik (`src/__init__.py`, 0 B) nie jest plikiem do notatek - zostaje w drzewie."""
+    project_map, ctx, model = _setup(tmp_path, [GOOD_PLAN])
+
+    paths = [entry.path for entry in _planner.note_files(project_map)]
+
+    assert "src/__init__.py" not in paths
+    assert "src/__init__.py" in [entry.path for entry in project_map.files]
