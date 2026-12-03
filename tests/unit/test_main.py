@@ -39,7 +39,7 @@ def test_run_creates_output_with_marker_and_log(
     project = _make_project(tmp_path)
     output_dir = os.path.join(project, "decodagents_notes")
 
-    exit_code = _main.main(["--project", project])
+    exit_code = _main.main(["--project", project, "--tylko-skan"])
 
     assert exit_code == 0
     assert os.path.isfile(os.path.join(output_dir, _output.MARKER_FILE))
@@ -59,7 +59,7 @@ def test_wyniki_option_writes_outside_project(
     project = _make_project(tmp_path)
     output_dir = os.path.join(str(tmp_path), "wyniki", "01")
 
-    exit_code = _main.main(["--project", project, "--wyniki", output_dir])
+    exit_code = _main.main(["--project", project, "--wyniki", output_dir, "--tylko-skan"])
 
     assert exit_code == 0
     assert os.path.isfile(os.path.join(output_dir, "_robocze", "run_log.txt"))

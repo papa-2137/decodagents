@@ -24,3 +24,4 @@ class RunState(TypedDict, total=False):
 
     project: str
     project_map: _model.ProjectMap
+    plan: _model.Plan

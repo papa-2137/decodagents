@@ -750,6 +750,47 @@ def fill_line(
     return line
 
 
+def render_head(
+    template: _model.Template,
+    head_fields: dict[str, object],
+) -> str:
+    """Zwraca nagłówek dokumentu według wzoru nagłówka szablonu, z wypełnionymi polami (bez końcowej nowej linii).
+
+    Po co: w plikach mieszanych (np. plan, notatka) nagłówek pisze kod, a sekcje model -
+    kod dokleja nagłówek do odpowiedzi modelu.
+
+    Uwaga: linie bez pól są kopiowane bez zmian; brak wartości pola to `KeyError`.
+    """
+    head_lines = []
+    for line in template.head.split("\n"):
+        names = _placeholders(line)
+        head_lines.append(_fill_pattern(line, {name: str(head_fields[name]) for name, _ in names}) if names else line)
+    head = "\n".join(head_lines)
+    return head
+
+
+def section_text(
+    text: str,
+    template: _model.Template,
+    key: str,
+) -> str:
+    """Zwraca treść sekcji dokumentu o kluczu `linie: <key>` z szablonu: bez komentarzy, bez pustych brzegów.
+
+    Po co: kod czyta sekcję z wolnym tekstem (np. podsumowanie plannera) bez znajomości jej nazwy.
+
+    Uwaga: brak sekcji w dokumencie daje pusty tekst; sekcja z samym `Brak.` - też pusty tekst.
+    """
+    name = section_by_lines(template, key).name
+    body = ""
+    for section in split_sections(text).sections:
+        if section.name == name:
+            body = _without_comments(section.body).strip()
+            break
+    if body == _EMPTY_SECTION:
+        body = ""
+    return body
+
+
 def render_document(
     template: _model.Template,
     head_fields: dict[str, object],
@@ -763,11 +804,7 @@ def render_document(
     Uwaga: `bodies` to klucz `linie` sekcji → linie treści; sekcja bez treści dostaje
     `Brak.`. Linie nagłówka bez pól są kopiowane bez zmian.
     """
-    head_lines = []
-    for line in template.head.split("\n"):
-        names = _placeholders(line)
-        head_lines.append(_fill_pattern(line, {name: str(head_fields[name]) for name, _ in names}) if names else line)
-    parts = ["\n".join(head_lines)]
+    parts = [render_head(template, head_fields)]
     for section in template.sections:
         body = bodies.get(section.lines) or [_EMPTY_SECTION]
         parts.append(f"## {section.name}\n" + "\n".join(body))

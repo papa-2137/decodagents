@@ -2,7 +2,8 @@
 
 Istnieje jako jedno miejsce, w którym widać kolejność etapów przebiegu. Każdy węzeł
 jest cienką nakładką na czystą funkcję (reguła 2 w `AGENTS.md`): funkcję da się wywołać
-i przetestować bez grafu. Na razie graf ma jeden węzeł: `scan` → koniec.
+i przetestować bez grafu. Na razie: `scan` → `planner` → koniec; przy `--tylko-skan`
+przebieg kończy się po `scan`.
 Warstwa: graf, uruchamiany przez `main.py`.
 """
 
@@ -12,6 +13,7 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.graph.state import CompiledStateGraph
 from langgraph.runtime import Runtime
 
+import decodagents.agents.planner as _planner
 import decodagents.context as _context
 import decodagents.formats as _formats
 import decodagents.map_report as _map_report
@@ -57,6 +59,15 @@ def scan_node(
 
 # --- Graf ---
 
+def _after_scan(
+    state: _state.RunState,
+    runtime: Runtime[_context.RunContext],
+) -> str:
+    """Wybiera krawędź po skanie: koniec przy `--tylko-skan`, inaczej planner."""
+    target = "koniec" if runtime.context.only_scan else "planner"
+    return target
+
+
 def build_graph() -> CompiledStateGraph:
     """Zwraca skompilowany graf przebiegu (`StateGraph` ze stanem `RunState` i kontekstem `RunContext`).
 
@@ -66,8 +77,10 @@ def build_graph() -> CompiledStateGraph:
     """
     builder = StateGraph(_state.RunState, context_schema=_context.RunContext)
     builder.add_node("scan", scan_node)
+    builder.add_node("planner", _planner.planner_node)
     builder.add_edge(START, "scan")
-    builder.add_edge("scan", END)
+    builder.add_conditional_edges("scan", _after_scan, {"koniec": END, "planner": "planner"})
+    builder.add_edge("planner", END)
     graph = builder.compile()
     return graph
 
