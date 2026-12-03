@@ -18,6 +18,8 @@ _EMPTY_SECTION = "Brak."
 _EMPTY_LIST = "brak"
 # Sposoby scalania kawałków - każdy ma implementację w `_merge_bodies`.
 _MERGE_MODES = ["cel", "dopisz", "dopisz-numeruj", "unikalne"]
+# Kto pisze sekcję: kod (pliki zbiorcze, szkielety) albo model (to trafia do promptu).
+_WRITERS = ["kod", "model"]
 
 
 # --- Błędy ---
@@ -193,7 +195,7 @@ def _check_requirement(
 
 def _check_pattern(
     pattern: str,
-    section: _model.TemplateSection,
+    list_item_pattern: str,
     where: str,
 ) -> None:
     """Sprawdza nazwy i rodzaje pól wzoru oraz to, czy da się z niego zbudować wyrażenie."""
@@ -203,7 +205,7 @@ def _check_pattern(
             raise FormatError(f"{where}: zła nazwa pola <{name}> we wzorze: {pattern}")
         if kind not in ("", "liczba", "lista"):
             raise FormatError(f"{where}: nieznany rodzaj pola <{name}:{kind}> (dozwolone: liczba, lista): {pattern}")
-        if kind == "lista" and not section.list_item_pattern:
+        if kind == "lista" and not list_item_pattern:
             raise FormatError(f"{where}: pole <{name}:lista> wymaga linii `wzór elementu listy:`")
         if name in names:
             raise FormatError(f"{where}: pole <{name}> występuje we wzorze dwa razy: {pattern}")
@@ -217,25 +219,26 @@ def _check_pattern(
 def _parse_attributes(
     first_line: str,
     where: str,
-) -> tuple[str, str, str]:
-    """Czyta pierwszą linię komentarza: wymagalność, `scalanie` i `linie`."""
+) -> tuple[str, str, str, str]:
+    """Czyta pierwszą linię komentarza: wymagalność, `linie`, `scalanie` (domyślnie dopisz) i `pisze` (domyślnie model)."""
     parts = [part.strip() for part in first_line.split("|")]
     requirement = parts[0]
     _check_requirement(requirement, where)
-    attributes = {}
+    attributes = {"scalanie": "dopisz", "pisze": "model"}
     for part in parts[1:]:
         key, separator, value = part.partition(":")
-        if not separator or key.strip() not in ("scalanie", "linie"):
-            raise FormatError(f"{where}: nieznany atrybut `{part}` (dozwolone: scalanie, linie)")
+        if not separator or key.strip() not in ("scalanie", "linie", "pisze"):
+            raise FormatError(f"{where}: nieznany atrybut `{part}` (dozwolone: linie, scalanie, pisze)")
         attributes[key.strip()] = value.strip()
-    for key in ("scalanie", "linie"):
-        if not attributes.get(key):
-            raise FormatError(f"{where}: brak atrybutu `{key}` w pierwszej linii komentarza")
+    if not attributes.get("linie"):
+        raise FormatError(f"{where}: brak atrybutu `linie` w pierwszej linii komentarza")
     if attributes["scalanie"] not in _MERGE_MODES:
         raise FormatError(
             f"{where}: nieznany sposób scalania `{attributes['scalanie']}` (dozwolone: {', '.join(_MERGE_MODES)})"
         )
-    result = (requirement, attributes["scalanie"], attributes["linie"])
+    if attributes["pisze"] not in _WRITERS:
+        raise FormatError(f"{where}: nieznana wartość `pisze: {attributes['pisze']}` (dozwolone: {', '.join(_WRITERS)})")
+    result = (requirement, attributes["scalanie"], attributes["linie"], attributes["pisze"])
     return result
 
 
@@ -249,8 +252,10 @@ def _parse_section(
     if match is None:
         raise FormatError(f"{where}: sekcja bez komentarza z atrybutami")
     lines = match.group(1).strip().split("\n")
-    requirement, merge, kind = _parse_attributes(lines[0], where)
-    result = _model.TemplateSection(name=section.name, requirement=requirement, merge=merge, lines=kind, instruction="")
+    requirement, merge, kind, writer = _parse_attributes(lines[0], where)
+    result = _model.TemplateSection(
+        name=section.name, requirement=requirement, merge=merge, lines=kind, instruction="", writer=writer,
+    )
     instruction_lines = []
     for line in lines[1:]:
         values_match = re.match(r"wartości (\w+): (.+)$", line)
@@ -269,7 +274,7 @@ def _parse_section(
         raise FormatError(f"{where}: `wzór podrzędny:` bez linii `wzór:`")
     all_patterns = result.patterns + result.sub_patterns + ([result.list_item_pattern] if result.list_item_pattern else [])
     for pattern in all_patterns:
-        _check_pattern(pattern, result, where)
+        _check_pattern(pattern, result.list_item_pattern, where)
     field_names = [name for pattern in all_patterns for name, _ in _placeholders(pattern)]
     for name in result.allowed_values:
         if name not in field_names:
@@ -277,16 +282,47 @@ def _parse_section(
     return result
 
 
+def _parse_head(
+    head: str,
+    template: _model.Template,
+) -> None:
+    """Czyta nagłówek szablonu: tekst bez komentarzy i polecenia z komentarzy (wartości, opcjonalne, wzór elementu listy, kiedy czytać)."""
+    where = f"szablon {template.name}, nagłówek"
+    for comment in re.findall(r"<!--(.*?)-->", head, flags=re.S):
+        for line in comment.strip().split("\n"):
+            values_match = re.match(r"wartości (\w+): (.+)$", line)
+            if values_match is not None:
+                template.head_values[values_match.group(1)] = [value.strip() for value in values_match.group(2).split(",")]
+            elif line.startswith("opcjonalne: "):
+                template.head_optional += [name.strip() for name in line[len("opcjonalne: "):].split(",")]
+            elif line.startswith("wzór elementu listy: "):
+                template.head_list_item_pattern = line[len("wzór elementu listy: "):].strip()
+            elif line.startswith("kiedy czytać: "):
+                template.when_to_read = line[len("kiedy czytać: "):].strip()
+    template.head = re.sub(r"\n{3,}", "\n\n", re.sub(r"<!--.*?-->", "", head, flags=re.S)).strip()
+    patterns = [line for line in template.head.split("\n") if _placeholders(line)]
+    if template.head_list_item_pattern:
+        patterns.append(template.head_list_item_pattern)
+    for pattern in patterns:
+        _check_pattern(pattern, template.head_list_item_pattern, where)
+    field_names = [name for pattern in patterns for name, _ in _placeholders(pattern)]
+    for name in list(template.head_values) + template.head_optional:
+        if name not in field_names:
+            raise FormatError(f"{where}: `{name}` dotyczy pola, którego nie ma w nagłówku")
+
+
 def load_template(
     formats_dir: str,
     name: str,
 ) -> _model.Template:
-    """Wczytuje szablon `<formats_dir>/<name>.md` i zwraca jego sekcje w kolejności z pliku.
+    """Wczytuje szablon `<formats_dir>/<name>.md`: wzór nagłówka i sekcje w kolejności z pliku.
 
-    Po co: jedno miejsce, z którego prompt, kontrola formy i odczyt notatek biorą wiedzę
-    o sekcjach, ich wymagalności, zachowaniu przy scalaniu i składni linii.
+    Po co: jedno miejsce, z którego prompt, kontrola formy, odczyt notatek i kod piszący
+    pliki zbiorcze biorą wiedzę o nagłówku, sekcjach, ich wymagalności, zachowaniu przy
+    scalaniu i składni linii.
 
-    Uwaga: część przed pierwszą sekcją (nagłówek pisany przez kod) nie trafia do wyniku.
+    Uwaga: szablon bez sekcji jest dozwolony, gdy ma nagłówek (np. plik wiedzy, którego
+    treść jest dowolna). Klucz `linie` (poza `brak`) jest w szablonie unikalny.
     """
     path = os.path.join(formats_dir, name + ".md")
     try:
@@ -295,14 +331,17 @@ def load_template(
     except OSError as error:
         raise FormatError(f"Nie można wczytać szablonu {name}: {path} ({error})") from error
     document = split_sections(text)
-    if not document.sections:
-        raise FormatError(f"Szablon {name} nie ma sekcji `## `: {path}")
-    sections = []
+    template = _model.Template(name=name, sections=[])
+    _parse_head(document.head, template)
+    if not document.sections and not template.head:
+        raise FormatError(f"Szablon {name} nie ma ani nagłówka, ani sekcji `## `: {path}")
     for section in document.sections:
-        if section.name in [known.name for known in sections]:
+        if section.name in [known.name for known in template.sections]:
             raise FormatError(f"szablon {name}: sekcja `## {section.name}` występuje dwa razy")
-        sections.append(_parse_section(section, name))
-    template = _model.Template(name=name, sections=sections)
+        parsed = _parse_section(section, name)
+        if parsed.lines != "brak" and parsed.lines in [known.lines for known in template.sections]:
+            raise FormatError(f"szablon {name}: klucz `linie: {parsed.lines}` występuje w dwóch sekcjach")
+        template.sections.append(parsed)
     return template
 
 
@@ -620,13 +659,14 @@ def merge_notes(
 def template_for_prompt(
     template: _model.Template,
 ) -> str:
-    """Zwraca szablon do wklejenia w prompt: sekcje z wymagalnością, instrukcją, wzorami i wartościami.
+    """Zwraca szablon do wklejenia w prompt: sekcje modelu z wymagalnością, instrukcją, wzorami i wartościami.
 
     Po co: model dostaje dokładnie tę formę, którą potem sprawdza `check_form`, bez
-    atrybutów technicznych (`scalanie`, `linie`) i bez nagłówka pisanego przez kod.
+    atrybutów technicznych (`scalanie`, `linie`, `pisze`), bez nagłówka i bez sekcji
+    pisanych przez kod.
     """
     blocks = []
-    for section in template.sections:
+    for section in [known for known in template.sections if known.writer == "model"]:
         lines = [section.requirement]
         if section.instruction:
             lines.append(section.instruction)

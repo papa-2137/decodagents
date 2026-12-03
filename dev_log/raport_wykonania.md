@@ -21,7 +21,7 @@ Kamienie milowe: M1 szkielet (krok 6) ✅ · M2 model (10) ✅ · M3 formaty, wi
 
 Otwarte sprawy z `plan.md`, sekcja 11: O1 ⬜ · O2 ⬜ · O3 ⬜ · O4 ⬜ · O5 ✅ (`@dataclass`, decyzja przed krokiem 1) · O6 ⬜
 
-Stan testów po ostatnim kroku: `python -m pytest tests/unit` → 94 passed (krok 12; ostrzeżenia `DeprecationWarning` z pluginu `langsmith` - zostawione)
+Stan testów po ostatnim kroku: `python -m pytest tests/unit` → 99 passed (krok 13; ostrzeżenia `DeprecationWarning` z pluginu `langsmith` - zostawione)
 
 ---
 
@@ -145,6 +145,14 @@ Odpowiedzi użytkownika na pytania inżyniera po lekturze dokumentów (2026-12-0
 - Test użytkownika: pytest 94 passed; szablon do promptu wyświetlony - OK.
 - Propozycja commita: „Krok 12: formats.py - szablon, podział na sekcje i kontrola formy”
 
+### Krok 13. `formats.py`, część 2: wpisy i scalanie - ✅
+- Co zrobione: `formats.extract_entries(text, template)` → lista `NoteEntry(kind, section, note_line, fields, lists)` (jedna pozycja = jeden wpis, pola linii podrzędnych w tym samym wpisie; rodzaj z atrybutu `linie`, pola ze wzorów; pola-listy podzielone na elementy, `brak` → pusta lista, przecinek w nazwie nie dzieli elementu). `formats.merge_notes(notes, template)` - nagłówek z pierwszego kawałka, sekcje w kolejności szablonu, scalanie według `scalanie` (`cel` - akapity, `dopisz` - treści jedna pod drugą, `dopisz-numeruj` - ciągła numeracja w pierwszym polu liczbowym wzoru pozycji, `unikalne` - bez powtórzeń); treść identyczna z wcześniejszym kawałkiem pomijana; same `Brak.` → `Brak.`. `load_template` odrzuca nieznany tryb scalania. Wspólne rozpoznawanie linii `_classify_line` (kontrola formy i wpisy). `formaty/README.md` - opis scalania i wpisów.
+- Warianty przyjęte bez zgody: jeden ogólny `NoteEntry` zamiast klasy na rodzaj wpisu; linia w pliku robota jako pole wpisu, linia w notatce jako `note_line`; numer czynności = pierwsze pole liczbowe wzoru; pomijanie powtórzonych treści kawałków; `dopisz`/`unikalne` łączą `\n`, `cel` - pustą linią; linie niepasujące do wzoru pomijane przy wyciąganiu wpisów.
+- Odstępstwa od planu: brak.
+- Testy: `test_formats.py` +5 (wpisy z notatki wzorcowej, przecinek w nazwie zasobu, scalenie dwóch kawałków, scalenie jednej notatki, zły tryb scalania w szablonie); inżynier: 99 passed.
+- Test użytkownika: pytest 99 passed - OK.
+- Propozycja commita: „Krok 13: formats.py - wpisy z notatek i scalanie kawałków”
+
 ---
 
 ## Decyzje
@@ -200,3 +208,8 @@ Odpowiedzi użytkownika na pytania inżyniera po lekturze dokumentów (2026-12-0
 | 12 | `check_form` pomija nagłówek i komentarze; rola pliku jako parametr | odczyt `Rola:` z dokumentu | tryb mieszany |
 | 12 | Każda linia bez wcięcia w sekcji z wzorami musi pasować do wzoru | tolerowanie zdań wstępu | tryb mieszany |
 | 12 | `Brak.` i `brak` - ogólne słowa formatu w kodzie | definicja w każdym szablonie | tryb mieszany |
+| 13 | Jeden ogólny `NoteEntry` (rodzaj z `linie`, pola ze wzorów) | osobne klasy wpisów per rodzaj | tryb mieszany |
+| 13 | Linia w pliku robota jako pole wpisu; linia w notatce jako `note_line` | jedno pole lokalizacji | tryb mieszany |
+| 13 | Numer czynności przy scalaniu = pierwsze pole liczbowe wzoru pozycji | nazwa pola `nr` w kodzie | tryb mieszany |
+| 13 | Treść sekcji identyczna z wcześniejszym kawałkiem pomijana przy scalaniu | dopisywanie wszystkiego | tryb mieszany |
+| 13 | `dopisz`/`unikalne` łączone `\n`, `cel` pustą linią | pusta linia wszędzie | tryb mieszany |

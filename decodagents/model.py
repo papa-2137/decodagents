@@ -111,7 +111,8 @@ class TemplateSection:
     więc wszystko, co o sekcji trzeba wiedzieć, siedzi w tej strukturze.
 
     Uwaga: `requirement` to tekst z szablonu (np. `wymagane (source), opcjonalne (config)`);
-    czy sekcja jest wymagana dla danej roli, mówi `formats.is_required`.
+    czy sekcja jest wymagana dla danej roli, mówi `formats.is_required`. `lines` to klucz
+    treści sekcji, po którym kod ją znajduje (nie nazwa); `writer` to `kod` albo `model`.
     """
 
     name: str
@@ -119,6 +120,7 @@ class TemplateSection:
     merge: str
     lines: str
     instruction: str
+    writer: str = "model"
     patterns: list[str] = field(default_factory=list)
     sub_patterns: list[str] = field(default_factory=list)
     list_item_pattern: str = ""
@@ -127,13 +129,22 @@ class TemplateSection:
 
 @dataclass
 class Template:
-    """Szablon pliku Markdown: nazwa i sekcje w kolejności z pliku.
+    """Szablon pliku Markdown: nazwa, wzór nagłówka i sekcje w kolejności z pliku.
 
-    Po co: jedno źródło dla promptu (co model ma napisać) i kontroli formy (co kod sprawdza).
+    Po co: jedno źródło dla promptu (co model ma napisać), kontroli formy (co kod sprawdza)
+    i kodu, który pisze albo czyta nagłówki i pliki zbiorcze.
+
+    Uwaga: `head` to część przed pierwszą sekcją bez komentarzy - linie z polami `<x>` są
+    wzorami, pozostałe to stały tekst. `when_to_read` to zdanie dla spisu plików w `index.md`.
     """
 
     name: str
     sections: list[TemplateSection]
+    head: str = ""
+    head_values: dict[str, list[str]] = field(default_factory=dict)
+    head_optional: list[str] = field(default_factory=list)
+    head_list_item_pattern: str = ""
+    when_to_read: str = ""
 
 
 @dataclass

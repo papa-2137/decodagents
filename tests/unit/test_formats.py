@@ -100,12 +100,16 @@ def test_missing_template_is_reported(
 @pytest.mark.parametrize(
     "text, expected",
     [
-        ("# tylko tytuł\n", "nie ma sekcji"),
+        ("<!-- sam komentarz -->\n", "ani nagłówka, ani sekcji"),
         ("## A\nbez komentarza\n", "bez komentarza"),
         ("## A\n<!-- czasem | scalanie: dopisz | linie: brak -->\n", "wymagalność"),
         ("## A\n<!-- wymagane | scalanie: dopisz -->\n", "brak atrybutu `linie`"),
         ("## A\n<!-- wymagane | scalanie: dopisz | linie: brak | kolor: zielony -->\n", "nieznany atrybut"),
         ("## A\n<!-- wymagane | scalanie: sklej | linie: brak -->\n", "nieznany sposób scalania"),
+        ("## A\n<!-- wymagane | linie: brak | pisze: człowiek -->\n", "nieznana wartość `pisze: człowiek`"),
+        ("## A\n<!-- wymagane | linie: x -->\n## B\n<!-- wymagane | linie: x -->\n", "klucz `linie: x`"),
+        ("# <tytul>\n<!-- wartości rola: a, b -->\n", "`rola` dotyczy pola"),
+        ("Lista: <lista:lista>\n", "wzór elementu listy"),
         ("## A\n<!-- wymagane | scalanie: dopisz | linie: brak\nwzór: - <x:data>\n-->\n", "nieznany rodzaj pola"),
         ("## A\n<!-- wymagane | scalanie: dopisz | linie: brak\nwzór: - <x:lista>\n-->\n", "wzór elementu listy"),
         ("## A\n<!-- wymagane | scalanie: dopisz | linie: brak\nwzór: - <x>\nwartości y: a, b\n-->\n", "wartości y"),
@@ -121,6 +125,57 @@ def test_bad_template_is_reported(
     formats_dir = _write_template(tmp_path, text)
     with pytest.raises(_formats.FormatError, match=re.escape(expected)):
         _formats.load_template(formats_dir, "proba")
+
+
+def _template_names() -> list[str]:
+    """Zwraca nazwy wszystkich szablonów z `formaty/` (bez README)."""
+    names = sorted(name[:-3] for name in os.listdir(os.path.join(_repo_dir(), "formaty")) if name.endswith(".md") and name != "README.md")
+    return names
+
+
+@pytest.mark.parametrize("name", _template_names())
+def test_every_template_loads(
+    name: str,
+) -> None:
+    """Każdy szablon z `formaty/` wczytuje się bez błędu."""
+    template = _formats.load_template(os.path.join(_repo_dir(), "formaty"), name)
+    assert template.sections or template.head
+
+
+def test_template_list_is_complete() -> None:
+    """W `formaty/` są wszystkie szablony z planu."""
+    assert _template_names() == [
+        "bledy", "dane", "index", "notatka", "plan", "przebieg", "przebieg_frameworku", "przebieg_transakcji",
+        "przeglad", "pytania_kontrolne", "recenzja", "slowniczek", "ustawienia", "wiedza", "wiedza_frameworku",
+    ]
+
+
+def test_note_template_head() -> None:
+    """Nagłówek szablonu notatki: wzory linii, dozwolone wartości i zdanie "kiedy czytać"."""
+    template = _note_template()
+    assert template.head.startswith("# Notatka: <plik>\n\nPlik: `<plik>`\nRola: <rola>")
+    assert template.head_values["rola"] == ["source", "config", "launch"]
+    assert template.when_to_read.startswith("Szczegóły jednego pliku")
+    assert "<!--" not in template.head
+
+
+def test_knowledge_template_has_only_head() -> None:
+    """Szablon pliku wiedzy ma sam nagłówek z polem opcjonalnym i wzorem elementu listy."""
+    template = _formats.load_template(os.path.join(_repo_dir(), "formaty"), "wiedza")
+    assert template.sections == []
+    assert template.head_optional == ["pliki_frameworka"]
+    assert template.head_list_item_pattern == "`<wzorzec>`"
+    assert template.head_values["rodzaj"] == ["technologia", "framework", "system"]
+
+
+def test_attribute_defaults_and_writer(
+    tmp_path,
+) -> None:
+    """Bez `scalanie` i `pisze` sekcja dostaje `dopisz` i `model`; `pisze: kod` jest zapamiętane."""
+    formats_dir = _write_template(tmp_path, "## A\n<!-- wymagane | linie: a -->\n## B\n<!-- opcjonalne | linie: b | pisze: kod -->\n")
+    first, second = _formats.load_template(formats_dir, "proba").sections
+    assert (first.merge, first.writer) == ("dopisz", "model")
+    assert (second.merge, second.writer) == ("dopisz", "kod")
 
 
 # --- Podział dokumentu ---
@@ -280,3 +335,13 @@ def test_template_for_prompt() -> None:
     assert "wymagane (source), opcjonalne (config, launch)" in prompt_text
     assert "scalanie:" not in prompt_text
     assert "Plik:" not in prompt_text
+
+
+def test_template_for_prompt_skips_code_sections() -> None:
+    """Szablon do promptu pomija sekcje pisane przez kod."""
+    template = _formats.load_template(os.path.join(_repo_dir(), "formaty"), "przebieg_frameworku")
+    prompt_text = _formats.template_for_prompt(template)
+    assert "## Opis etapów" in prompt_text
+    assert "## Ponowienia i błędy" in prompt_text
+    assert "## Diagram" not in prompt_text
+    assert "## Etapy" not in prompt_text

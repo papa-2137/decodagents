@@ -1,15 +1,18 @@
-# Notatka: <ścieżka pliku w projekcie>
+# Notatka: <plik>
 
-<!-- Nagłówek poniżej pisze kod, nie model. Model pisze tylko sekcje od "## Cel". Wszystkie sekcje są zawsze obecne, w tej kolejności. Pusta sekcja opcjonalna zawiera dokładnie: Brak. -->
+<!-- Nagłówek pisze kod, nie model. Model pisze tylko sekcje od "## Cel". Wszystkie sekcje są zawsze obecne, w tej kolejności. Pusta sekcja opcjonalna zawiera dokładnie: Brak.
+wartości rola: source, config, launch
+wartości zakres: przebieg, transakcja, błąd, brak
+kiedy czytać: Szczegóły jednego pliku robota: co robi krok po kroku, jakie dane czyta i zapisuje, błędy, ustawienia, systemy. -->
 
-Plik: `<ścieżka pliku w projekcie>`
-Rola: <source | config | launch>
-Zakres: <przebieg | transakcja | błąd | brak>
-Punkty frameworka: <lista punktów frameworka albo brak>
-Wygenerowano: <RRRR-MM-DD>
+Plik: `<plik>`
+Rola: <rola>
+Zakres: <zakres>
+Punkty frameworka: <punkty_frameworka>
+Wygenerowano: <data>
 
 ## Cel
-<!-- wymagane | scalanie: cel | linie: brak
+<!-- wymagane | scalanie: cel | linie: cel
 Jedno do trzech zdań: po co ten plik istnieje i co robi robot dzięki niemu. Pisz o roli pliku, nie o jego budowie. -->
 
 ## Rola w przepływie
