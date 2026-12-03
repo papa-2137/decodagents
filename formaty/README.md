@@ -28,9 +28,22 @@ Linia ma trzy części oddzielone znakiem `|`; reszta komentarza to instrukcja d
 | `scalanie` | `cel`, `dopisz`, `dopisz-numeruj`, `unikalne` | jak scalić notatki kawałków tego samego pliku: cel złożony z celów kawałków; listy dopisane; czynności dopisane z ciągłą numeracją; listy bez powtórzeń |
 | `linie` | `funkcje`, `czynnosci`, `ustawienia`, `bledy`, `systemy`, `terminy`, `brak` | typ wpisów w sekcji, które czyta kod (agregaty, indeks); `brak` - sekcja tylko dla człowieka i modelu |
 
+## Wzory linii (dalsze linie komentarza)
+
+Składnię linii czytanych przez kod zapisujemy w komentarzu sekcji, po linii atrybutów. Kod buduje z nich kontrolę formy (`formats.check_form`), a model dostaje je w prompcie (`formats.template_for_prompt`). Pozostałe linie komentarza to instrukcja dla modelu.
+
+| Linia | Znaczenie |
+|---|---|
+| `wzór: ...` | linia pozycji, pisana bez wcięcia; każda linia bez wcięcia w sekcji musi pasować do jednego ze wzorów |
+| `wzór podrzędny: ...` | wcięta linia `- ...` pod pozycją; każda pozycja ma każdą linię podrzędną dokładnie raz; inne wcięte linie (opis) są wolne |
+| `wzór elementu listy: ...` | składnia elementu pola o rodzaju `lista`; elementy oddzielone przecinkami albo słowo `brak` |
+| `wartości <pole>: a, b, c` | dozwolone wartości pola |
+
+Pola we wzorze: `<nazwa>` - dowolny tekst, `<nazwa:liczba>` - same cyfry, `<nazwa:lista>` - lista według `wzór elementu listy`. Nazwy pól to identyfikatory bez polskich znaków (np. `pewnosc`); w kroku 13 staną się polami wpisów wyciąganych z notatek. Reszta wzoru to tekst dosłowny.
+
 ## Składnia linii czytanych przez kod
 
-Separator części w linii to ` - ` (spacja, zwykły myślnik, spacja); kod czyta linię od obu końców, więc opis w środku nie może zawierać takiego ciągu. Nazwy i ścieżki w odwrotnych apostrofach.
+Wzory w `notatka.md` są źródłem prawdy; tabela niżej to skrót dla człowieka. Separator części w linii to ` - ` (spacja, zwykły myślnik, spacja); opis w środku nie może zawierać takiego ciągu. Nazwy i ścieżki w odwrotnych apostrofach.
 
 | Sekcja | Składnia |
 |---|---|

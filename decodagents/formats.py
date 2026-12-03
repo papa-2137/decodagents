@@ -1,0 +1,442 @@
+"""Szablony z `formaty/`: wczytanie, podział dokumentu na sekcje i kontrola formy.
+
+Istnieje, bo forma każdego pliku Markdown (sekcje, wymagalność, składnia linii czytanych
+przez kod) jest opisana wyłącznie w szablonach (reguła 8 w `AGENTS.md`). Ten moduł jest
+jedyną implementacją tej reguły: kod nie zna nazw sekcji, tylko pyta szablon.
+Warstwa: rdzeń, używany przez agentów (szablon w prompcie, kontrola odpowiedzi modelu)
+i przez kod, który czyta notatki.
+"""
+
+import os
+import re
+
+import decodagents.model as _model
+
+
+# --- Błędy ---
+
+class FormatError(Exception):
+    """Błąd w samym szablonie: brak pliku, zła linia atrybutów, zły wzór linii.
+
+    Po co: zły szablon to błąd zespołu, nie modelu - przebieg zatrzymuje się czytelnym
+    komunikatem z nazwą szablonu i sekcji, zanim padnie pierwsze wywołanie modelu.
+    """
+
+
+# --- Podział dokumentu ---
+
+def split_sections(
+    text: str,
+) -> _model.SplitDocument:
+    """Dzieli dokument Markdown na część przed pierwszą sekcją `## ` i kolejne sekcje.
+
+    Po co: kontrola formy, wczytanie szablonu i (w kolejnych krokach) wyciąganie wpisów
+    pracują na tych samych sekcjach, podzielonych w jeden sposób.
+
+    Uwaga: linie `## ` wewnątrz bloku kodu (```) nie zaczynają sekcji.
+    """
+    head_lines = []
+    sections = []
+    body_lines = []
+    current = None
+    in_code = False
+    for number, line in enumerate(text.replace("\r\n", "\n").split("\n"), start=1):
+        if line.startswith("```"):
+            in_code = not in_code
+        if not in_code and line.startswith("## "):
+            if current is not None:
+                current.body = "\n".join(body_lines)
+                sections.append(current)
+            current = _model.DocumentSection(name=line[3:].strip(), body="", line=number)
+            body_lines = []
+        elif current is None:
+            head_lines.append(line)
+        else:
+            body_lines.append(line)
+    if current is not None:
+        current.body = "\n".join(body_lines)
+        sections.append(current)
+    document = _model.SplitDocument(head="\n".join(head_lines), sections=sections)
+    return document
+
+
+def _without_comments(
+    text: str,
+) -> str:
+    """Usuwa komentarze `<!-- -->`, zostawiając ich znaki nowej linii (numery linii się nie zmieniają)."""
+    cleaned = re.sub(r"<!--.*?-->", lambda match: "\n" * match.group().count("\n"), text, flags=re.S)
+    return cleaned
+
+
+# --- Wzory linii ---
+
+def _placeholders(
+    pattern: str,
+) -> list[tuple[str, str]]:
+    """Zwraca pola wzoru jako pary (nazwa, rodzaj); rodzaj to "", "liczba" albo "lista"."""
+    fields = []
+    for text in re.findall(r"<([^<>]+)>", pattern):
+        name, _, kind = text.partition(":")
+        fields.append((name, kind))
+    return fields
+
+
+def _pattern_regex(
+    pattern: str,
+    named: bool,
+) -> str:
+    """Zamienia wzór z polami `<nazwa>` na wyrażenie regularne całej linii."""
+    regex = ""
+    for part in re.split(r"(<[^<>]+>)", pattern):
+        if part.startswith("<") and part.endswith(">"):
+            name, _, kind = part[1:-1].partition(":")
+            body = r"\d+" if kind == "liczba" else ".+?"
+            regex += f"(?P<{name}>{body})" if named else f"(?:{body})"
+        else:
+            regex += re.escape(part)
+    full_regex = "^" + regex + "$"
+    return full_regex
+
+
+def _list_regex(
+    item_pattern: str,
+) -> str:
+    """Zwraca wyrażenie regularne listy elementów według wzoru, oddzielonych przecinkami."""
+    item = _pattern_regex(item_pattern, named=False)[1:-1]
+    list_regex = f"^{item}(?:, {item})*$"
+    return list_regex
+
+
+def _match_any(
+    line: str,
+    patterns: list[str],
+) -> tuple[str | None, dict]:
+    """Zwraca pierwszy wzór pasujący do linii i wartości jego pól albo (None, {})."""
+    for pattern in patterns:
+        match = re.match(_pattern_regex(pattern, named=True), line)
+        if match is not None:
+            result = (pattern, match.groupdict())
+            return result
+    no_match = (None, {})
+    return no_match
+
+
+# --- Wczytanie szablonu ---
+
+def _requirement_parts(
+    requirement: str,
+) -> list[tuple[str, list[str]]]:
+    """Dzieli wymagalność na pary (słowo, role); pusta lista ról oznacza wszystkie role."""
+    parts = []
+    for word, roles in re.findall(r"(wymagane|opcjonalne)(?:\s*\(([^)]*)\))?", requirement):
+        role_list = [role.strip() for role in roles.split(",") if role.strip()]
+        parts.append((word, role_list))
+    return parts
+
+
+def is_required(
+    section: _model.TemplateSection,
+    role: str,
+) -> bool:
+    """Mówi, czy sekcja szablonu jest wymagana dla pliku o danej roli (np. `source`).
+
+    Po co: wymagalność może zależeć od roli pliku (np. lista funkcji tylko dla kodu),
+    a kod nie zna nazw sekcji - pyta szablon.
+    """
+    required = False
+    for word, roles in _requirement_parts(section.requirement):
+        if word == "wymagane" and (not roles or role in roles):
+            required = True
+    return required
+
+
+def _check_requirement(
+    requirement: str,
+    where: str,
+) -> None:
+    """Sprawdza, czy tekst wymagalności składa się wyłącznie z rozpoznanych części."""
+    rest = re.sub(r"(wymagane|opcjonalne)(?:\s*\(([^)]*)\))?", "", requirement)
+    if not _requirement_parts(requirement) or rest.strip(" ,"):
+        raise FormatError(
+            f"{where}: nieznana wymagalność `{requirement}` "
+            "(dozwolone: wymagane, opcjonalne, np. `wymagane (source), opcjonalne (config)`)"
+        )
+
+
+def _check_pattern(
+    pattern: str,
+    section: _model.TemplateSection,
+    where: str,
+) -> None:
+    """Sprawdza nazwy i rodzaje pól wzoru oraz to, czy da się z niego zbudować wyrażenie."""
+    names = []
+    for name, kind in _placeholders(pattern):
+        if not name.isidentifier():
+            raise FormatError(f"{where}: zła nazwa pola <{name}> we wzorze: {pattern}")
+        if kind not in ("", "liczba", "lista"):
+            raise FormatError(f"{where}: nieznany rodzaj pola <{name}:{kind}> (dozwolone: liczba, lista): {pattern}")
+        if kind == "lista" and not section.list_item_pattern:
+            raise FormatError(f"{where}: pole <{name}:lista> wymaga linii `wzór elementu listy:`")
+        if name in names:
+            raise FormatError(f"{where}: pole <{name}> występuje we wzorze dwa razy: {pattern}")
+        names.append(name)
+    try:
+        re.compile(_pattern_regex(pattern, named=True))
+    except re.error as error:
+        raise FormatError(f"{where}: nie da się użyć wzoru {pattern} ({error})") from error
+
+
+def _parse_attributes(
+    first_line: str,
+    where: str,
+) -> tuple[str, str, str]:
+    """Czyta pierwszą linię komentarza: wymagalność, `scalanie` i `linie`."""
+    parts = [part.strip() for part in first_line.split("|")]
+    requirement = parts[0]
+    _check_requirement(requirement, where)
+    attributes = {}
+    for part in parts[1:]:
+        key, separator, value = part.partition(":")
+        if not separator or key.strip() not in ("scalanie", "linie"):
+            raise FormatError(f"{where}: nieznany atrybut `{part}` (dozwolone: scalanie, linie)")
+        attributes[key.strip()] = value.strip()
+    for key in ("scalanie", "linie"):
+        if not attributes.get(key):
+            raise FormatError(f"{where}: brak atrybutu `{key}` w pierwszej linii komentarza")
+    result = (requirement, attributes["scalanie"], attributes["linie"])
+    return result
+
+
+def _parse_section(
+    section: _model.DocumentSection,
+    template_name: str,
+) -> _model.TemplateSection:
+    """Buduje sekcję szablonu z komentarza pod nagłówkiem sekcji."""
+    where = f"szablon {template_name}, sekcja `## {section.name}`"
+    match = re.match(r"\s*<!--(.*?)-->", section.body, flags=re.S)
+    if match is None:
+        raise FormatError(f"{where}: sekcja bez komentarza z atrybutami")
+    lines = match.group(1).strip().split("\n")
+    requirement, merge, kind = _parse_attributes(lines[0], where)
+    result = _model.TemplateSection(name=section.name, requirement=requirement, merge=merge, lines=kind, instruction="")
+    instruction_lines = []
+    for line in lines[1:]:
+        values_match = re.match(r"wartości (\w+): (.+)$", line)
+        if line.startswith("wzór podrzędny: "):
+            result.sub_patterns.append(line[len("wzór podrzędny: "):].strip())
+        elif line.startswith("wzór elementu listy: "):
+            result.list_item_pattern = line[len("wzór elementu listy: "):].strip()
+        elif line.startswith("wzór: "):
+            result.patterns.append(line[len("wzór: "):].strip())
+        elif values_match is not None:
+            result.allowed_values[values_match.group(1)] = [value.strip() for value in values_match.group(2).split(",")]
+        else:
+            instruction_lines.append(line)
+    result.instruction = "\n".join(instruction_lines).strip()
+    if result.sub_patterns and not result.patterns:
+        raise FormatError(f"{where}: `wzór podrzędny:` bez linii `wzór:`")
+    all_patterns = result.patterns + result.sub_patterns + ([result.list_item_pattern] if result.list_item_pattern else [])
+    for pattern in all_patterns:
+        _check_pattern(pattern, result, where)
+    field_names = [name for pattern in all_patterns for name, _ in _placeholders(pattern)]
+    for name in result.allowed_values:
+        if name not in field_names:
+            raise FormatError(f"{where}: `wartości {name}` dotyczy pola, którego nie ma w żadnym wzorze")
+    return result
+
+
+def load_template(
+    formats_dir: str,
+    name: str,
+) -> _model.Template:
+    """Wczytuje szablon `<formats_dir>/<name>.md` i zwraca jego sekcje w kolejności z pliku.
+
+    Po co: jedno miejsce, z którego prompt, kontrola formy i odczyt notatek biorą wiedzę
+    o sekcjach, ich wymagalności, zachowaniu przy scalaniu i składni linii.
+
+    Uwaga: część przed pierwszą sekcją (nagłówek pisany przez kod) nie trafia do wyniku.
+    """
+    path = os.path.join(formats_dir, name + ".md")
+    try:
+        with open(path, "r", encoding="utf-8") as file:
+            text = file.read()
+    except OSError as error:
+        raise FormatError(f"Nie można wczytać szablonu {name}: {path} ({error})") from error
+    document = split_sections(text)
+    if not document.sections:
+        raise FormatError(f"Szablon {name} nie ma sekcji `## `: {path}")
+    sections = []
+    for section in document.sections:
+        if section.name in [known.name for known in sections]:
+            raise FormatError(f"szablon {name}: sekcja `## {section.name}` występuje dwa razy")
+        sections.append(_parse_section(section, name))
+    template = _model.Template(name=name, sections=sections)
+    return template
+
+
+# --- Kontrola formy ---
+
+def _check_section_list(
+    document: _model.SplitDocument,
+    template: _model.Template,
+    role: str,
+) -> list[str]:
+    """Sprawdza zestaw sekcji: brakujące, spoza szablonu, powtórzone i kolejność."""
+    problems = []
+    expected = [section.name for section in template.sections]
+    found = [section.name for section in document.sections]
+    if not found:
+        problems.append("Dokument nie ma żadnej sekcji `## `.")
+    for name in sorted(set(found), key=found.index):
+        if name not in expected:
+            problems.append(f"Sekcja spoza szablonu: `## {name}`.")
+        elif found.count(name) > 1:
+            problems.append(f"Sekcja `## {name}` występuje {found.count(name)} razy.")
+    for section in template.sections:
+        if section.name not in found:
+            hint = "wymagana" if is_required(section, role) else "opcjonalna - wpisz w niej: Brak."
+            problems.append(f"Brak sekcji `## {section.name}` ({hint}).")
+    known = [name for name in sorted(set(found), key=found.index) if name in expected]
+    if known != sorted(known, key=expected.index):
+        problems.append("Zła kolejność sekcji. Oczekiwana kolejność: " + ", ".join(expected) + ".")
+    return problems
+
+
+def _check_values(
+    pattern: str,
+    groups: dict,
+    section: _model.TemplateSection,
+    where: str,
+) -> list[str]:
+    """Sprawdza wartości pól linii: listę dozwolonych wartości i składnię list."""
+    problems = []
+    empty_list = "brak"
+    for name, kind in _placeholders(pattern):
+        value = groups[name].strip()
+        allowed = section.allowed_values.get(name)
+        if allowed is not None and value not in allowed:
+            problems.append(f"{where}: wartość `{value}` w polu <{name}> spoza listy: {', '.join(allowed)}.")
+        if kind == "lista" and value != empty_list and re.match(_list_regex(section.list_item_pattern), value) is None:
+            problems.append(
+                f"{where}: lista w polu <{name}> nie pasuje do wzoru `{section.list_item_pattern}` "
+                f"(elementy oddzielone przecinkami albo {empty_list}): {value}"
+            )
+    return problems
+
+
+def _check_lines(
+    section: _model.DocumentSection,
+    body: str,
+    template_section: _model.TemplateSection,
+) -> list[str]:
+    """Sprawdza linie sekcji czytanej przez kod: pozycje, linie podrzędne i wartości pól."""
+    problems = []
+    label = f"[{section.name}]"
+    items = []
+    current = None
+    for offset, line in enumerate(body.split("\n"), start=1):
+        number = section.line + offset
+        text = line.strip()
+        where = f"{label} linia {number}"
+        if text == "":
+            continue
+        if line[0] not in " \t":
+            pattern, groups = _match_any(text, template_section.patterns)
+            current = None
+            if pattern is None:
+                expected = " albo ".join(f"`{known}`" for known in template_section.patterns)
+                problems.append(f"{where} nie pasuje do wzoru {expected}: {text}")
+            else:
+                problems += _check_values(pattern, groups, template_section, where)
+                current = (number, [])
+                items.append(current)
+        elif text.startswith("- ") and template_section.sub_patterns:
+            pattern, groups = _match_any(text, template_section.sub_patterns)
+            if pattern is None:
+                expected = ", ".join(f"`{known}`" for known in template_section.sub_patterns)
+                problems.append(f"{where} nie pasuje do żadnego wzoru podrzędnego ({expected}): {text}")
+            else:
+                problems += _check_values(pattern, groups, template_section, where)
+                if current is not None:
+                    current[1].append(pattern)
+    for number, matched in items:
+        for pattern in template_section.sub_patterns:
+            count = matched.count(pattern)
+            if count == 0:
+                problems.append(f"{label} pozycja z linii {number}: brak linii `{pattern}`.")
+            elif count > 1:
+                problems.append(f"{label} pozycja z linii {number}: linia `{pattern}` występuje {count} razy.")
+    return problems
+
+
+def _check_section_body(
+    section: _model.DocumentSection,
+    template_section: _model.TemplateSection,
+    role: str,
+) -> list[str]:
+    """Sprawdza treść jednej sekcji: pustą, z samym `Brak.` i linie według wzorów."""
+    problems = []
+    label = f"[{section.name}]"
+    body = _without_comments(section.body)
+    content = body.strip()
+    required = is_required(template_section, role)
+    if content == "":
+        problems.append(f"{label} Wymagana sekcja jest pusta." if required else f"{label} Pusta sekcja - wpisz w niej: Brak.")
+    elif content == "Brak.":
+        if required:
+            problems.append(f"{label} Wymagana sekcja nie może zawierać tylko: Brak.")
+    elif template_section.patterns:
+        problems += _check_lines(section, body, template_section)
+    return problems
+
+
+def check_form(
+    text: str,
+    template: _model.Template,
+    role: str,
+) -> list[str]:
+    """Sprawdza formę dokumentu według szablonu i zwraca listę problemów (pusta = forma dobra).
+
+    Sprawdza: brakujące, nadmiarowe i powtórzone sekcje, kolejność, puste sekcje
+    (wymagalność zależna od roli pliku) oraz linie według wzorów w sekcjach czytanych przez kod.
+
+    Po co: model pisze Markdown, a kod potrzebuje stałej formy (agregaty, indeks); problemy
+    w czytelnej postaci wracają do modelu przy ponowieniu.
+
+    Uwaga: część przed pierwszą sekcją nie jest sprawdzana - nagłówek pisze kod.
+    Komentarze `<!-- -->` w dokumencie są pomijane.
+    """
+    document = split_sections(text)
+    problems = _check_section_list(document, template, role)
+    by_name = {section.name: section for section in template.sections}
+    for section in document.sections:
+        template_section = by_name.get(section.name)
+        if template_section is not None:
+            problems += _check_section_body(section, template_section, role)
+    return problems
+
+
+# --- Szablon do promptu ---
+
+def template_for_prompt(
+    template: _model.Template,
+) -> str:
+    """Zwraca szablon do wklejenia w prompt: sekcje z wymagalnością, instrukcją, wzorami i wartościami.
+
+    Po co: model dostaje dokładnie tę formę, którą potem sprawdza `check_form`, bez
+    atrybutów technicznych (`scalanie`, `linie`) i bez nagłówka pisanego przez kod.
+    """
+    blocks = []
+    for section in template.sections:
+        lines = [section.requirement]
+        if section.instruction:
+            lines.append(section.instruction)
+        lines += [f"wzór: {pattern}" for pattern in section.patterns]
+        lines += [f"wzór podrzędny: {pattern}" for pattern in section.sub_patterns]
+        if section.list_item_pattern:
+            lines.append(f"wzór elementu listy: {section.list_item_pattern}")
+        lines += [f"wartości {name}: {', '.join(values)}" for name, values in section.allowed_values.items()]
+        comment = "\n".join(lines)
+        blocks.append(f"## {section.name}\n<!-- {comment}\n-->")
+    prompt_text = "\n\n".join(blocks) + "\n"
+    return prompt_text

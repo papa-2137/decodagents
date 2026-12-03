@@ -99,3 +99,62 @@ class UsageStats:
     output_tokens: int = 0
     seconds: float = 0.0
     largest_prompt_chars: int = 0
+
+
+# --- Formaty ---
+
+@dataclass
+class TemplateSection:
+    """Sekcja szablonu z `formaty/`: nazwa, wymagalność, zachowanie i wzory linii.
+
+    Po co: kod zna sekcje i składnię linii wyłącznie z szablonu (reguła 8 w `AGENTS.md`),
+    więc wszystko, co o sekcji trzeba wiedzieć, siedzi w tej strukturze.
+
+    Uwaga: `requirement` to tekst z szablonu (np. `wymagane (source), opcjonalne (config)`);
+    czy sekcja jest wymagana dla danej roli, mówi `formats.is_required`.
+    """
+
+    name: str
+    requirement: str
+    merge: str
+    lines: str
+    instruction: str
+    patterns: list[str] = field(default_factory=list)
+    sub_patterns: list[str] = field(default_factory=list)
+    list_item_pattern: str = ""
+    allowed_values: dict[str, list[str]] = field(default_factory=dict)
+
+
+@dataclass
+class Template:
+    """Szablon pliku Markdown: nazwa i sekcje w kolejności z pliku.
+
+    Po co: jedno źródło dla promptu (co model ma napisać) i kontroli formy (co kod sprawdza).
+    """
+
+    name: str
+    sections: list[TemplateSection]
+
+
+@dataclass
+class DocumentSection:
+    """Sekcja dokumentu Markdown: nazwa z nagłówka `## `, treść i numer linii nagłówka.
+
+    Po co: kontrola formy i wyciąganie wpisów pracują na sekcjach, a numer linii
+    pozwala wskazać modelowi miejsce problemu.
+    """
+
+    name: str
+    body: str
+    line: int
+
+
+@dataclass
+class SplitDocument:
+    """Dokument podzielony na część przed pierwszą sekcją i sekcje.
+
+    Po co: oddziela nagłówek (pisany przez kod) od sekcji (pisanych przez model).
+    """
+
+    head: str
+    sections: list[DocumentSection]

@@ -14,47 +14,52 @@ Jedno do trzech zdań: po co ten plik istnieje i co robi robot dzięki niemu. Pi
 
 ## Rola w przepływie
 <!-- wymagane | scalanie: dopisz | linie: brak
-Kiedy i przez co ten plik jest uruchamiany lub używany (kto go wywołuje, co dzieje się przed nim i po nim). Dla pliku frameworka lub robota z frameworkiem wskaż punkt, w który się wpina. -->
+Kiedy i przez co ten plik jest uruchamiany lub używany (kto go wywołuje, co dzieje się przed nim i po nim). Dla robota z frameworkiem wskaż punkt frameworka, w który plik się wpina. -->
 
 ## Funkcje
 <!-- wymagane (source), opcjonalne (config, launch) | scalanie: dopisz | linie: funkcje
-Każda funkcja, metoda i klasa w osobnej linii, w kolejności z pliku:
-- `Klasa.metoda` (12-48) - jednozdaniowy opis
-Numery linii dotyczą całego pliku (nawet gdy analizujesz tylko jego fragment). Opis nie zawiera ciągu spacja-myślnik-spacja. -->
+Każda funkcja, metoda i klasa w osobnej linii, w kolejności z pliku. Numery linii dotyczą całego pliku (nawet gdy analizujesz tylko jego fragment). Opis nie zawiera ciągu spacja-myślnik-spacja.
+wzór: - `<nazwa>` (<od:liczba>-<do:liczba>) - <opis>
+-->
 
 ## Czynności
 <!-- wymagane | scalanie: dopisz-numeruj | linie: czynnosci
-Kroki, które plik wykonuje, w kolejności wykonania. Każdy krok:
-1. **Krótki tytuł** (`funkcja`:15)
-   Jedno do trzech zdań opisu.
-   - Czyta: `zasób` (rodzaj), `zasób` (rodzaj)
-   - Zapisuje: `zasób` (rodzaj)
-   - System: nazwa systemu
+Kroki, które plik wykonuje, w kolejności wykonania. Każdy krok to linia z numerem, pod nią wcięte (trzy spacje) jedno do trzech zdań opisu i cztery wcięte linie: Czyta, Zapisuje, System, Pewność. Numer linii po dwukropku to linia kroku w pliku; dla pliku bez funkcji w miejscu funkcji wpisz nazwę pliku albo etykiety. Czyta i Zapisuje to lista zasobów oddzielona przecinkami albo słowo brak; rodzaj zasobu w nawiasie (plik, zmienna środowiskowa, kolejka, baza, strona WWW, schowek itp.). System to nazwa systemu zewnętrznego albo brak. Nigdy nie wpisuj wartości sekretów (haseł, kluczy, zawartości certyfikatów), tylko ich nazwy i rodzaj.
+Przykład:
+1. **Zaloguj do OMNI** (`OmniPage.login`:15)
+   Otwiera stronę logowania i wpisuje dane konta technicznego.
+   - Czyta: `OMNI_USER` (zmienna środowiskowa)
+   - Zapisuje: brak
+   - System: OMNI
    - Pewność: z kodu
-Zasady:
-- numer linii po dwukropku to linia kroku w pliku,
-- Czyta i Zapisuje: lista zasobów oddzielona przecinkami, każdy w odwrotnych apostrofach z rodzajem w nawiasie (plik, zmienna środowiskowa, kolejka, baza, strona WWW, schowek itp.), albo słowo brak,
-- System: nazwa systemu zewnętrznego albo brak,
-- Pewność: dokładnie jedno z: z kodu, z bazy wiedzy, domysł,
-- nigdy nie wpisuj wartości sekretów (haseł, kluczy, zawartości certyfikatów), tylko ich nazwy i rodzaj. -->
+wzór: <nr:liczba>. **<tytul>** (`<funkcja>`:<linia:liczba>)
+wzór podrzędny: - Czyta: <czyta:lista>
+wzór podrzędny: - Zapisuje: <zapisuje:lista>
+wzór podrzędny: - System: <system>
+wzór podrzędny: - Pewność: <pewnosc>
+wzór elementu listy: `<nazwa>` (<rodzaj>)
+wartości pewnosc: z kodu, z bazy wiedzy, domysł
+-->
 
 ## Ustawienia
 <!-- opcjonalne | scalanie: dopisz | linie: ustawienia
-Każde ustawienie, od którego zależy działanie pliku:
-- `NAZWA` (rodzaj, linia 8) - co oznacza i jaką ma wartość domyślną
-Rodzaj to dokładnie jedno z: stała w kodzie, zmienna środowiskowa, plik konfiguracyjny, argument. Bez wartości sekretów. -->
+Każde ustawienie, od którego zależy działanie pliku: co oznacza i jaką ma wartość domyślną. Bez wartości sekretów.
+wzór: - `<nazwa>` (<rodzaj>, linia <linia:liczba>) - <opis>
+wartości rodzaj: stała w kodzie, zmienna środowiskowa, plik konfiguracyjny, argument
+-->
 
 ## Błędy i wyjątki
 <!-- opcjonalne | scalanie: dopisz | linie: bledy
-Każde miejsce, w którym plik obsługuje awarię lub ją zgłasza:
-- `funkcja`:40 - sytuacja - reakcja - rodzaj: techniczny
-Cztery części oddzielone ciągiem spacja-myślnik-spacja; w opisach nie używaj takiego ciągu (użyj przecinka lub dwukropka). Rodzaj to dokładnie jedno z: techniczny, biznesowy, nieokreślony. -->
+Każde miejsce, w którym plik obsługuje awarię lub ją zgłasza: sytuacja i reakcja robota. W opisach nie używaj ciągu spacja-myślnik-spacja (użyj przecinka lub dwukropka).
+wzór: - `<funkcja>`:<linia:liczba> - <sytuacja> - <reakcja> - rodzaj: <rodzaj>
+wartości rodzaj: techniczny, biznesowy, nieokreślony
+-->
 
 ## Systemy i dostępy
 <!-- opcjonalne | scalanie: unikalne | linie: systemy
-Każdy system zewnętrzny, z którym plik rozmawia:
-- `OMNI` - jak robot się łączy - dostęp: czego wymaga - źródło: kod
-Źródło to: kod albo baza wiedzy, <nazwa pliku wiedzy>. Dostęp pochodzący z bazy wiedzy wpisz tylko wtedy, gdy ta wiedza dotyczy aspektu, którego plik faktycznie dotyka. -->
+Każdy system zewnętrzny, z którym plik rozmawia: jak robot się łączy i czego wymaga. Źródło to: kod albo baza wiedzy, <nazwa pliku wiedzy>. Dostęp z bazy wiedzy wpisz tylko wtedy, gdy dotyczy aspektu, którego plik faktycznie dotyka.
+wzór: - `<system>` - <polaczenie> - dostęp: <dostep> - źródło: <zrodlo>
+-->
 
 ## Wymagania środowiska
 <!-- opcjonalne | scalanie: unikalne | linie: brak
@@ -62,8 +67,9 @@ Lista punktowana: wersje, biblioteki, programy, uprawnienia do katalogów i inne
 
 ## Terminy
 <!-- opcjonalne | scalanie: unikalne | linie: terminy
-Pojęcia z domeny lub z kodu, które przyszły czytelnik musi znać:
-- `termin` - wyjaśnienie w jednym zdaniu -->
+Pojęcia z domeny lub z kodu, które przyszły czytelnik musi znać, każde wyjaśnione jednym zdaniem.
+wzór: - `<termin>` - <opis>
+-->
 
 ## Uwagi utrzymaniowe
 <!-- opcjonalne | scalanie: dopisz | linie: brak

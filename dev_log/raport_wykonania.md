@@ -9,7 +9,7 @@
 |---|---|
 | A - Fundament (kroki 1-6) | ✅ |
 | B - Dostęp do modelu (7-10) | ✅ |
-| C - Formaty, wiedza i prompty (11-17) | ⬜ |
+| C - Formaty, wiedza i prompty (11-17) | 🟡 |
 | D - Mapa projektu bez modelu (18-29) | ⬜ |
 | E - Notatki (30-40) | ⬜ |
 | F - Mapa i agregaty (41-45) | ⬜ |
@@ -128,6 +128,15 @@ Odpowiedzi użytkownika na pytania inżyniera po lekturze dokumentów (2026-12-0
 - Test użytkownika: pytest 67 passed; `main.py` na robocie 02 → `zuzycie.md` („Brak wywołań modelu”), linia zużycia w logu; probe `small` (claude-haiku-5-5): 3/3 OK, tokeny wej./wyj. 302/3231, czas modeli 14.3 s (długi Markdown: 220/3209 tokenów, 13.3 s, 4290 znaków, forma zgodna z szablonem). Punkt odniesienia: ok. 240 tokenów/s generowania. Uwaga: `Get-Content` w PowerShellu 5 pokazuje polskie znaki z `zuzycie.md` jako mojibake (odczyt UTF-8 bez BOM jako ANSI) - plik jest poprawny, to tylko wyświetlanie.
 - Propozycja commita: „Krok 10: zużycie tokenów i koszt (M2)”
 
+### Krok 11. Format notatki: `formaty/notatka.md` - ✅ (zgoda)
+- Co zrobione: `formaty/notatka.md` - szablon z nagłówkiem (`Plik`, `Rola`, `Zakres`, `Punkty frameworka`, `Wygenerowano`) i 11 sekcjami (`Cel`, `Rola w przepływie`, `Funkcje`, `Czynności`, `Ustawienia`, `Błędy i wyjątki`, `Systemy i dostępy`, `Wymagania środowiska`, `Terminy`, `Uwagi utrzymaniowe`, `Niepewne`); pod każdą komentarz, którego pierwsza linia to atrybuty (wymagalność zależna od roli, `scalanie`: cel / dopisz / dopisz-numeruj / unikalne, `linie`: funkcje / czynnosci / ustawienia / bledy / systemy / terminy / brak), reszta to instrukcja dla modelu. `formaty/README.md` - spis szablonów, słownik atrybutów, tabela składni linii czytanych przez kod, wskazanie `decodagents/model.py`. `tests/przyklady/notatki/raport.py.md` - ręczna notatka wzorcowa dla `raport.py` robota 02.
+- Decyzje zatwierdzone przez użytkownika: wszystkie sekcje zawsze obecne, pusta opcjonalna = `Brak.`; nowa linia nagłówka `Rola:` (source / config / launch); wymagane zawsze `Cel`, `Rola w przepływie`, `Czynności`, a `Funkcje` tylko dla `source`; atrybuty sekcji w pierwszej linii komentarza; listy z separatorem ` - ` zamiast tabel; `Pewność`: z kodu / z bazy wiedzy / domysł.
+- Warianty przyjęte bez zgody: atrybuty rozdzielone `|` w jednej linii; sekrety opisane w szablonie jako nazwa i rodzaj; `Zakres` o wartościach przebieg / transakcja / błąd / brak (do doprecyzowania w krokach 25-26).
+- Odstępstwa od planu: linia `Rola:` w nagłówku (plan 6.1 jej nie ma) - za zgodą.
+- Testy: bez zmian - 67 passed (krok bez kodu).
+- Test użytkownika: przegląd szablonu i notatki wzorcowej - zatwierdzone; commit i push wykonane.
+- Propozycja commita: „Krok 11: format notatki (formaty/notatka.md, README, notatka wzorcowa)”
+
 ---
 
 ## Decyzje
@@ -173,3 +182,8 @@ Odpowiedzi użytkownika na pytania inżyniera po lekturze dokumentów (2026-12-0
 | 10 | Koszt z 4 miejscami po przecinku, bez symbolu waluty | stała waluta | tryb mieszany |
 | 10 | `_robocze/zuzycie.md` zapisywany także po nieudanym przebiegu | zapis tylko po sukcesie | tryb mieszany |
 | 10 | `zuzycie.md` składany kodem, bez szablonu w `formaty/` | szablon w `formaty/` | tryb mieszany |
+| 11 | Wszystkie sekcje zawsze obecne; pusta opcjonalna = `Brak.` | pomijanie pustych sekcji | zgoda |
+| 11 | Linia `Rola:` w nagłówku notatki; wymagalność sekcji zależna od roli (`Funkcje` wymagane tylko dla `source`) | wymagalność niezależna od roli; osobne szablony per rola | zgoda |
+| 11 | Atrybuty sekcji w pierwszej linii komentarza (wymagalność, `scalanie`, `linie`) | osobna linia na atrybut; nazwy sekcji w kodzie | zgoda (atrybuty w jednej linii: tryb mieszany) |
+| 11 | Linie czytane przez kod: listy z separatorem ` - `, czytane od obu końców | tabele | zgoda |
+| 11 | `Zakres`: przebieg / transakcja / błąd / brak, wpisywany przez kod z planu | wartości z wiedzy frameworka | tryb mieszany |

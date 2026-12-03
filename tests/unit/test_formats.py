@@ -1,0 +1,198 @@
+"""Testy szablonów i kontroli formy (`decodagents/formats.py`)."""
+
+import os
+import re
+
+import pytest
+
+import decodagents.formats as _formats
+import decodagents.model as _model
+
+
+# --- Dane testowe ---
+
+def _repo_dir() -> str:
+    """Zwraca katalog główny repozytorium."""
+    repo_dir = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    return repo_dir
+
+
+def _note_template() -> _model.Template:
+    """Wczytuje szablon notatki z `formaty/`."""
+    template = _formats.load_template(os.path.join(_repo_dir(), "formaty"), "notatka")
+    return template
+
+
+def _example_note() -> str:
+    """Zwraca notatkę wzorcową dla `raport.py` robota 02."""
+    path = os.path.join(_repo_dir(), "tests", "przyklady", "notatki", "raport.py.md")
+    with open(path, "r", encoding="utf-8") as file:
+        text = file.read()
+    return text
+
+
+def _replace_body(
+    text: str,
+    name: str,
+    body: str,
+) -> str:
+    """Podmienia treść sekcji `## name` (do następnej sekcji)."""
+    replaced = re.sub(rf"(## {re.escape(name)}\n).*?(?=\n## |\Z)", lambda match: match.group(1) + body + "\n", text, flags=re.S)
+    return replaced
+
+
+def _drop_section(
+    text: str,
+    name: str,
+) -> str:
+    """Usuwa sekcję `## name` razem z treścią."""
+    dropped = re.sub(rf"## {re.escape(name)}\n.*?(?=## |\Z)", "", text, flags=re.S)
+    return dropped
+
+
+def _write_template(
+    tmp_path,
+    text: str,
+) -> str:
+    """Zapisuje szablon `proba.md` w `tmp_path` i zwraca katalog szablonów."""
+    with open(os.path.join(tmp_path, "proba.md"), "w", encoding="utf-8") as file:
+        file.write(text)
+    formats_dir = str(tmp_path)
+    return formats_dir
+
+
+# --- Szablon ---
+
+def test_note_template_sections() -> None:
+    """Szablon notatki ma 11 sekcji w ustalonej kolejności, z wzorami i wartościami."""
+    template = _note_template()
+    names = [section.name for section in template.sections]
+    steps = template.sections[3]
+    assert names == [
+        "Cel", "Rola w przepływie", "Funkcje", "Czynności", "Ustawienia", "Błędy i wyjątki",
+        "Systemy i dostępy", "Wymagania środowiska", "Terminy", "Uwagi utrzymaniowe", "Niepewne",
+    ]
+    assert steps.merge == "dopisz-numeruj"
+    assert steps.lines == "czynnosci"
+    assert len(steps.patterns) == 1
+    assert len(steps.sub_patterns) == 4
+    assert steps.allowed_values["pewnosc"] == ["z kodu", "z bazy wiedzy", "domysł"]
+    assert "wzór" not in steps.instruction.split("Przykład:")[0]
+
+
+def test_requirement_depends_on_role() -> None:
+    """Wymagalność sekcji zależy od roli pliku."""
+    sections = {section.name: section for section in _note_template().sections}
+    assert _formats.is_required(sections["Funkcje"], "source")
+    assert not _formats.is_required(sections["Funkcje"], "config")
+    assert _formats.is_required(sections["Cel"], "launch")
+    assert not _formats.is_required(sections["Ustawienia"], "source")
+
+
+def test_missing_template_is_reported(
+    tmp_path,
+) -> None:
+    """Brak pliku szablonu daje `FormatError` z nazwą szablonu."""
+    with pytest.raises(_formats.FormatError, match="nie_ma"):
+        _formats.load_template(str(tmp_path), "nie_ma")
+
+
+@pytest.mark.parametrize(
+    "text, expected",
+    [
+        ("# tylko tytuł\n", "nie ma sekcji"),
+        ("## A\nbez komentarza\n", "bez komentarza"),
+        ("## A\n<!-- czasem | scalanie: dopisz | linie: brak -->\n", "wymagalność"),
+        ("## A\n<!-- wymagane | scalanie: dopisz -->\n", "brak atrybutu `linie`"),
+        ("## A\n<!-- wymagane | scalanie: dopisz | linie: brak | kolor: zielony -->\n", "nieznany atrybut"),
+        ("## A\n<!-- wymagane | scalanie: dopisz | linie: brak\nwzór: - <x:data>\n-->\n", "nieznany rodzaj pola"),
+        ("## A\n<!-- wymagane | scalanie: dopisz | linie: brak\nwzór: - <x:lista>\n-->\n", "wzór elementu listy"),
+        ("## A\n<!-- wymagane | scalanie: dopisz | linie: brak\nwzór: - <x>\nwartości y: a, b\n-->\n", "wartości y"),
+        ("## A\n<!-- wymagane | scalanie: dopisz | linie: brak -->\n## A\n<!-- wymagane | scalanie: dopisz | linie: brak -->\n", "dwa razy"),
+    ],
+)
+def test_bad_template_is_reported(
+    tmp_path,
+    text: str,
+    expected: str,
+) -> None:
+    """Błąd w szablonie daje `FormatError` z opisem problemu."""
+    formats_dir = _write_template(tmp_path, text)
+    with pytest.raises(_formats.FormatError, match=re.escape(expected)):
+        _formats.load_template(formats_dir, "proba")
+
+
+# --- Podział dokumentu ---
+
+def test_split_sections() -> None:
+    """Dokument dzieli się na część przed sekcjami i sekcje z numerem linii nagłówka."""
+    text = "# Tytuł\nPlik: x\n\n## Pierwsza\nlinia\n```\n## nie sekcja\n```\n## Druga\n"
+    document = _formats.split_sections(text)
+    assert document.head == "# Tytuł\nPlik: x\n"
+    assert [section.name for section in document.sections] == ["Pierwsza", "Druga"]
+    assert [section.line for section in document.sections] == [4, 9]
+    assert "## nie sekcja" in document.sections[0].body
+
+
+# --- Kontrola formy ---
+
+def test_example_note_has_correct_form() -> None:
+    """Notatka wzorcowa nie ma problemów formy."""
+    problems = _formats.check_form(_example_note(), _note_template(), "source")
+    assert problems == []
+
+
+def test_functions_may_be_empty_only_for_config() -> None:
+    """Sekcja funkcji z samym `Brak.` jest dobra dla pliku `config`, a błędna dla `source`."""
+    text = _replace_body(_example_note(), "Funkcje", "Brak.")
+    template = _note_template()
+    assert _formats.check_form(text, template, "config") == []
+    assert any("[Funkcje] Wymagana sekcja" in problem for problem in _formats.check_form(text, template, "source"))
+
+
+def test_missing_and_misplaced_sections_are_reported() -> None:
+    """Brak wymaganej sekcji i zła kolejność sekcji są zgłaszane."""
+    template = _note_template()
+    without_goal = _drop_section(_example_note(), "Cel")
+    swapped = _example_note().replace("## Terminy\n", "## TMP\n").replace("## Wymagania środowiska\n", "## Terminy\n").replace("## TMP\n", "## Wymagania środowiska\n")
+    assert "Brak sekcji `## Cel` (wymagana)." in _formats.check_form(without_goal, template, "source")
+    assert any(problem.startswith("Zła kolejność sekcji") for problem in _formats.check_form(swapped, template, "source"))
+
+
+@pytest.mark.parametrize(
+    "old, new, expected",
+    [
+        ("## Terminy\n", "## Słowniczek\n", "Sekcja spoza szablonu: `## Słowniczek`."),
+        ("## Systemy i dostępy\nBrak.\n", "## Systemy i dostępy\n\n", "[Systemy i dostępy] Pusta sekcja - wpisz w niej: Brak."),
+        ("- `main` (13-71) - wczytuje", "- `main` (13..71) - wczytuje", "[Funkcje] linia"),
+        ("1. **Wczytaj plik wyników z dzisiejszą datą** (`main`:14)", "1. Wczytaj plik wyników (`main`:14)", "[Czynności] linia"),
+        ("   - Pewność: z kodu\n2.", "2.", "brak linii `- Pewność: <pewnosc>`"),
+        ("   - Pewność: z kodu\n2.", "   - Pewność: na pewno\n2.", "spoza listy: z kodu, z bazy wiedzy, domysł"),
+        ("   - System: brak\n   - Pewność: z kodu\n2.", "   - System: brak\n   - System: brak\n   - Pewność: z kodu\n2.", "występuje 2 razy"),
+        ("- Czyta: `dane/wyjscie/wyniki_<RRRRMMDD>.json` (plik)", "- Czyta: dane/wyjscie/wyniki.json", "lista w polu <czyta>"),
+        ("(stała w kodzie, linia 10)", "(stała, linia 10)", "wartość `stała` w polu <rodzaj>"),
+        ("rodzaj: techniczny\n- `main`:67", "rodzaj: krytyczny\n- `main`:67", "wartość `krytyczny` w polu <rodzaj>"),
+    ],
+)
+def test_broken_note_is_reported(
+    old: str,
+    new: str,
+    expected: str,
+) -> None:
+    """Zepsuta kopia notatki wzorcowej daje problem z czytelnym opisem."""
+    note = _example_note()
+    assert note.count(old) == 1
+    problems = _formats.check_form(note.replace(old, new), _note_template(), "source")
+    assert any(expected in problem for problem in problems), problems
+
+
+# --- Szablon do promptu ---
+
+def test_template_for_prompt() -> None:
+    """Szablon do promptu ma sekcje, wymagalność i wzory, bez atrybutów technicznych i nagłówka."""
+    prompt_text = _formats.template_for_prompt(_note_template())
+    assert prompt_text.startswith("## Cel\n<!-- wymagane\n")
+    assert "wzór podrzędny: - Pewność: <pewnosc>" in prompt_text
+    assert "wymagane (source), opcjonalne (config, launch)" in prompt_text
+    assert "scalanie:" not in prompt_text
+    assert "Plik:" not in prompt_text
