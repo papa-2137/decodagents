@@ -21,7 +21,7 @@ Kamienie milowe: M1 szkielet (krok 6) ✅ · M2 model (10) ✅ · M3 formaty, wi
 
 Otwarte sprawy z `plan.md`, sekcja 11: O1 ⬜ · O2 ⬜ · O3 ⬜ · O4 ⬜ · O5 ✅ (`@dataclass`, decyzja przed krokiem 1) · O6 ✅ (`roboforge.md` zatwierdzony w kroku 15)
 
-Stan testów po ostatnim kroku: `python -m pytest tests/unit` → 127 passed (krok 15; ostrzeżenia `DeprecationWarning` z pluginu `langsmith` - zostawione)
+Stan testów po ostatnim kroku: `python -m pytest tests/unit` → 140 passed (krok 16; ostrzeżenia `DeprecationWarning` z pluginu `langsmith` - zostawione)
 
 ---
 
@@ -171,6 +171,14 @@ Odpowiedzi użytkownika na pytania inżyniera po lekturze dokumentów (2026-12-0
 - Test użytkownika: pytest 127 passed; `roboforge.md` i prompt zatwierdzone.
 - Propozycja commita: „Krok 15: przykładowa warstwa zespołu”
 
+### Krok 16. Baza wiedzy: `knowledge.py` - ✅
+- Co zrobione: `decodagents/knowledge.py` - `load_knowledge(core_dir, team_dir, formats_dir)` (pliki `.md` z `wiedza/` i `zespol/wiedza/` z podkatalogami; plik zespołu o tej samej nazwie zastępuje plik rdzenia; nagłówek według `formaty/wiedza.md`, plik frameworka także sekcje według `formaty/wiedza_frameworku.md`; zły plik → `KnowledgeError` z nazwą pliku i listą problemów; punkty rozszerzenia z zakresem i wzorce plików frameworka jako dane), `knowledge_summary(files)` (spis dla plannera), `match_patterns(text, files)` (pliki wiedzy, których wzorce `Rozpoznanie` są w tekście, z numerami linii). `formats.read_head(text, template)` - odczyt nagłówka według wzoru nagłówka szablonu (brak linii poza opcjonalnymi, wartości spoza listy). `model.py` - `KnowledgeFile`, `ExtensionPoint`, `KnowledgeMatch`. `main.py` - wiedza wczytywana na starcie, przed katalogiem wyników (błąd wiedzy lub szablonu = błąd startu, kod 1); linia `wiedza: N plików: ...` w logu.
+- Warianty przyjęte bez zgody: zastępowanie po nazwie pliku niezależnie od podkatalogu; ta sama nazwa dwa razy w jednej warstwie → błąd; brak katalogu wiedzy → pusta warstwa; wzorce `Rozpoznanie` jako zwykły tekst (z rozróżnianiem wielkości liter); podkatalog `wiedza` warstwy zespołu stały w `main.py`; wczytanie wiedzy w `main()` przed katalogiem wyników; `read_head` zwraca `NoteEntry` o rodzaju `naglowek`.
+- Odstępstwa od planu: brak.
+- Testy: `tests/unit/test_knowledge.py` - 10 (przykładowa baza wiedzy, zastępowanie, brak katalogów, 4 złe pliki, powtórzona nazwa, spis, dopasowanie z liniami); `test_formats.py` +2 (`read_head`); `test_main.py` +1 (zły plik wiedzy → kod 1 bez katalogu wyników) i linia `wiedza:` w logu; inżynier: 140 passed.
+- Test użytkownika: pytest 140 passed; linia `wiedza:` na robocie 02 - OK.
+- Propozycja commita: „Krok 16: knowledge.py - baza wiedzy rdzenia i zespołu”
+
 ---
 
 ## Decyzje
@@ -241,3 +249,7 @@ Odpowiedzi użytkownika na pytania inżyniera po lekturze dokumentów (2026-12-0
 | 15 | Fikcyjne OMNI i CRM dopasowane do robota 03 | systemy dopisane po kroku 18 | zgoda |
 | 15 | Sekcja `team` wymagana w configu | opcjonalna z domyślnym `zespol` | tryb mieszany |
 | 15 | Pole `punkt` we wzorach etapów w odwrotnych apostrofach, `` `brak` `` dla etapu bez kodu | apostrofy w wartości pola | tryb mieszany |
+| 16 | Plik zespołu zastępuje plik rdzenia po nazwie pliku; ta sama nazwa dwa razy w warstwie → błąd | porównanie ścieżki względnej; ciche zastąpienie | tryb mieszany |
+| 16 | Brak katalogu wiedzy → pusta warstwa | błąd | tryb mieszany |
+| 16 | Wzorce `Rozpoznanie` jako zwykły tekst | wyrażenia regularne | tryb mieszany |
+| 16 | Wiedza wczytywana w `main()` przed katalogiem wyników; błąd wiedzy = błąd startu | wczytanie w etapie przebiegu | tryb mieszany |

@@ -2,3 +2,4 @@ pyyaml
 pytest
 langchain-core
 langchain-openai
+jinja2
