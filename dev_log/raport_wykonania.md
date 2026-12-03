@@ -9,7 +9,7 @@
 |---|---|
 | A - Fundament (kroki 1-6) | ✅ |
 | B - Dostęp do modelu (7-10) | ✅ |
-| C - Formaty, wiedza i prompty (11-17) | 🟡 |
+| C - Formaty, wiedza i prompty (11-17) | ✅ |
 | D - Mapa projektu bez modelu (18-29) | ⬜ |
 | E - Notatki (30-40) | ⬜ |
 | F - Mapa i agregaty (41-45) | ⬜ |
@@ -17,11 +17,11 @@
 | H - Rozszerzalność i dokumentacja (52-55) | ⬜ |
 | I - Miasto (56-60) | ⬜ |
 
-Kamienie milowe: M1 szkielet (krok 6) ✅ · M2 model (10) ✅ · M3 formaty, wiedza, prompty (17) ⬜ · M4 mapa robotów 01-03 (29) ⬜ · M5 notatki (40) ⬜ · M6 poziomy 0-1 (45) ⬜ · M7 komplet wyników i decyzja o poziomie 2 (51) ⬜ · M8 rozszerzalność i dokumentacja (55) ⬜ · M9 miasto i ocena zespołu (60) ⬜
+Kamienie milowe: M1 szkielet (krok 6) ✅ · M2 model (10) ✅ · M3 formaty, wiedza, prompty (17) ✅ · M4 mapa robotów 01-03 (29) ⬜ · M5 notatki (40) ⬜ · M6 poziomy 0-1 (45) ⬜ · M7 komplet wyników i decyzja o poziomie 2 (51) ⬜ · M8 rozszerzalność i dokumentacja (55) ⬜ · M9 miasto i ocena zespołu (60) ⬜
 
 Otwarte sprawy z `plan.md`, sekcja 11: O1 ⬜ · O2 ⬜ · O3 ⬜ · O4 ⬜ · O5 ✅ (`@dataclass`, decyzja przed krokiem 1) · O6 ✅ (`roboforge.md` zatwierdzony w kroku 15)
 
-Stan testów po ostatnim kroku: `python -m pytest tests/unit` → 140 passed (krok 16; ostrzeżenia `DeprecationWarning` z pluginu `langsmith` - zostawione)
+Stan testów po ostatnim kroku: `python -m pytest tests/unit` → 147 passed (krok 17; ostrzeżenia `DeprecationWarning` z pluginu `langsmith` - zostawione)
 
 ---
 
@@ -179,6 +179,14 @@ Odpowiedzi użytkownika na pytania inżyniera po lekturze dokumentów (2026-12-0
 - Test użytkownika: pytest 140 passed; linia `wiedza:` na robocie 02 - OK.
 - Propozycja commita: „Krok 16: knowledge.py - baza wiedzy rdzenia i zespołu”
 
+### Krok 17. Prompty: `prompts.py` - ✅ (M3)
+- Co zrobione: `decodagents/prompts.py` - `build_messages(prompts_dir, team_dir, agent, data)` → `[SystemMessage, HumanMessage]`: `prompts/<agent>/system.md` z doklejonymi uwagami `zespol/uwagi/wszyscy.md` i `zespol/uwagi/<agent>.md` w znaczniku `<uwagi_zespolu>` (zdanie o pierwszeństwie uwag z zastrzeżeniem, że szablon odpowiedzi obowiązuje; puste lub brakujące uwagi - bez znacznika); `user.md` przez Jinja2 ze `StrictUndefined`; `PromptError` z nazwą agenta (brak pliku promptu, brak zmiennej, błąd składni z numerem linii). `requirements.txt` + `jinja2`.
+- Warianty przyjęte bez zgody: katalogi promptów i zespołu jako parametry (później z `RunContext`); wiadomości `langchain_core`; zastrzeżenie o szablonie w zdaniu o pierwszeństwie; znaczniki danych w szablonie `user.md`, nie w kodzie; prompty agentów powstają w krokach agentów (od 32).
+- Odstępstwa od planu: brak.
+- Testy: `tests/unit/test_prompts.py` - 7 (bez uwag, uwagi w kolejności i bez uwag innego agenta, pusty plik uwag, brak zmiennej, brak `system.md`/`user.md`, błąd składni); inżynier: 147 passed.
+- Test użytkownika: `pip install jinja2`, pytest 147 passed - OK.
+- Propozycja commita: „Krok 17: prompts.py - prompt bazowy, uwagi zespołu i dane z Jinja2 (M3)”
+
 ---
 
 ## Decyzje
@@ -253,3 +261,6 @@ Odpowiedzi użytkownika na pytania inżyniera po lekturze dokumentów (2026-12-0
 | 16 | Brak katalogu wiedzy → pusta warstwa | błąd | tryb mieszany |
 | 16 | Wzorce `Rozpoznanie` jako zwykły tekst | wyrażenia regularne | tryb mieszany |
 | 16 | Wiedza wczytywana w `main()` przed katalogiem wyników; błąd wiedzy = błąd startu | wczytanie w etapie przebiegu | tryb mieszany |
+| 17 | Katalogi promptów i zespołu jako parametry `build_messages` | stałe ścieżki w module | tryb mieszany |
+| 17 | Zdanie o pierwszeństwie uwag zespołu z zastrzeżeniem, że szablon odpowiedzi obowiązuje | samo pierwszeństwo uwag | tryb mieszany |
+| 17 | Znaczniki danych obcych w szablonie `user.md` | znaczniki doklejane w kodzie | tryb mieszany |
