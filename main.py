@@ -1,7 +1,7 @@
 """Punkt wejścia decodagents uruchamiany z PowerShella.
 
 Istnieje jako spis treści programu: argumenty → config → baza wiedzy → katalog wyników → log →
-skan projektu i mapa → etapy przebiegu → zużycie modeli i podsumowanie. Błędy użytkownika (zły katalog projektu, zły config,
+graf przebiegu (skan i mapa, dalej agenci) → zużycie modeli i podsumowanie. Błędy użytkownika (zły katalog projektu, zły config,
 zły plik wiedzy albo szablon, obcy katalog wyników) pokazuje czytelnym komunikatem, bez tracebacku; traceback
 nieoczekiwanego błędu trafia do `_robocze/run_log.txt`.
 Warstwa: program - jedyne miejsce, które składa moduły rdzenia w całość.
@@ -11,18 +11,17 @@ Uruchomienie (z dowolnego katalogu):
 """
 
 import argparse
-import datetime
 import os
 import sys
 
 import decodagents.config as _config
+import decodagents.context as _context
 import decodagents.formats as _formats
+import decodagents.graph as _graph
 import decodagents.knowledge as _knowledge
-import decodagents.map_report as _map_report
 import decodagents.model as _model
 import decodagents.output as _output
 import decodagents.progress as _progress
-import decodagents.scanner as _scanner
 
 
 # --- Błędy ---
@@ -87,28 +86,6 @@ def _output_path(
 
 # --- Przebieg ---
 
-def _scan(
-    run_log: _progress.RunLog,
-    project: str,
-    output_dir: str,
-    config: _model.Config,
-    knowledge: list[_model.KnowledgeFile],
-) -> _model.ProjectMap:
-    """Buduje mapę projektu, zapisuje `_robocze/mapa.md` i linię podsumowania skanu w logu."""
-    with run_log.stage("scan"):
-        project_map = _scanner.build_project_map(config, project, knowledge, output_dir)
-        template = _formats.load_template(config.paths.formats, "mapa")
-        generated = datetime.datetime.now().strftime("%Y-%m-%d %H:%M")
-        path = _output.write_text(output_dir, "_robocze/mapa.md", _map_report.map_markdown(project_map, knowledge, template, generated))
-        run_log.write(
-            "scan",
-            f"{len(project_map.files)} plików, technologia: {project_map.technology or 'brak'}, "
-            f"framework: {project_map.framework or 'brak'}, punkty wejścia: {len(project_map.entrypoints)}, "
-            f"punkty frameworka: {len(project_map.hooks)} - mapa: {path}",
-        )
-    return project_map
-
-
 def _run(
     run_log: _progress.RunLog,
     project: str,
@@ -119,7 +96,7 @@ def _run(
     usage: dict[str, _model.UsageStats],
     only_scan: bool,
 ) -> None:
-    """Wykonuje etapy przebiegu; na razie zapisuje jego parametry i spis bazy wiedzy, skanuje projekt i zapisuje mapę.
+    """Zapisuje parametry przebiegu i spis bazy wiedzy, potem uruchamia graf (na razie: skan i mapa).
 
     Uwaga: `usage` (agent → zużycie modelu) wypełniają agenci od kroku 30; tu jest tylko przekazywane.
     Przy `only_scan` przebieg kończy się po mapie, bez wywołań modelu.
@@ -132,7 +109,10 @@ def _run(
         run_log.write("main", f"agenci: {agents}")
         files = ", ".join(f"{item.name} ({item.kind}, {item.source})" for item in knowledge)
         run_log.write("main", f"wiedza: {len(knowledge)} plików: {files}")
-        _scan(run_log, project, output_dir, config, knowledge)
+        ctx = _context.RunContext(
+            config=config, knowledge=knowledge, output_dir=output_dir, run_log=run_log, usage=usage, only_scan=only_scan,
+        )
+        _graph.run_graph(project, ctx)
         if only_scan:
             run_log.write("main", "tryb --tylko-skan: koniec po mapie projektu")
 

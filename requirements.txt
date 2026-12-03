@@ -3,3 +3,4 @@ pytest
 langchain-core
 langchain-openai
 jinja2
+langgraph
