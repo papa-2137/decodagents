@@ -1,0 +1,39 @@
+# decodagents - jedyny plik konfiguracyjny.
+# Wartość, która na mieście jest inna, ma pod spodem zakomentowaną linię z wartością na miasto.
+# Przejście Kwadrat -> miasto: zakomentuj linię z wartością i odkomentuj linię pod nią.
+# Config trzyma wyłącznie nazwy zmiennych środowiskowych, nigdy wartości kluczy.
+
+llm:
+  profiles:
+    small:
+      provider: openai_compatible
+      model: claude-haiku-5-5
+      # model: azure/genai4all/gpt-5-no-filter
+      api_key_env: LLM_API_KEY
+      # api_key_env: BAZOOKA_KEY
+      base_url_env: LLM_BASE_URL
+      # base_url_env: BAZOOKA_URL
+      params: { max_tokens: 16000 }
+    medium:
+      provider: openai_compatible
+      model: claude-sonnet-5-5
+      # model: azure/genai4all/gpt-5-no-filter
+      api_key_env: LLM_API_KEY
+      # api_key_env: BAZOOKA_KEY
+      base_url_env: LLM_BASE_URL
+      # base_url_env: BAZOOKA_URL
+      params: { max_tokens: 16000 }
+  agents:
+    planner: medium
+    analyst: medium
+    reviewer: medium
+    flow_writer: medium
+    overview_writer: small
+    examiner: small
+  max_concurrency: 4
+  form_fix_attempts: 2
+
+paths:
+  prompts: prompts
+  formats: formaty
+  knowledge: wiedza

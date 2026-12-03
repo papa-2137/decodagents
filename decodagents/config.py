@@ -1,0 +1,166 @@
+"""Wczytanie i sprawdzenie `config.yaml`.
+
+Istnieje, żeby program miał jedno miejsce ustawień i dostawał je już sprawdzone:
+pomyłka w configu (literówka w kluczu, agent bez profilu) kończy się czytelnym błędem
+na starcie, a nie w połowie przebiegu. Ścieżki względne liczy od katalogu configu,
+więc program działa uruchomiony z dowolnego miejsca. Warstwa: rdzeń, wołany przez `main.py`.
+"""
+
+import os
+
+import yaml
+
+import decodagents.model as _model
+
+
+# --- Błędy ---
+
+class ConfigError(Exception):
+    """Błąd w pliku konfiguracyjnym z komunikatem dla użytkownika.
+
+    Po co: pozwala odróżnić błąd configu od błędu programu i pokazać go bez tracebacku.
+    """
+
+
+# --- Sprawdzenia ---
+
+def _check_mapping(
+    value: object,
+    where: str,
+) -> dict:
+    """Zwraca wartość, jeśli jest słownikiem; w przeciwnym razie rzuca `ConfigError`."""
+    if not isinstance(value, dict):
+        raise ConfigError(f"{where}: oczekiwano sekcji z kluczami, a jest: {value!r}.")
+    return value
+
+
+def _check_keys(
+    data: dict,
+    required: list[str],
+    optional: list[str],
+    where: str,
+) -> None:
+    """Rzuca `ConfigError` przy pierwszym brakującym albo nieznanym kluczu."""
+    for key in required:
+        if key not in data:
+            raise ConfigError(f"{where}: brak klucza '{key}'. Wymagane klucze: {', '.join(required)}.")
+    allowed = required + optional
+    for key in data:
+        if key not in allowed:
+            raise ConfigError(f"{where}: nieznany klucz '{key}'. Dozwolone klucze: {', '.join(allowed)}.")
+
+
+# --- Odczyt ---
+
+def _read_yaml(
+    path: str,
+) -> object:
+    """Wczytuje plik YAML; brak pliku albo błąd składni zamienia na `ConfigError`."""
+    if not os.path.isfile(path):
+        raise ConfigError(f"Nie znaleziono pliku konfiguracyjnego: {path}")
+    with open(path, encoding="utf-8") as file:
+        try:
+            data = yaml.safe_load(file)
+        except yaml.YAMLError as error:
+            raise ConfigError(f"{path}: błąd składni YAML: {error}") from error
+    return data
+
+
+# --- Budowanie sekcji ---
+
+def _resolve_path(
+    path: str,
+    config_dir: str,
+) -> str:
+    """Zwraca ścieżkę bezwzględną; ścieżkę względną liczy od katalogu configu."""
+    if os.path.isabs(path):
+        resolved = path
+    else:
+        resolved = os.path.normpath(os.path.join(config_dir, path))
+    return resolved
+
+
+def _build_profile(
+    name: str,
+    data: object,
+) -> _model.LlmProfile:
+    """Sprawdza jeden profil modelu i zwraca go jako `LlmProfile`."""
+    where = f"llm.profiles.{name}"
+    data = _check_mapping(data, where)
+    _check_keys(data, ["provider", "model", "api_key_env", "base_url_env"], ["params"], where)
+    params = _check_mapping(data.get("params", {}), f"{where}.params")
+    profile = _model.LlmProfile(
+        name=name,
+        provider=data["provider"],
+        model=data["model"],
+        api_key_env=data["api_key_env"],
+        base_url_env=data["base_url_env"],
+        params=dict(params),
+    )
+    return profile
+
+
+def _build_llm(
+    data: object,
+) -> _model.LlmConfig:
+    """Sprawdza sekcję `llm` (profile, przypisanie agentów, limity) i zwraca `LlmConfig`."""
+    data = _check_mapping(data, "llm")
+    _check_keys(data, ["profiles", "agents", "max_concurrency", "form_fix_attempts"], [], "llm")
+    profiles = {}
+    for name, profile_data in _check_mapping(data["profiles"], "llm.profiles").items():
+        profiles[name] = _build_profile(name, profile_data)
+    agents = _check_mapping(data["agents"], "llm.agents")
+    for agent, profile_name in agents.items():
+        if profile_name not in profiles:
+            raise ConfigError(
+                f"llm.agents.{agent}: nieznany profil '{profile_name}'. "
+                f"Dostępne profile: {', '.join(profiles)}."
+            )
+    llm = _model.LlmConfig(
+        profiles=profiles,
+        agents=dict(agents),
+        max_concurrency=data["max_concurrency"],
+        form_fix_attempts=data["form_fix_attempts"],
+    )
+    return llm
+
+
+def _build_paths(
+    data: object,
+    config_dir: str,
+) -> _model.PathsConfig:
+    """Sprawdza sekcję `paths` i zwraca ścieżki bezwzględne jako `PathsConfig`."""
+    data = _check_mapping(data, "paths")
+    _check_keys(data, ["prompts", "formats", "knowledge"], [], "paths")
+    paths = _model.PathsConfig(
+        prompts=_resolve_path(data["prompts"], config_dir),
+        formats=_resolve_path(data["formats"], config_dir),
+        knowledge=_resolve_path(data["knowledge"], config_dir),
+    )
+    return paths
+
+
+# --- Wczytanie configu ---
+
+def load_config(
+    path: str,
+) -> _model.Config:
+    """Wczytuje plik konfiguracyjny, sprawdza go i zwraca jako `Config`.
+
+    Po co: cały program dostaje ustawienia w jednym, sprawdzonym obiekcie, a każdy
+    błąd configu jest zgłaszany na starcie jednym czytelnym komunikatem (`ConfigError`).
+
+    Uwaga: zatrzymuje się na pierwszym błędzie. Nie sprawdza, czy katalogi z `paths`
+    istnieją, ani nie czyta zmiennych środowiskowych - robią to moduły, które ich używają.
+    """
+    config_path = os.path.abspath(path)
+    config_dir = os.path.dirname(config_path)
+    file_name = os.path.basename(config_path)
+    data = _check_mapping(_read_yaml(config_path), file_name)
+    _check_keys(data, ["llm", "paths"], [], file_name)
+    config = _model.Config(
+        config_dir=config_dir,
+        llm=_build_llm(data["llm"]),
+        paths=_build_paths(data["paths"], config_dir),
+    )
+    return config

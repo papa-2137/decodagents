@@ -1,0 +1,37 @@
+# --- Python ---
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+build/
+dist/
+*.egg-info/
+.eggs/
+pip-wheel-metadata/
+
+# --- Testy i narzędzia ---
+.pytest_cache/
+.coverage
+htmlcov/
+.mypy_cache/
+.ruff_cache/
+
+# --- Środowisko wirtualne ---
+venv/
+
+# --- Sekrety ---
+*.pfx
+*.p12
+*.pem
+*.key
+*.crt
+.env*
+
+# --- Edytory ---
+.idea/
+.vscode/
+
+# --- Windows i Office ---
+Thumbs.db
+desktop.ini
+~$*

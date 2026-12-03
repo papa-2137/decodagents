@@ -1,0 +1,96 @@
+# decodagents - raport wykonania
+
+> Postęp względem `dev_log/plan_kroki.md` (kroki) i `dev_log/plan.md` (wymagania i ustalenia). Uzupełniany przez inżyniera po każdym kroku.
+> Legenda: ✅ zrobione · 🟡 w toku / częściowo · ⬜ nie zaczęte
+
+## Podsumowanie
+
+| Faza | Status |
+|---|---|
+| A - Fundament (kroki 1-6) | 🟡 |
+| B - Dostęp do modelu (7-10) | ⬜ |
+| C - Formaty, wiedza i prompty (11-17) | ⬜ |
+| D - Mapa projektu bez modelu (18-29) | ⬜ |
+| E - Notatki (30-40) | ⬜ |
+| F - Mapa i agregaty (41-45) | ⬜ |
+| G - Przebiegi, synteza i pytania (46-51) | ⬜ |
+| H - Rozszerzalność i dokumentacja (52-55) | ⬜ |
+| I - Miasto (56-60) | ⬜ |
+
+Kamienie milowe: M1 szkielet (krok 6) ⬜ · M2 model (10) ⬜ · M3 formaty, wiedza, prompty (17) ⬜ · M4 mapa robotów 01-03 (29) ⬜ · M5 notatki (40) ⬜ · M6 poziomy 0-1 (45) ⬜ · M7 komplet wyników i decyzja o poziomie 2 (51) ⬜ · M8 rozszerzalność i dokumentacja (55) ⬜ · M9 miasto i ocena zespołu (60) ⬜
+
+Otwarte sprawy z `plan.md`, sekcja 11: O1 ⬜ · O2 ⬜ · O3 ⬜ · O4 ⬜ · O5 ✅ (`@dataclass`, decyzja przed krokiem 1) · O6 ⬜
+
+Stan testów po ostatnim kroku: `python -m pytest tests/unit` → 21 passed (krok 3)
+
+---
+
+## Ustalenia przed krokiem 1
+
+Odpowiedzi użytkownika na pytania inżyniera po lekturze dokumentów (2026-12-03):
+
+1. **Nazwy sekcji poza kodem.** Szablon w `formaty/` opisuje także zachowanie sekcji jako dane: sposób scalania kawałków, linie czytane przez kod, sekcja z listą funkcji. Kod pyta szablon przez `formats.py` i nie zna nazw sekcji - także w krokach 13 (scalanie, `Cel`), 36 (sekcja `Funkcje`) i 41-42 (linie `- Czyta:` itd.). Szczegóły w propozycji kroku 11.
+2. **`model.py` od pierwszej potrzeby.** Struktury `@dataclass` trafiają do `decodagents/model.py` od pierwszego kroku, który ich potrzebuje (np. config w kroku 3); krok 21 dopisuje pozostałe klasy, bez przenoszenia. O5 zamknięta: `@dataclass`.
+3. **Pliki z notatką.** Notatkę dostają pliki z rolą `source`, `config` i `launch`. Pliki `doc`, `dependency` i `other` są tylko w drzewie `index.md`; sekrety - tylko jako metadane. Wymagalność sekcji dla plików innych niż kod rozstrzyga szablon w kroku 11.
+4. **Kopia raportu.** Po każdym wpisie `raport_wykonania.md` jest kopiowany do plików projektu claude.ai pod `development/decodagents/dev_log/raport_wykonania.md`.
+
+---
+
+## Kroki
+
+<!-- Wzór wpisu:
+### Krok N. Tytuł - ✅
+- Co zrobione (pliki, najważniejsze funkcje).
+- Warianty przyjęte bez zgody (tryb mieszany) - także w tabeli decyzji.
+- Odstępstwa od planu i powód.
+- Testy: nowe/zmienione pliki testów, wynik pytest.
+- Test użytkownika: wynik.
+- Propozycja commita: „Krok N: …”
+-->
+
+### Krok 1. `.gitignore`, README, szkielet katalogów - ✅
+- Co zrobione: `.gitignore` (szablon Pythona, `venv/`, wzorce sekretów `*.pfx`, `*.p12`, `*.pem`, `*.key`, `*.crt`, `.env*`, `.pytest_cache/`, `Thumbs.db`, `desktop.ini`, `~$*`); `README.md` (jedno zdanie); pusty `requirements.txt`; `decodagents/__init__.py`, `tests/__init__.py` (docstring modułu), pusty `tests/unit/__init__.py`. `AGENTS.md` i `dev_log/` na miejscu.
+- Warianty przyjęte bez zgody: w `.gitignore` także `.idea/` i `.vscode/` (zgodnie z `scan.ignore` w planie); docstring w `__init__.py` pakietów (reguła stylu 6), `tests/unit/__init__.py` pusty jak w planie.
+- Odstępstwa od planu: brak.
+- Testy: brak (krok bez logiki); kontrola składni `py_compile` - OK. Uboczny efekt: katalogi `__pycache__` z kontroli składni, ignorowane przez `.gitignore`.
+- Test użytkownika: `git status -u` pokazuje tylko zamierzone pliki, `venv/` ignorowany - OK.
+- Propozycja commita: „Krok 1: .gitignore, README, szkielet katalogów”
+
+### Krok 2. venv, pierwsze biblioteki i pierwszy test - ✅
+- Co zrobione: `requirements.txt` - `pyyaml`, `pytest` (bez wersji); `tests/unit/test_smoke.py` - jeden test importu pakietu `decodagents` (do usunięcia w kroku 3). Użytkownikowi wyjaśnione: wykrywanie testów (`test_*.py`, `test_*`), `assert` z pokazaniem obu stron porównania, czytanie raportu (`.`, `F`, `E`, podsumowanie), rola `python -m`.
+- Warianty przyjęte bez zgody: funkcje testowe mają jednozdaniowy docstring (jak funkcje z podłogą - reguła stylu 7).
+- Odstępstwa od planu: instalację w venv wykonuje użytkownik (inżynier pracuje w powłoce Linux bez dostępu do venv Windows; sprawdza składnię przez `py_compile`).
+- Testy: `tests/unit/test_smoke.py` - 1 passed.
+- Test użytkownika: `python --version` → 3.14.x, instalacja OK, `python -m pytest tests/unit` → 1 passed - OK.
+- Propozycja commita: „Krok 2: requirements.txt (pyyaml, pytest) i test dymny”
+
+### Krok 3. `config.yaml` + `config.py` - ✅ (zgoda)
+- Co zrobione: `config.yaml` - cała sekcja `llm` (profile `small`, `medium` z liniami miejskimi, `agents`, `max_concurrency`, `form_fix_attempts`) i `paths`, nagłówek z instrukcją przełączania Kwadrat → miasto; `decodagents/model.py` - `LlmProfile`, `LlmConfig`, `PathsConfig`, `Config` (`@dataclass`); `decodagents/config.py` - `load_config(path)` → `Config`, `ConfigError`. Zachowanie według decyzji: zatrzymanie na pierwszym błędzie; nieznany klucz → błąd z listą dozwolonych; agent z nieistniejącym profilem → błąd z nazwą agenta i listą profili; `provider` niesprawdzany; ścieżki względne od katalogu configu (`os.path.join` + `normpath`), bezwzględne bez zmian, istnienie katalogów niesprawdzane; config trzyma tylko nazwy zmiennych środowiskowych. Komunikat zawsze wskazuje miejsce w YAML (np. `llm.profiles.small`). `test_smoke.py` usunięty (już nieobecny w repo).
+- Warianty przyjęte bez zgody: brak pliku i błąd składni YAML też jako `ConfigError`; sekcja, która nie jest słownikiem → czytelny błąd zamiast `AttributeError`; reguła 8 (parametr w osobnej linii, `-> None`) stosowana także w testach; pomocnicy testów z podłogą.
+- Odstępstwa od planu: test wczytujący `config.yaml` z repo (poza `tmp_path`) - na prośbę użytkownika.
+- Testy: `tests/unit/test_config.py` - 12 funkcji, 21 testów (poprawny config, brak `params`, config bez zmiennych środowiskowych - `monkeypatch`, ścieżki względne i bezwzględne, brak pliku, zły YAML, agent bez profilu, brak kluczy profilu i `llm` - `parametrize`, nieznane klucze w 4 miejscach, config z repo). Przed przekazaniem uruchomione przez inżyniera (Python 3.13, pytest 9) - 21 passed.
+- Test użytkownika: `python -m pytest tests/unit -v` → 21 passed; styl testów zaakceptowany - OK.
+- Propozycja commita: „Krok 3: config.yaml, config.py i model.py (@dataclass) z testami”
+
+---
+
+## Decyzje
+
+| Krok | Decyzja | Warianty odrzucone | Kto (zgoda / tryb mieszany) |
+|---|---|---|---|
+| przed 1 | Zachowanie sekcji (scalanie, linie czytane przez kod, sekcja funkcji) opisane w szablonie jako dane; kod nie zna nazw sekcji | nazwy sekcji w logice kroków 13, 36, 41-42 | zgoda |
+| przed 1 | `model.py` zakładany przy pierwszej potrzebie; O5 zamknięta: `@dataclass` | struktury w modułach, przeniesienie w kroku 21; Pydantic | zgoda |
+| przed 1 | Notatki dla ról `source`, `config`, `launch`; `doc`, `dependency`, `other` tylko w drzewie `index.md` | notatka dla każdego pliku | zgoda (wybór inżyniera na prośbę użytkownika) |
+| przed 1 | Raport kopiowany do plików projektu claude.ai po każdym wpisie | tylko kopia na dysku | zgoda |
+| 1 | `.idea/` i `.vscode/` w `.gitignore` | tylko lista z planu | tryb mieszany |
+| 1 | Docstring modułu w `decodagents/__init__.py` i `tests/__init__.py` | puste pliki | tryb mieszany |
+| 2 | Funkcje testowe z jednozdaniowym docstringiem | testy bez docstringów | tryb mieszany |
+| 2 | Instalację w venv i pytest uruchamia użytkownik; inżynier sprawdza składnię `py_compile` | - (ograniczenie środowiska) | tryb mieszany |
+| 3 | `load_config` zwraca `@dataclass`-y z `model.py` | słownik z YAML | zgoda |
+| 3 | Zatrzymanie na pierwszym błędzie | zbieranie wszystkich błędów | zgoda |
+| 3 | Nieznany klucz → błąd z listą dozwolonych; agent bez profilu → błąd z listą profili | ignorowanie nieznanych kluczy | zgoda |
+| 3 | `provider` niesprawdzany; istnienie katalogów z `paths` niesprawdzane | lista dozwolonych dostawców; sprawdzanie katalogów w configu | zgoda |
+| 3 | Cała sekcja `llm` od razu (z `max_concurrency`, `form_fix_attempts`) | klucze dopisywane w krokach 31 i 34 | zgoda |
+| 3 | Testy w `tmp_path` + test `config.yaml` z repo | bez testu configu z repo | zgoda |
+| 3 | Brak pliku i błąd YAML jako `ConfigError`; sekcja niebędąca słownikiem → `ConfigError` | wyjątki biblioteki / `AttributeError` | tryb mieszany |
+| 3 | Reguła 8 także w funkcjach testowych | testy w jednej linii | tryb mieszany |
