@@ -21,7 +21,7 @@ Kamienie milowe: M1 szkielet (krok 6) ✅ · M2 model (10) ✅ · M3 formaty, wi
 
 Otwarte sprawy z `plan.md`, sekcja 11: O1 ⬜ · O2 ⬜ · O3 ⬜ · O4 ⬜ · O5 ✅ (`@dataclass`, decyzja przed krokiem 1) · O6 ✅ (`roboforge.md` zatwierdzony w kroku 15)
 
-Stan testów po ostatnim kroku: `python -m pytest tests/unit` → 170 passed (krok 20; ostrzeżenia `DeprecationWarning` z pluginu `langsmith` - zostawione)
+Stan testów po ostatnim kroku: `python -m pytest tests/unit` → 174 passed (krok 21; ostrzeżenia `DeprecationWarning` z pluginu `langsmith` - zostawione)
 
 ---
 
@@ -211,6 +211,15 @@ Odpowiedzi użytkownika na pytania inżyniera po lekturze dokumentów (2026-12-0
 - Test użytkownika: pytest 170 passed; polecenie ręczne - przy `python -c` z zagnieżdżonymi cudzysłowami PowerShell 5 rozcina napis, od teraz polecenia z cudzysłowami jako here-string `@' ... '@ | python -`.
 - Propozycja commita: „Krok 20: maskowanie sekretów”
 
+### Krok 21. Struktury danych: `model.py` - ✅ (zgoda)
+- Co zrobione: `model.py`, sekcja „Mapa projektu”: `Unit(name, start, end)`, `References(files, packages)`, `FileEntry(path, role, size, technology, is_framework, units, references, knowledge, scope)`, `EntryPoint(path, line, reason)`, `Hook(point, scope, path, unit, line)`, `ProjectMap(name, root, technology, framework, files, entrypoints, hooks, reading_order)`, `Plan(summary, hints, extra_knowledge, text)`; `KnowledgeMatch` z kroku 16 bez zmian (plik projektu wynika z `FileEntry`). `formaty/README.md` - wpis o strukturach i zasadzie ścieżek z `/`.
+- Decyzje zatwierdzone przez użytkownika: D1 jeden `FileEntry` na plik ze wszystkimi danymi skanera; D2 ścieżki względne od katalogu robota, zawsze z `/`; D3 role, zakresy i zasięgi jako napisy (bez `Enum`); D4 zestaw klas z `EntryPoint` (linia i powód dla `index.md`); D5 klasy bez metod.
+- Warianty przyjęte bez zgody: domyślne `References` w `FileEntry` przez `default_factory`.
+- Odstępstwa od planu: `EntryPoint` jako klasa (plan wymienia same punkty wejścia); O5 zamknięta wcześniej (przed krokiem 1).
+- Testy: `tests/unit/test_model.py` - 4 (wartości domyślne `FileEntry`, niezależne listy, mapa projektu, plan); inżynier: 174 passed.
+- Test użytkownika: pytest 174 passed - OK.
+- Propozycja commita: „Krok 21: struktury mapy projektu i planu w model.py”
+
 ---
 
 ## Decyzje
@@ -296,3 +305,6 @@ Odpowiedzi użytkownika na pytania inżyniera po lekturze dokumentów (2026-12-0
 | 20 | Wzorce `secret_values` z grupą `(?P<wartosc>...)`, maskowana tylko ona; cudzysłowy zostają | maskowanie całego dopasowania (wzorzec z planu) | tryb mieszany |
 | 20 | Odczyty zmiennych środowiskowych i adnotacje typów nie są maskowane; nazwa zmiennej w napisie (`ENV_PASSWORD = "..."`) maskowana | maskowanie każdej wartości po kluczu | tryb mieszany |
 | 20 | Polecenia Pythona z cudzysłowami dla użytkownika jako here-string PowerShell | `python -c` | tryb mieszany |
+| 21 | Jeden `FileEntry` na plik (rola, rozmiar, technologia, framework, jednostki, odwołania, wiedza, zasięg) | osobne słowniki w `ProjectMap` | zgoda |
+| 21 | Ścieżki względne od katalogu robota, zawsze z `/` | `os.path.relpath` z `\` | zgoda |
+| 21 | Role, zakresy, zasięgi jako napisy; klasy bez metod; `EntryPoint(path, line, reason)` | `Enum`; metody w `ProjectMap`; same ścieżki punktów wejścia | zgoda |
