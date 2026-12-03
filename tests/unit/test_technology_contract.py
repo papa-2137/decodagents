@@ -15,8 +15,8 @@ import decodagents.technologies as _technologies
 import decodagents.technologies.base as _base
 
 
-# Technologie z projektem przykładowym, których metody wymagane jeszcze nie powstały (Python: krok 23).
-_NOT_YET = ["python"]
+# Technologie z projektem przykładowym, których metody wymagane jeszcze nie powstały.
+_NOT_YET = []
 
 
 # --- Dane testowe ---
@@ -85,7 +85,8 @@ def test_technology_contract(
         line_count = len(text.split("\n"))
         assert all(1 <= unit.start <= unit.end <= line_count for unit in technology.units(root, path)), path
         assert set(technology.references(root, path).files) <= set(files), path
-        assert technology.prepare_code(root, path, text).strip(), path
+        prepared = technology.prepare_code(root, path, text)
+        assert isinstance(prepared, str) and (prepared.strip() or not text.strip()), path
     for hook in technology.find_hooks(root, files, _framework_points()):
         assert hook.path in files and hook.line >= 1
 
