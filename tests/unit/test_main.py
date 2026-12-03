@@ -66,6 +66,27 @@ def test_wyniki_option_writes_outside_project(
     assert os.listdir(project) == ["main.py"]
 
 
+def test_only_scan_writes_project_map(
+    tmp_path,
+) -> None:
+    """`--tylko-skan` zapisuje `_robocze/mapa.md` i linię skanu w logu, bez plików poza katalogiem wyników."""
+    project = _make_project(tmp_path)
+    output_dir = os.path.join(str(tmp_path), "wyniki")
+
+    exit_code = _main.main(["--project", project, "--wyniki", output_dir, "--tylko-skan"])
+
+    assert exit_code == 0
+    with open(os.path.join(output_dir, "_robocze", "mapa.md"), encoding="utf-8") as file:
+        map_text = file.read()
+    assert map_text.startswith("# robot - mapa projektu\n")
+    assert "main.py  [source, " in map_text
+    assert "zasięg: brak]" in map_text
+    log = _read_log(output_dir)
+    assert "scan: 1 plików, technologia: python, framework: brak" in log
+    assert "tryb --tylko-skan" in log
+    assert os.listdir(project) == ["main.py"]
+
+
 # --- Błędy startu ---
 
 def test_missing_project_gives_error_code(

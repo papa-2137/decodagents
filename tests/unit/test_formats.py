@@ -145,7 +145,7 @@ def test_every_template_loads(
 def test_template_list_is_complete() -> None:
     """W `formaty/` są wszystkie szablony z planu."""
     assert _template_names() == [
-        "bledy", "dane", "index", "notatka", "plan", "przebieg", "przebieg_frameworku", "przebieg_transakcji",
+        "bledy", "dane", "index", "mapa", "notatka", "plan", "przebieg", "przebieg_frameworku", "przebieg_transakcji",
         "przeglad", "pytania_kontrolne", "recenzja", "slowniczek", "ustawienia", "wiedza", "wiedza_frameworku",
     ]
 
@@ -351,6 +351,66 @@ def test_merge_single_note_keeps_entries() -> None:
     assert [entry.fields for entry in _formats.extract_entries(merged, template)] == [
         entry.fields for entry in _formats.extract_entries(_example_note(), template)
     ]
+
+
+# --- Pliki pisane przez kod ---
+
+def _small_template(
+    tmp_path,
+) -> _model.Template:
+    """Zapisuje i wczytuje mały szablon pliku pisanego przez kod: nagłówek z polem i dwie sekcje."""
+    text = (
+        "# <robot> - test\n\nStały tekst.\n\n"
+        "## Pliki\n<!-- wymagane | linie: pliki | pisze: kod\n"
+        "wzór: - `<plik>`:<linia:liczba> - używa: <uzywa:lista>\nwzór elementu listy: `<nazwa>`\n-->\n\n"
+        "## Uwagi\n<!-- opcjonalne | linie: uwagi | pisze: kod\nwzór: - <uwaga>\n-->\n"
+    )
+    with open(os.path.join(str(tmp_path), "maly.md"), "w", encoding="utf-8") as file:
+        file.write(text)
+    template = _formats.load_template(str(tmp_path), "maly")
+    return template
+
+
+@pytest.mark.parametrize(
+    "fields, expected",
+    [
+        ({"plik": "a.py", "linia": 7, "uzywa": ["b.py", "c.py"]}, "- `a.py`:7 - używa: `b.py`, `c.py`"),
+        ({"plik": "a.py", "linia": 1, "uzywa": []}, "- `a.py`:1 - używa: brak"),
+        ({"plik": "a.py", "linia": 1, "uzywa": [{"nazwa": "b.py"}]}, "- `a.py`:1 - używa: `b.py`"),
+    ],
+)
+def test_fill_line(
+    tmp_path,
+    fields: dict,
+    expected: str,
+) -> None:
+    """Linia pozycji ze wzoru szablonu: liczba jako cyfry, lista według wzoru elementu albo `brak`."""
+    section = _formats.section_by_lines(_small_template(tmp_path), "pliki")
+
+    line = _formats.fill_line(section, fields)
+
+    assert line == expected
+
+
+def test_section_by_lines_missing_key_is_reported(
+    tmp_path,
+) -> None:
+    """Brak sekcji o podanym kluczu `linie` daje `FormatError` z kluczem."""
+    with pytest.raises(_formats.FormatError, match="linie: nie_ma"):
+        _formats.section_by_lines(_small_template(tmp_path), "nie_ma")
+
+
+def test_render_document_has_correct_form(
+    tmp_path,
+) -> None:
+    """Dokument złożony przez kod: nagłówek z polami, sekcje w kolejności, pusta opcjonalna `Brak.`, forma bez problemów."""
+    template = _small_template(tmp_path)
+    line = _formats.fill_line(_formats.section_by_lines(template, "pliki"), {"plik": "a.py", "linia": 3, "uzywa": []})
+
+    text = _formats.render_document(template, {"robot": "r01"}, {"pliki": [line]})
+
+    assert text == "# r01 - test\n\nStały tekst.\n\n## Pliki\n- `a.py`:3 - używa: brak\n\n## Uwagi\nBrak.\n"
+    assert _formats.check_form(text, template, "") == []
 
 
 # --- Szablon do promptu ---

@@ -11,6 +11,7 @@ Struktury w pamięci (szablon, wpisy wyciągane z notatek, mapa projektu, plan p
 | `notatka.md` | `notatki/<ścieżka>.md` | nagłówek: kod; sekcje: analityk |
 | `plan.md` | `_robocze/plan.md` | nagłówek: kod; sekcje: planner |
 | `recenzja.md` | `_robocze/recenzje/<ścieżka>.md` | nagłówek: kod; sekcja: recenzent |
+| `mapa.md` | `_robocze/mapa.md` | kod (mapa projektu ze skanera) |
 | `index.md` | `index.md` | kod |
 | `dane.md` | `dane.md` | kod (z linii Czyta i Zapisuje notatek) |
 | `bledy.md` | `bledy.md` | kod (z błędów w notatkach) |
@@ -30,7 +31,7 @@ Struktury w pamięci (szablon, wpisy wyciągane z notatek, mapa projektu, plan p
 - Separator części w linii to ` - ` (spacja, zwykły myślnik, spacja); opis w środku nie może zawierać takiego ciągu. Nazwy i ścieżki w odwrotnych apostrofach, odsyłacze jako `[plik:linia](notatka)`.
 - Notatkę dostają tylko pliki o rolach `source`, `config`, `launch`. Pliki `doc`, `dependency`, `other` są tylko w drzewie `index.md`.
 - Sekretów nie wpisujemy nigdzie: tylko nazwa i rodzaj.
-- Pliki zbiorcze (index, agregaty, sekcje kodu w przebiegach) kod składa, wypełniając wzory linii z szablonu; jego wynik przechodzi tę samą kontrolę formy co odpowiedź modelu.
+- Pliki zbiorcze (mapa, index, agregaty, sekcje kodu w przebiegach) kod składa, wypełniając wzory linii z szablonu (`formats.section_by_lines`, `formats.fill_line`, `formats.render_document`); jego wynik przechodzi tę samą kontrolę formy co odpowiedź modelu.
 
 ## Nagłówek (część przed pierwszą sekcją)
 

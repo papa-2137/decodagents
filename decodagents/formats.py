@@ -696,6 +696,85 @@ def merge_notes(
     return merged_text
 
 
+# --- Pliki pisane przez kod ---
+
+def section_by_lines(
+    template: _model.Template,
+    key: str,
+) -> _model.TemplateSection:
+    """Zwraca sekcję szablonu o kluczu treści `linie: <key>`.
+
+    Po co: kod piszący plik zbiorczy znajduje sekcję po kluczu, nie po nazwie (reguła 8).
+
+    Uwaga: brak sekcji o takim kluczu to `FormatError` - kod i szablon się rozjechały.
+    """
+    for section in template.sections:
+        if section.lines == key:
+            return section
+    raise FormatError(f"szablon {template.name}: brak sekcji z `linie: {key}`")
+
+
+def _fill_value(
+    value: object,
+    kind: str,
+    item_pattern: str,
+) -> str:
+    """Zamienia wartość pola na tekst: liczba na cyfry, lista na elementy według wzoru oddzielone przecinkami albo `brak`."""
+    if kind != "lista":
+        text = str(value)
+        return text
+    items = []
+    for item in value:
+        groups = item if isinstance(item, dict) else {name: str(item) for name, _ in _placeholders(item_pattern)}
+        items.append(_fill_pattern(item_pattern, {name: str(text) for name, text in groups.items()}))
+    text = ", ".join(items) if items else _EMPTY_LIST
+    return text
+
+
+def fill_line(
+    section: _model.TemplateSection,
+    fields: dict[str, object],
+    pattern_index: int = 0,
+) -> str:
+    """Składa linię pozycji sekcji ze wzoru szablonu i wartości pól.
+
+    Po co: pliki zbiorcze pisze kod, a składnię linii zna tylko szablon - kod podaje
+    same wartości pól (nazwy pól są w szablonie).
+
+    Uwaga: pole `<x:lista>` przyjmuje listę napisów (dla wzoru elementu z jednym polem)
+    albo słowników pól elementu; pusta lista daje `brak`. Brak wartości pola to `KeyError`.
+    """
+    pattern = section.patterns[pattern_index]
+    values = {name: _fill_value(fields[name], kind, section.list_item_pattern) for name, kind in _placeholders(pattern)}
+    line = _fill_pattern(pattern, values)
+    return line
+
+
+def render_document(
+    template: _model.Template,
+    head_fields: dict[str, object],
+    bodies: dict[str, list[str]],
+) -> str:
+    """Składa dokument według szablonu: nagłówek z polami i wszystkie sekcje w kolejności z szablonu.
+
+    Po co: jedna droga dla każdego pliku, który pisze kod (mapa, index, agregaty) - wynik
+    ma te same sekcje i tę samą formę, którą sprawdza `check_form`.
+
+    Uwaga: `bodies` to klucz `linie` sekcji → linie treści; sekcja bez treści dostaje
+    `Brak.`. Linie nagłówka bez pól są kopiowane bez zmian.
+    """
+    head_lines = []
+    for line in template.head.split("\n"):
+        names = _placeholders(line)
+        head_lines.append(_fill_pattern(line, {name: str(head_fields[name]) for name, _ in names}) if names else line)
+    parts = ["\n".join(head_lines)]
+    for section in template.sections:
+        body = bodies.get(section.lines) or [_EMPTY_SECTION]
+        parts.append(f"## {section.name}\n" + "\n".join(body))
+    text = "\n\n".join(parts) + "\n"
+    return text
+
+
 # --- Szablon do promptu ---
 
 def template_for_prompt(

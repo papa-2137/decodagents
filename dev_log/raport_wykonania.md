@@ -21,7 +21,7 @@ Kamienie milowe: M1 szkielet (krok 6) ✅ · M2 model (10) ✅ · M3 formaty, wi
 
 Otwarte sprawy z `plan.md`, sekcja 11: O1 ⬜ · O2 ⬜ · O3 ⬜ · O4 ⬜ · O5 ✅ (`@dataclass`, decyzja przed krokiem 1) · O6 ✅ (`roboforge.md` zatwierdzony w kroku 15)
 
-Stan testów po ostatnim kroku: `python -m pytest tests/unit` → 227 passed, 2 skipped (krok 27; ostrzeżenia `DeprecationWarning` z pluginu `langsmith` - zostawione)
+Stan testów po ostatnim kroku: `python -m pytest tests/unit` → 241 passed, 2 skipped (krok 28; ostrzeżenia `DeprecationWarning` z pluginu `langsmith` - zostawione)
 
 ---
 
@@ -132,6 +132,14 @@ Kroki 1-17 (fazy A-C, zamknięte) wraz z ich decyzjami: `dev_log/raport_wykonani
 - Test użytkownika: pytest 227 passed, 2 skipped - OK.
 - Propozycja commita: „Krok 27: skaner, część 2 - technologia, wiedza, framework (build_project_map)”
 
+### Krok 28. Graf zależności i zasięgi: `dependencies.py` - ✅
+- Co zrobione: `decodagents/dependencies.py` - `edges(files)` (plik kodu robota → pliki robota z odwołań; bez plików frameworka, configu, odwołań do siebie i spoza listy), `reading_order(graph, entrypoints)` (od punktów wejścia w głąb, bez powtórzeń; nieosiągalne alfabetycznie na końcu), `scopes(graph, hooks)` (zasięg z zakresów punktów używających pliku przez `Hook.uses` bezpośrednio lub przez odwołania; plik z metodami punktów - zasięg tych punktów; `błąd` jak `transakcja`; nieznany zakres pomijany; bez punktów - `brak`), `apply_to_map(project_map)` wołane na końcu `build_project_map`. Sprawdzone na robotach: 03 - `reguly.py` transakcja, `raport.py` przebieg, `wspolne.py`/`omni_page.py`/`crm_api.py`/`main.py` oba (zgodnie z M4); 01 - `report.py` transakcja, `excel_tools`/`parabank_page`/`account_states` przebieg, `challange_page`/`robot_logger` oba; 02 - wszystko `brak`, kolejność `przetwarzanie.py`, `raport.py`.
+- Warianty przyjęte bez zgody: kolejność czytania obejmuje tylko pliki kodu robota (config i skrypty - w drzewie); nieosiągalne pliki na końcu alfabetycznie; pliki spoza grafu mają `brak`.
+- Odstępstwa od planu: zasięgi od `Hook.uses` zamiast od osiągalności z plików z punktami - zgodnie z decyzją z kroku 25.
+- Testy: `tests/unit/test_dependencies.py` - 14 (krawędzie, 6 przypadków kolejności, 6 przypadków zasięgów, mapa mini robota); inżynier: 241 passed, 2 skipped.
+- Test użytkownika: pytest 241 passed, 2 skipped - OK.
+- Propozycja commita: „Krok 28: dependencies.py - kolejność czytania i zasięgi”
+
 ---
 
 ## Decyzje
@@ -169,3 +177,4 @@ Kroki 1-17 (fazy A-C, zamknięte) wraz z ich decyzjami: `dev_log/raport_wykonani
 | 26 | Kolejność ról: secret, source, dependency, launch, config, doc, other; role po wzorcach nazw z configu | rozpoznanie treści pliku | tryb mieszany |
 | 27 | Dopasowania wiedzy tylko dla plików source, config, launch; przy kilku frameworkach wygrywa najczęściej dopasowany | wszystkie pliki tekstowe; pierwszy po nazwie | tryb mieszany |
 | 27 | `build_project_map` z parametrem `output_dir` | sygnatura z planu (bez katalogu wyników) | tryb mieszany |
+| 28 | Kolejność czytania tylko dla plików kodu robota; nieosiągalne alfabetycznie na końcu | wszystkie pliki z notatką; pominięcie nieosiągalnych | tryb mieszany |
