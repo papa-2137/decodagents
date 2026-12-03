@@ -12,7 +12,7 @@
 | C - Formaty, wiedza i prompty (11-17) | ✅ |
 | D - Mapa projektu bez modelu (18-29) | ✅ |
 | E - Notatki (30-40) | ✅ |
-| F - Mapa i agregaty (41-45) | ⬜ |
+| F - Mapa i agregaty (41-45) | 🟡 |
 | G - Przebiegi, synteza i pytania (46-51) | ⬜ |
 | H - Rozszerzalność i dokumentacja (52-55) | ⬜ |
 | I - Miasto (56-60) | ⬜ |
@@ -21,7 +21,7 @@ Kamienie milowe: M1 szkielet (krok 6) ✅ · M2 model (10) ✅ · M3 formaty, wi
 
 Otwarte sprawy z `plan.md`, sekcja 11: O1 ⬜ · O2 ⬜ · O3 ⬜ · O4 ⬜ · O5 ✅ (`@dataclass`, decyzja przed krokiem 1) · O6 ✅ (`roboforge.md` zatwierdzony w kroku 15)
 
-Stan testów po ostatnim kroku: `python -m pytest tests/unit` → 327 passed, 2 skipped (krok 40; ostrzeżenia `DeprecationWarning` z pluginu `langsmith` - zostawione)
+Stan testów po ostatnim kroku: `python -m pytest tests/unit` → 332 passed, 2 skipped (krok 41; ostrzeżenia `DeprecationWarning` z pluginu `langsmith` - zostawione)
 
 ---
 
@@ -52,6 +52,14 @@ Kroki 1-17 (fazy A-C, zamknięte) wraz z ich decyzjami: `dev_log/raport_wykonani
 Kroki 18-29 (faza D, zamknięta) wraz z ich decyzjami: `dev_log/raport_wykonania_fazy_D.md`.
 Kroki 30-40 z krokami dodatkowymi 34a, 35a, 35b, 37a, 40a (faza E, zamknięta) wraz z ich decyzjami: `dev_log/raport_wykonania_fazy_E.md`.
 
+### Krok 41. Agregat `dane.md` - ✅
+- Co zrobione: `decodagents/aggregates.py` - `read_notes` (notatki z dysku według wyników plików, bez plików bez notatki), `data_markdown` (z list Czyta/Zapisuje czynności wszystkich notatek: zasób, rodzaj, kto zapisuje, kto czyta, odsyłacze `[plik:linia](notatki/plik.md)`; proste ujednolicenie nazw - wielkość liter, `\` → `/`, bez odwrotnych apostrofów i `<>`; zasoby po nazwie, bez powtórzonych odsyłaczy; łańcuch = zasób zapisywany przez jeden plik i czytany przez inny), `write_aggregates`, `aggregates_node`. Graf: węzeł `aggregates` po etapie notatek (zamiast końca po analitykach, recenzji i poprawkach) i po `load_notes`. `formats.fill_line(..., sub=True)` - linie podrzędne ze wzoru, z wcięciem. Prompt analityka: plik i katalog w Czyta/Zapisuje jako ścieżka względem katalogu robota z `/`, część zmienna w `<>`, ten sam zasób - ta sama nazwa w każdej notatce.
+- Warianty przyjęte bez zgody: jednolite nazwy zasobów przez zasadę w prompcie zamiast heurystyki w kodzie (w notatkach z kroku 40 ten sam plik miał nazwy `dane/wyjscie/wyniki_RRRRMMDD.json` i „wyniki_RRRRMMDD.json w dane/wyjscie”); rodzaj i nazwa zasobu z pierwszego wystąpienia; odsyłacz do linii czynności.
+- Odstępstwa od planu: zmiana promptu analityka (potrzebna do łańcuchów).
+- Testy: `tests/unit/test_aggregates.py` - 5 (łańcuch zapis → odczyt w jednym wierszu przy różnej pisowni, sortowanie i brak powtórzeń, łańcuch przy dwóch plikach piszących i czytających, pusty `dane.md`, pominięcie pliku bez notatki); `test_graph.py` - krawędzie z `aggregates`, `dane.md` po przebiegu; `test_analyst.py` - zasada ścieżek w prompcie; inżynier: 332 passed, 2 skipped.
+- Test użytkownika: pytest 331 passed, 2 skipped; pełny przebieg robota 02 - notatki 5/5, 20 wywołań, 237878/74788 tokenów; `dane.md`: 17 zasobów, łańcuch `przetwarzanie.py:314` → `dane/wyjscie/wyniki_<RRRRMMDD>.json` → `raport.py:16, 19` w jednym wierszu; nazwy ścieżek jednolite. Po teście poprawione liczenie łańcuchów (`dane/wejscie` zapisuje `przygotuj_dane.bat`, czyta `przetwarzanie.py` - nie był liczony, bo obaj także czytali/zapisywali). Recenzje: 5 uwag, sprawdzone - trafne (rabat 6% `KRAJE_UE`; czcionka A1 i pogrubienie w „Podsumowaniu”; kod wyjścia w `run.bat`; luka numeracji w JSON). Uwagi na później: `logi/robot_<RRRRMMDD>.log` ma 12 odsyłaczy (log w każdym kroku); dwa opisy pliku wejściowego (`<nazwa pliku>` i `<nazwa pliku>.csv`).
+- Propozycja commita: „Krok 41: agregat dane.md”
+
 ---
 
 ## Decyzje
@@ -62,3 +70,4 @@ Kroki 30-40 z krokami dodatkowymi 34a, 35a, 35b, 37a, 40a (faza E, zamknięta) w
 | przed 1 | `model.py` zakładany przy pierwszej potrzebie; O5 zamknięta: `@dataclass` | struktury w modułach, przeniesienie w kroku 21; Pydantic | zgoda |
 | przed 1 | Notatki dla ról `source`, `config`, `launch`; `doc`, `dependency`, `other` tylko w drzewie `index.md` | notatka dla każdego pliku | zgoda (wybór inżyniera na prośbę użytkownika) |
 | przed 1 | Raport kopiowany do plików projektu claude.ai po każdym wpisie | tylko kopia na dysku | zgoda |
+| 41 | Jednolite nazwy zasobów przez zasadę w prompcie analityka (ścieżka względem robota, część zmienna w `<>`), w kodzie tylko proste ujednolicenie; węzeł `aggregates` po notatkach i po `load_notes` | heurystyka łącząca opisy („X w Y”) w kodzie; agent ujednolicający nazwy | tryb mieszany |

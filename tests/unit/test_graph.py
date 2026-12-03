@@ -100,7 +100,8 @@ def test_run_graph_puts_map_into_state_and_writes_it(
     assert os.path.isfile(os.path.join(str(tmp_path), "_robocze", "mapa.md"))
     assert os.path.isfile(os.path.join(str(tmp_path), "_robocze", "plan.md"))
     assert os.path.isfile(os.path.join(str(tmp_path), "notatki", "src", "pomocnik.py.md"))
-    assert os.path.isfile(os.path.join(str(tmp_path), "dane.md"))
+    for name in ("dane.md", "bledy.md", "ustawienia.md", "slowniczek.md"):
+        assert os.path.isfile(os.path.join(str(tmp_path), name))
     with open(ctx.run_log.path, encoding="utf-8") as file:
         assert "scan: 7 plików, technologia: python, framework: roboforge.md" in file.read()
 

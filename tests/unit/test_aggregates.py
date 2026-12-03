@@ -100,3 +100,70 @@ def test_read_notes_skips_files_without_note(
     notes = _aggregates.read_notes(outcomes, str(tmp_path))
 
     assert notes == [("a.py", "notatki/a.py.md", "# Notatka: a.py\n")]
+
+
+# --- Błędy, ustawienia, słowniczek ---
+
+_OTHER_SETTINGS = """- `OUTPUT_DIR` (stała w kodzie, linia 14) - katalog wyjściowy przetwarzania
+- `LIMIT_RABATU` (stała w kodzie, linia 25) - górny limit rabatu: 0.12"""
+_OTHER_ERRORS = """- `run`:210 - numer zamówienia już był - wiersz pominięty - rodzaj: biznesowy
+- `run`:48 - nie można utworzyć katalogu - kod wyjścia 1 - rodzaj: techniczny"""
+_OTHER_TERMS = """- Duplikat - zamówienie o numerze, który już wystąpił
+- `wyniki_<data>.json` - sumy dnia zapisane przez przetwarzanie"""
+
+
+def _three_section_notes() -> list[tuple[str, str, str]]:
+    """Notatka wzorcowa `raport.py` i notatka `przetwarzanie.py` z innymi ustawieniami, błędami i terminami."""
+    reader = _test_formats._example_note()
+    other = _test_formats._replace_body(reader, "Ustawienia", _OTHER_SETTINGS)
+    other = _test_formats._replace_body(other, "Błędy i wyjątki", _OTHER_ERRORS)
+    other = _test_formats._replace_body(other, "Terminy", _OTHER_TERMS)
+    notes = [
+        ("przetwarzanie.py", "notatki/przetwarzanie.py.md", other),
+        ("raport.py", "notatki/raport.py.md", reader),
+    ]
+    return notes
+
+
+def test_errors_sorted_by_kind_file_line_with_scope() -> None:
+    """Błędy: najpierw biznesowe, potem techniczne (kolejność z szablonu), w rodzaju po pliku i linii; zasięg z mapy."""
+    scopes = {"przetwarzanie.py": "transakcja"}
+
+    text, count = _aggregates.errors_markdown(_three_section_notes(), scopes, _template("notatka"), _template("bledy"), "2026-12-03 21:00")
+
+    entries = _formats.extract_entries(text, _template("bledy"))
+    assert _formats.check_form(text, _template("bledy"), "") == []
+    assert count == 4
+    assert [(entry.fields["rodzaj"], entry.fields["plik"], entry.fields["linia"]) for entry in entries] == [
+        ("biznesowy", "przetwarzanie.py", "210"),
+        ("techniczny", "przetwarzanie.py", "48"),
+        ("techniczny", "raport.py", "16"),
+        ("techniczny", "raport.py", "67"),
+    ]
+    assert "- biznesowy - [przetwarzanie.py:210](notatki/przetwarzanie.py.md) - numer zamówienia już był - wiersz pominięty - zasięg: transakcja" in text
+    assert entries[2].fields["zasieg"] == "brak"
+
+
+def test_settings_merged_by_name_with_all_users() -> None:
+    """Ustawienie o tej samej nazwie w dwóch plikach to jedna pozycja z opisem z pierwszej notatki i oboma odsyłaczami."""
+    text, count = _aggregates.settings_markdown(_three_section_notes(), _template("notatka"), _template("ustawienia"), "2026-12-03 21:00")
+
+    assert _formats.check_form(text, _template("ustawienia"), "") == []
+    assert count == 2
+    assert text.index("`LIMIT_RABATU`") < text.index("`OUTPUT_DIR`")
+    assert "- `OUTPUT_DIR` (stała w kodzie) - katalog wyjściowy przetwarzania\n" in text
+    assert "   - Używa: [przetwarzanie.py:14](notatki/przetwarzanie.py.md), [raport.py:10](notatki/raport.py.md)\n" in text
+
+
+def test_glossary_keeps_different_definitions_side_by_side() -> None:
+    """Termin z apostrofami i bez to ten sam termin; różne definicje zostają obok siebie z odsyłaczami; kolejność alfabetyczna."""
+    text, count, repeated = _aggregates.glossary_markdown(_three_section_notes(), _template("notatka"), _template("slowniczek"), "2026-12-03 21:00")
+
+    entries = _formats.extract_entries(text, _template("slowniczek"))
+    assert _formats.check_form(text, _template("slowniczek"), "") == []
+    assert (count, repeated) == (2, 1)
+    assert [(entry.fields["termin"], entry.fields["plik"]) for entry in entries] == [
+        ("Duplikat", "przetwarzanie.py"),
+        ("wyniki_<data>.json", "przetwarzanie.py"),
+        ("wyniki_<data>.json", "raport.py"),
+    ]
