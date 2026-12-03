@@ -7,7 +7,11 @@ import decodagents.context as _context
 import decodagents.graph as _graph
 import decodagents.knowledge as _knowledge
 import decodagents.progress as _progress
+import threading
+import time
+
 import tests.fakes as _fakes
+import tests.unit.test_analyst as _test_analyst
 import tests.unit.test_planner as _test_planner
 
 
@@ -17,17 +21,29 @@ _EXAMPLE = os.path.join(_REPO_DIR, "tests", "przyklady", "python")
 
 # --- Dane testowe ---
 
+def _respond(
+    messages: list,
+) -> str:
+    """Udawany model: plannerowi oddaje dobry plan, analitykowi dobrą notatkę; dla `src/raport.py` rzuca błąd."""
+    user = messages[1].content
+    if "Opisz plik `src/raport.py`" in user:
+        raise ConnectionError("serwer modelu nie odpowiada")
+    reply = _test_planner.GOOD_PLAN if "<mapa_projektu>" in user else _test_analyst.GOOD_NOTE
+    return reply
+
+
 def _context_for(
     output_dir: str,
     only_scan: bool = False,
+    respond: object = _respond,
 ) -> _context.RunContext:
-    """Zwraca kontekst przebiegu z configiem i wiedzą repo, logiem bez ekranu, udawanym modelem z dobrym planem."""
+    """Zwraca kontekst przebiegu z configiem i wiedzą repo, logiem bez ekranu i udawanym modelem."""
     config = _config.load_config(os.path.join(_REPO_DIR, "config.yaml"))
     knowledge = _knowledge.load_knowledge(
         os.path.join(_REPO_DIR, "wiedza"), os.path.join(_REPO_DIR, "zespol", "wiedza"), os.path.join(_REPO_DIR, "formaty"),
     )
     run_log = _progress.RunLog(os.path.join(output_dir, "_robocze", "run_log.txt"), show_on_screen=False)
-    model = _fakes.FakeChatModel(responses=[_test_planner.GOOD_PLAN])
+    model = _fakes.FakeChatModel(respond=respond)
     ctx = _context.RunContext(
         config=config, knowledge=knowledge, output_dir=output_dir, run_log=run_log, only_scan=only_scan,
         make_model=lambda config, agent: model,
@@ -38,15 +54,17 @@ def _context_for(
 # --- Graf ---
 
 def test_graph_nodes_and_edges() -> None:
-    """Graf: start → scan, po scan warunkowo planner albo koniec, planner → koniec."""
+    """Graf: start → scan, po scan warunkowo planner albo koniec, po plannerze analitycy (Send) albo koniec."""
     graph = _graph.build_graph().get_graph()
 
-    assert {"scan", "planner"} <= set(graph.nodes)
+    assert {"scan", "planner", "analyst"} <= set(graph.nodes)
     assert {(edge.source, edge.target, edge.conditional) for edge in graph.edges} == {
         ("__start__", "scan", False),
         ("scan", "planner", True),
         ("scan", "__end__", True),
-        ("planner", "__end__", False),
+        ("planner", "analyst", True),
+        ("planner", "__end__", True),
+        ("analyst", "__end__", False),
     }
 
 
@@ -63,8 +81,58 @@ def test_run_graph_puts_map_into_state_and_writes_it(
     assert final_state["plan"].summary.startswith("Mini robot")
     assert os.path.isfile(os.path.join(str(tmp_path), "_robocze", "mapa.md"))
     assert os.path.isfile(os.path.join(str(tmp_path), "_robocze", "plan.md"))
+    assert os.path.isfile(os.path.join(str(tmp_path), "notatki", "src", "pomocnik.py.md"))
     with open(ctx.run_log.path, encoding="utf-8") as file:
         assert "scan: 7 plików, technologia: python, framework: roboforge.md" in file.read()
+
+
+def test_one_failing_file_does_not_stop_the_run(
+    tmp_path,
+) -> None:
+    """Analitycy: notatka dla każdego pliku do notatek; błąd jednego pliku trafia do stanu i logu, reszta powstaje."""
+    ctx = _context_for(str(tmp_path))
+
+    final_state = _graph.run_graph(_EXAMPLE, ctx)
+
+    outcomes = {outcome.path: outcome for outcome in final_state["notes"]}
+    assert sorted(outcomes) == ["config.yml", "main.py", "run.bat", "src/__init__.py", "src/pomocnik.py", "src/raport.py", "src/wspolne.py"]
+    assert outcomes["src/raport.py"].error == "LlmError: src/raport.py: błąd wywołania modelu - ConnectionError: serwer modelu nie odpowiada"
+    assert outcomes["src/raport.py"].note == ""
+    assert outcomes["main.py"].note == "notatki/main.py.md"
+    assert not os.path.exists(os.path.join(str(tmp_path), "notatki", "src", "raport.py.md"))
+    with open(ctx.run_log.path, encoding="utf-8") as file:
+        log = file.read()
+    assert "analyst: src/raport.py: BRAK NOTATKI - LlmError" in log
+    assert ctx.usage["analyst"].calls == 6
+
+
+def test_analysts_respect_max_concurrency(
+    tmp_path,
+) -> None:
+    """Równolegle działa najwyżej `llm.max_concurrency` analityków."""
+    lock = threading.Lock()
+    counters = {"active": 0, "peak": 0}
+
+    def slow_respond(
+        messages: list,
+    ) -> str:
+        """Udawany model z opóźnieniem, liczący jednoczesne wywołania."""
+        with lock:
+            counters["active"] += 1
+            counters["peak"] = max(counters["peak"], counters["active"])
+        time.sleep(0.05)
+        with lock:
+            counters["active"] -= 1
+        reply = _test_planner.GOOD_PLAN if "<mapa_projektu>" in messages[1].content else _test_analyst.GOOD_NOTE
+        return reply
+
+    ctx = _context_for(str(tmp_path), respond=slow_respond)
+    ctx.config.llm.max_concurrency = 2
+
+    final_state = _graph.run_graph(_EXAMPLE, ctx)
+
+    assert len(final_state["notes"]) == 7
+    assert counters["peak"] == 2
 
 
 def test_only_scan_ends_after_scan(

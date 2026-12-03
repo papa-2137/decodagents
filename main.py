@@ -96,7 +96,7 @@ def _run(
     usage: dict[str, _model.UsageStats],
     only_scan: bool,
 ) -> None:
-    """Zapisuje parametry przebiegu i spis bazy wiedzy, potem uruchamia graf (na razie: skan i mapa).
+    """Zapisuje parametry przebiegu i spis bazy wiedzy, uruchamia graf (skan, plan, notatki) i linię podsumowania notatek.
 
     Uwaga: `usage` (agent → zużycie modelu) wypełniają agenci od kroku 30; tu jest tylko przekazywane.
     Przy `only_scan` przebieg kończy się po mapie, bez wywołań modelu.
@@ -112,7 +112,16 @@ def _run(
         ctx = _context.RunContext(
             config=config, knowledge=knowledge, output_dir=output_dir, run_log=run_log, usage=usage, only_scan=only_scan,
         )
-        _graph.run_graph(project, ctx)
+        final_state = _graph.run_graph(project, ctx)
+        notes = final_state.get("notes", [])
+        if notes:
+            failed = [outcome.path for outcome in notes if outcome.error]
+            with_problems = [outcome.path for outcome in notes if outcome.problems]
+            run_log.write(
+                "main",
+                f"notatki: {len(notes) - len(failed)}/{len(notes)}, z problemami formy: {', '.join(with_problems) or 'brak'}, "
+                f"bez notatki: {', '.join(failed) or 'brak'}",
+            )
         if only_scan:
             run_log.write("main", "tryb --tylko-skan: koniec po mapie projektu")
 

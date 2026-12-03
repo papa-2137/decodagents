@@ -7,7 +7,8 @@ plików i bez zależności (te są w `RunContext`).
 Warstwa: graf.
 """
 
-from typing import TypedDict
+import operator
+from typing import Annotated, TypedDict
 
 import decodagents.model as _model
 
@@ -19,9 +20,23 @@ class RunState(TypedDict, total=False):
     LangGraph scala ten słownik ze stanem.
 
     Uwaga: `total=False` - klucze dochodzą w miarę przebiegu (np. `project_map` po skanie),
-    więc węzeł sięga tylko po klucze wyprodukowane przez węzły przed nim.
+    więc węzeł sięga tylko po klucze wyprodukowane przez węzły przed nim. `notes` ma reducer
+    `operator.add`: wyniki równoległych analityków są doklejane do listy, a nie nadpisywane.
     """
 
     project: str
     project_map: _model.ProjectMap
     plan: _model.Plan
+    notes: Annotated[list[_model.NoteOutcome], operator.add]
+
+
+class AnalystTask(TypedDict):
+    """Zadanie jednego analityka wysłane przez `Send`: mapa, plan i plik do opisania.
+
+    Po co: każdy analityk dostaje własne wejście (inny plik), a wynik dopisuje do wspólnej
+    listy `notes` w stanie.
+    """
+
+    project_map: _model.ProjectMap
+    plan: _model.Plan
+    entry: _model.FileEntry

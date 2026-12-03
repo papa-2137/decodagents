@@ -148,6 +148,23 @@ class GenerateResult:
     answers: int
 
 
+@dataclass
+class NoteOutcome:
+    """Wynik analizy jednego pliku w przebiegu: plik, ścieżka notatki, problemy formy, błąd.
+
+    Po co: stan grafu zbiera wyniki analityków bez treści notatek (te są na dysku);
+    pokrycie w `index.md` pokaże pliki bez notatki i notatki z problemami.
+
+    Uwaga: `note` to ścieżka względna w katalogu wyników (np. `notatki/src/reguly.py.md`),
+    pusta, gdy analiza się nie udała - wtedy `error` ma opis błędu.
+    """
+
+    path: str
+    note: str = ""
+    problems: list[str] = field(default_factory=list)
+    error: str = ""
+
+
 # --- Baza wiedzy ---
 
 @dataclass

@@ -21,7 +21,7 @@ Kamienie milowe: M1 szkielet (krok 6) ✅ · M2 model (10) ✅ · M3 formaty, wi
 
 Otwarte sprawy z `plan.md`, sekcja 11: O1 ⬜ · O2 ⬜ · O3 ⬜ · O4 ⬜ · O5 ✅ (`@dataclass`, decyzja przed krokiem 1) · O6 ✅ (`roboforge.md` zatwierdzony w kroku 15)
 
-Stan testów po ostatnim kroku: `python -m pytest tests/unit` → 260 passed, 2 skipped (krok 31; ostrzeżenia `DeprecationWarning` z pluginu `langsmith` - zostawione)
+Stan testów po ostatnim kroku: `python -m pytest tests/unit` → 265 passed, 2 skipped (krok 32; ostrzeżenia `DeprecationWarning` z pluginu `langsmith` - zostawione)
 
 ---
 
@@ -67,6 +67,15 @@ Kroki 18-29 (faza D, zamknięta) wraz z ich decyzjami: `dev_log/raport_wykonania
 - Test użytkownika: pytest 260 passed, 2 skipped - OK.
 - Propozycja commita: „Krok 31: generate.py - wspólne wywołanie z kontrolą formy”
 
+### Krok 32. Planner - ✅ (zgoda)
+- Co zrobione: `prompts/planner/system.md` + `user.md` (mapa bez kodu w `<mapa_projektu>`: punkty wejścia, punkty frameworka z „używa”, pliki do notatek z rolą, zasięgiem, jednostkami, odwołaniami, pakietami i wiedzą, pozostałe pliki; spis wiedzy w `<baza_wiedzy>`; szablon `plan.md`). `decodagents/agents/planner.py` - `note_files`, `plan(project_map, ctx)` przez `generate` z kontrolą treści, `read_plan` (po kluczach `podsumowanie`, `wskazowki`, `wiedza`), `planner_node`; `_robocze/plan.md` z nagłówkiem od kodu; linia w logu (wskazówki, dodatkowa wiedza, problemy formy, pliki bez wskazówki). `formats.render_head`, `formats.section_text`. Graf: `START → scan → (planner | END)` - krawędź warunkowa `_after_scan` dla `--tylko-skan`, `planner → END`; `RunState.plan`. Wyjaśniona użytkownikowi krawędź warunkowa.
+- Decyzje zatwierdzone przez użytkownika: (1) do promptu trafia mapa bez kodu i spis bazy wiedzy (wariant A); (2) planner nie może pominąć pliku - analizowany każdy plik z notatką; (3) kontrola treści planu kodem przez `extra_check` (ścieżki z mapy, pliki wiedzy z bazy, pliki „dla:” z mapy).
+- Warianty przyjęte bez zgody: plik bez wskazówki - tylko informacja w logu; dwie wskazówki dla pliku łączone; etykiety mapy w `user.md` (nie w kodzie).
+- Odstępstwa od planu: brak.
+- Testy: `tests/unit/test_planner.py` - 4 (prompt z mapą i wiedzą bez kodu, odczyt i zapis planu, zła ścieżka i nieznana wiedza wracają do modelu, łączenie wskazówek i `Brak.`); `test_graph.py` - krawędzie warunkowe, plan w stanie, `--tylko-skan` bez modelu; `test_main.py` - dwa testy przebiegu z `--tylko-skan`; inżynier: 265 passed, 2 skipped.
+- Test użytkownika: pytest 265 passed, 2 skipped; przebieg na robocie 02 - 2 wywołania (1 poprawka formy), 6306/2341 tokenów, 14.5 s; plan: wskazówki 5/5, podsumowanie ostrożne, bez zmyśleń (wprost: „z mapy nie wynika, z jakimi systemami…”), wskazówki trafne. Uwagi do dalszych kroków: plik danych `dane/wyjscie/wyniki_20261124.json` ma rolę config, więc dostaje notatkę (rola z kroku 26 po rozszerzeniu); log nie pokazuje treści problemów formy, a druga odpowiedź ma w logu też „próba 1”.
+- Propozycja commita: „Krok 32: planner - podsumowanie projektu i wskazówki dla analityków”
+
 ---
 
 ## Decyzje
@@ -79,3 +88,5 @@ Kroki 18-29 (faza D, zamknięta) wraz z ich decyzjami: `dev_log/raport_wykonania
 | przed 1 | Raport kopiowany do plików projektu claude.ai po każdym wpisie | tylko kopia na dysku | zgoda |
 | 30 | `RunContext` bez modeli i promptów (dostęp przez `config.paths` i `llm.model_for_agent`); `project` w stanie, `output_dir` w kontekście | modele tworzone z góry w kontekście | tryb mieszany |
 | 31 | Prośba o poprawkę w `prompts/poprawa_formy.md`; ponowienie z ostatnią odpowiedzią; fabryka modelu `RunContext.make_model` | tekst prośby w kodzie; cała historia; model jako parametr `generate` | tryb mieszany |
+| 32 | Planner: mapa bez kodu i spis wiedzy; bez pomijania plików; kontrola treści planu kodem | mapa z początkiem plików albo z całym kodem; pomijanie plików z powodem; plan bez kontroli treści | zgoda |
+| 32 | Plik bez wskazówki tylko w logu; etykiety mapy w `user.md` | błąd formy za brak wskazówki; etykiety w kodzie | tryb mieszany |

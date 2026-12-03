@@ -20,16 +20,21 @@ import decodagents.prompts as _prompts
 
 # --- Pomocnicze ---
 
-def _usage_for(
+def _add_usage(
     ctx: _context.RunContext,
     agent: str,
-) -> _model.UsageStats:
-    """Zwraca zużycie agenta z kontekstu, zakładając je przy pierwszym wywołaniu (z nazwą modelu z profilu)."""
-    if agent not in ctx.usage:
-        profile = ctx.config.llm.profiles[ctx.config.llm.agents[agent]]
-        ctx.usage[agent] = _model.UsageStats(model=profile.model)
-    usage = ctx.usage[agent]
-    return usage
+    usage: _model.UsageStats,
+) -> None:
+    """Dolicza zużycie jednego wywołania `generate` do zużycia agenta w kontekście (pod blokadą - analitycy działają równolegle)."""
+    with ctx.lock:
+        if agent not in ctx.usage:
+            ctx.usage[agent] = _model.UsageStats(model=usage.model)
+        total = ctx.usage[agent]
+        total.calls += usage.calls
+        total.input_tokens += usage.input_tokens
+        total.output_tokens += usage.output_tokens
+        total.seconds += usage.seconds
+        total.largest_prompt_chars = max(total.largest_prompt_chars, usage.largest_prompt_chars)
 
 
 def _problems(
@@ -78,11 +83,12 @@ def generate(
     a log i zużycie modeli liczą się w jednym miejscu.
 
     Uwaga: wynik to wersja z najmniejszą liczbą problemów (przy remisie - późniejsza),
-    więc gorsza poprawka nie psuje lepszej wersji. Błąd modelu (`LlmError`, np. ucięta
+    więc gorsza poprawka nie psuje lepszej wersji. Zużycie liczone lokalnie i doliczane
+    do `ctx.usage` pod blokadą na końcu - także po błędzie (analitycy działają równolegle). Błąd modelu (`LlmError`, np. ucięta
     odpowiedź) przechodzi dalej do wołającego. `target` to krótki opis w logu (np. ścieżka pliku).
     """
     model = ctx.make_model(ctx.config, agent)
-    usage = _usage_for(ctx, agent)
+    usage = _model.UsageStats(model=ctx.config.llm.profiles[ctx.config.llm.agents[agent]].model)
 
     def log(
         line: str,
@@ -93,18 +99,21 @@ def generate(
     attempts = ctx.config.llm.form_fix_attempts
     request = list(messages)
     best = None
-    for answer in range(1, attempts + 2):
-        label = target if answer == 1 else f"{target} (poprawka {answer - 1}/{attempts})"
-        text = _llm.invoke_text(model, request, log, label, usage)
-        problems = _problems(text, template, role, extra_check)
-        if best is None or len(problems) <= len(best.problems):
-            best = _model.GenerateResult(text=text, problems=problems, answers=answer)
-        best.answers = answer
-        if not problems:
-            break
-        if answer <= attempts:
-            _log_problems(log, f"{target}: forma - {len(problems)} problemów, poprawka {answer}/{attempts}", problems)
-            request = list(messages) + [AIMessage(content=text), _prompts.build_fix_message(ctx.config.paths.prompts, problems)]
+    try:
+        for answer in range(1, attempts + 2):
+            label = target if answer == 1 else f"{target} (poprawka {answer - 1}/{attempts})"
+            text = _llm.invoke_text(model, request, log, label, usage)
+            problems = _problems(text, template, role, extra_check)
+            if best is None or len(problems) <= len(best.problems):
+                best = _model.GenerateResult(text=text, problems=problems, answers=answer)
+            best.answers = answer
+            if not problems:
+                break
+            if answer <= attempts:
+                _log_problems(log, f"{target}: forma - {len(problems)} problemów, poprawka {answer}/{attempts}", problems)
+                request = list(messages) + [AIMessage(content=text), _prompts.build_fix_message(ctx.config.paths.prompts, problems)]
+    finally:
+        _add_usage(ctx, agent, usage)
     if best.problems:
         _log_problems(log, f"{target}: forma - po {best.answers} odpowiedziach zostało {len(best.problems)} problemów", best.problems)
     return best

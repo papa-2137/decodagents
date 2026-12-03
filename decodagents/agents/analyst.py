@@ -10,12 +10,16 @@ Warstwa: agenci.
 import datetime
 import os
 
+from langgraph.runtime import Runtime
+
 import decodagents.context as _context
 import decodagents.files as _files
 import decodagents.formats as _formats
 import decodagents.generate as _generate
 import decodagents.model as _model
+import decodagents.output as _output
 import decodagents.prompts as _prompts
+import decodagents.state as _state
 import decodagents.technologies as _technologies
 
 
@@ -182,3 +186,38 @@ def analyze_file(
     generated = datetime.datetime.now().strftime("%Y-%m-%d %H:%M")
     result.text = note_head(project_map, entry, template, generated) + "\n\n" + result.text.strip() + "\n"
     return result
+
+
+def write_note(
+    project_map: _model.ProjectMap,
+    entry: _model.FileEntry,
+    project_plan: _model.Plan | None,
+    ctx: _context.RunContext,
+) -> _model.NoteOutcome:
+    """Pisze notatkę pliku i zapisuje ją w `notatki/<plik>.md`; błąd zamienia na wynik z opisem błędu.
+
+    Po co: awaria jednego pliku (błąd modelu, nieczytelny plik) nie przerywa przebiegu (W13) -
+    plik trafia na listę braków w stanie, a reszta notatek powstaje.
+
+    Uwaga: łapie każdy wyjątek poza przerwaniem przez użytkownika (Ctrl+C); traceback idzie do logu.
+    """
+    try:
+        result = analyze_file(project_map, entry, project_plan, ctx)
+        note = f"notatki/{entry.path}.md"
+        _output.write_text(ctx.output_dir, note, result.text)
+        outcome = _model.NoteOutcome(path=entry.path, note=note, problems=result.problems)
+        ctx.run_log.write(_AGENT, f"{entry.path}: notatka zapisana, problemy formy: {len(result.problems)}, odpowiedzi: {result.answers}")
+    except Exception as error:
+        ctx.run_log.error(_AGENT, error)
+        outcome = _model.NoteOutcome(path=entry.path, error=f"{type(error).__name__}: {error}")
+        ctx.run_log.write(_AGENT, f"{entry.path}: BRAK NOTATKI - {outcome.error}")
+    return outcome
+
+
+def analyst_node(
+    task: _state.AnalystTask,
+    runtime: Runtime[_context.RunContext],
+) -> dict:
+    """Węzeł `analyst`: notatka jednego pliku (zadanie z `Send`) dopisana do listy `notes` w stanie."""
+    update = {"notes": [write_note(task["project_map"], task["entry"], task["plan"], runtime.context)]}
+    return update
