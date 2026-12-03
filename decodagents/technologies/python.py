@@ -2,7 +2,6 @@
 
 Istnieje jako jedyne miejsce, które zna składnię Pythona - tylko ten moduł importuje `ast`
 (reguła 10 w `AGENTS.md`). Daje skanerowi pewne fakty o kodzie bez wywołania modelu.
-Punkty frameworka (krok 25) dochodzą w kolejnym kroku.
 Warstwa: technologia, używana przez skaner.
 """
 
@@ -112,6 +111,64 @@ def _import_targets(
         else:
             targets = [([file_dir, ""], node.module or "", names, False)]
     return targets
+
+
+# --- Punkty frameworka ---
+
+def _imported_names(
+    root: str,
+    tree: ast.Module,
+    path: str,
+) -> dict[str, list[str]]:
+    """Zwraca nazwy związane importami w pliku (z aliasami) → pliki projektu, które wskazują."""
+    names = {}
+    file_dir = os.path.dirname(path)
+    for node in ast.walk(tree):
+        if not isinstance(node, (ast.Import, ast.ImportFrom)):
+            continue
+        for alias in node.names:
+            bound = alias.asname or alias.name.split(".")[0]
+            single = ast.ImportFrom(module=node.module, names=[alias], level=node.level) if isinstance(node, ast.ImportFrom) else ast.Import(names=[alias])
+            for bases, module, imported, _ in _import_targets(single, file_dir):
+                found = [item for item in _resolve_import(root, bases, module, imported) if item != path]
+                if found:
+                    names[bound] = names.get(bound, []) + found
+    return names
+
+
+def _self_attributes(
+    cls: ast.ClassDef,
+    names: dict[str, list[str]],
+) -> dict[str, list[str]]:
+    """Zwraca atrybuty `self.x` przypisane w metodach klasy z obiektów importowanych klas → pliki projektu."""
+    attributes = {}
+    for node in ast.walk(cls):
+        if isinstance(node, ast.Assign) and isinstance(node.value, ast.Call):
+            used = [item for name in ast.walk(node.value.func) if isinstance(name, ast.Name) for item in names.get(name.id, [])]
+            for target in node.targets:
+                if isinstance(target, ast.Attribute) and isinstance(target.value, ast.Name) and target.value.id == "self" and used:
+                    attributes[target.attr] = attributes.get(target.attr, []) + used
+    return attributes
+
+
+def _method_uses(
+    method: ast.FunctionDef,
+    methods: dict[str, ast.FunctionDef],
+    names: dict[str, list[str]],
+    attributes: dict[str, list[str]],
+    visited: set[str],
+) -> list[str]:
+    """Zwraca pliki projektu używane w ciele metody: importowane nazwy, atrybuty `self.x` i metody `self.m()` (rekurencyjnie)."""
+    visited.add(method.name)
+    uses = []
+    for node in ast.walk(method):
+        if isinstance(node, ast.Name):
+            uses += names.get(node.id, [])
+        elif isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name) and node.value.id == "self":
+            uses += attributes.get(node.attr, [])
+            if node.attr in methods and node.attr not in visited:
+                uses += _method_uses(methods[node.attr], methods, names, attributes, visited)
+    return uses
 
 
 # --- Punkty wejścia ---
@@ -245,6 +302,35 @@ class PythonTechnology(_base.Technology):
                 if external and top not in references.packages:
                     references.packages.append(top)
         return references
+
+    def find_hooks(
+        self,
+        root: str,
+        files: list[str],
+        points: list[_model.ExtensionPoint],
+    ) -> list[_model.Hook]:
+        """Zwraca metody klas robota o nazwach punktów rozszerzenia, z zakresem punktu i plikami używanymi przez metodę.
+
+        Uwaga: liczą się tylko metody w klasach (nie funkcje modułu); `uses` obejmuje nazwy
+        zaimportowane w pliku, atrybuty `self.x = Klasa(...)` i metody tej klasy wołane przez `self`.
+        """
+        by_name = {point.name: point for point in points}
+        hooks = []
+        for path in [path for path in files if self.is_source(path)]:
+            tree = _parse(_read(root, path))
+            names = _imported_names(root, tree, path) if tree else {}
+            for cls in [node for node in (tree.body if tree else []) if isinstance(node, ast.ClassDef)]:
+                methods = {node.name: node for node in cls.body if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))}
+                attributes = _self_attributes(cls, names)
+                for name, method in methods.items():
+                    if name in by_name:
+                        uses = _method_uses(method, methods, names, attributes, set())
+                        hook = _model.Hook(
+                            point=name, scope=by_name[name].scope, path=path, unit=f"{cls.name}.{name}",
+                            line=method.lineno, uses=sorted(set(uses)),
+                        )
+                        hooks.append(hook)
+        return hooks
 
     def units(
         self,

@@ -89,6 +89,7 @@ def test_technology_contract(
         assert isinstance(prepared, str) and (prepared.strip() or not text.strip()), path
     for hook in technology.find_hooks(root, files, _framework_points()):
         assert hook.path in files and hook.line >= 1
+        assert set(hook.uses) <= set(files)
 
 
 # --- Klasa bazowa i wykrycie ---

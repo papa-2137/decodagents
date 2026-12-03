@@ -249,6 +249,9 @@ class Hook:
 
     Po co: rozdział przebiegu frameworka i transakcji - zakres punktu (przebieg, transakcja,
     błąd) z pliku wiedzy frameworka wyznacza zasięgi plików osiągalnych z tego miejsca.
+
+    Uwaga: `uses` to pliki projektu, których używa sama metoda punktu (a nie cały jej plik) -
+    od nich liczony jest zasięg, bo zwykle wszystkie punkty są w jednym pliku robota.
     """
 
     point: str
@@ -256,6 +259,7 @@ class Hook:
     path: str
     unit: str
     line: int
+    uses: list[str] = field(default_factory=list)
 
 
 @dataclass

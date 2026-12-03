@@ -4,7 +4,7 @@ from roboforge.launcher import Launcher
 from roboforge.processing._worker import _Worker
 from roboforge.processing.exceptions import BusinessRuleException
 
-from src import pomocnik
+from src import pomocnik, wspolne
 from src.raport import zapisz_raport
 
 
@@ -14,7 +14,7 @@ class MiniWorker(_Worker):
         self.wyniki = []
 
     def get_data(self):
-        return pomocnik.wczytaj_zamowienia("dane/zamowienia.csv")
+        return wspolne.wczytaj_zamowienia("dane/zamowienia.csv")
 
     def automation_process(self, transaction_item):
         if not transaction_item.get("nr"):

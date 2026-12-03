@@ -2,6 +2,8 @@
 
 import os
 
+import decodagents.knowledge as _knowledge
+import decodagents.model as _model
 import decodagents.technologies.python as _python
 
 
@@ -114,7 +116,7 @@ def test_references_of_example() -> None:
     technology = _python.PythonTechnology()
     root = _example_root()
     main = technology.references(root, "main.py")
-    assert main.files == ["src/pomocnik.py", "src/raport.py"]
+    assert main.files == ["src/pomocnik.py", "src/wspolne.py", "src/raport.py"]
     assert main.packages == ["roboforge"]
     assert technology.references(root, "src/pomocnik.py").files == ["src/wspolne.py"]
     assert technology.references(root, "src/pomocnik.py").packages == []
@@ -145,3 +147,64 @@ def test_references_of_file_with_syntax_error_give_no_data(
     _write(root, "a.py", "import os\ndef (:\n")
     references = _python.PythonTechnology().references(root, "a.py")
     assert references.files == [] and references.packages == []
+
+
+# --- Punkty frameworka ---
+
+def _roboforge_points() -> list[_model.ExtensionPoint]:
+    """Zwraca punkty rozszerzenia z przykładowego pliku wiedzy roboforge."""
+    repo_dir = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    knowledge = _knowledge.load_knowledge(
+        os.path.join(repo_dir, "wiedza"), os.path.join(repo_dir, "zespol", "wiedza"), os.path.join(repo_dir, "formaty"),
+    )
+    points = [point for item in knowledge for point in item.extension_points]
+    return points
+
+
+def test_hooks_of_example() -> None:
+    """Metody workera o nazwach punktów roboforge: zakres z pliku wiedzy i pliki używane przez samą metodę."""
+    files = ["main.py", "run.bat", "src/__init__.py", "src/pomocnik.py", "src/raport.py", "src/wspolne.py", "config.yml"]
+    hooks = _python.PythonTechnology().find_hooks(_example_root(), files, _roboforge_points())
+    assert [(hook.unit, hook.scope, hook.line, hook.uses) for hook in hooks] == [
+        ("MiniWorker.initialization", "przebieg", 13, []),
+        ("MiniWorker.get_data", "przebieg", 16, ["src/wspolne.py"]),
+        ("MiniWorker.automation_process", "transakcja", 19, ["src/pomocnik.py"]),
+        ("MiniWorker.on_error", "błąd", 24, []),
+        ("MiniWorker.end_process", "przebieg", 27, ["src/raport.py"]),
+    ]
+    assert all(hook.path == "main.py" for hook in hooks)
+
+
+def test_hook_uses_self_attributes_and_methods(
+    tmp_path,
+) -> None:
+    """`uses` obejmuje atrybut `self.x = Klasa()`, metody wołane przez `self` (z rekurencją), alias importu i `from . import`."""
+    root = str(tmp_path)
+    _write(root, "robot/__init__.py", "")
+    _write(root, "robot/strona.py", "class Strona:\n    pass\n")
+    _write(root, "robot/reguly.py", "")
+    _write(root, "robot/zapis.py", "")
+    _write(root, "robot/raport.py", "")
+    _write(
+        root,
+        "robot/main.py",
+        "from robot.strona import Strona\nfrom robot import reguly as r\nfrom . import zapis\nimport robot.raport\n\n"
+        "class Robot:\n"
+        "    def initialization(self):\n        self.strona = Strona()\n\n"
+        "    def automation_process(self, item):\n        r.sprawdz(item)\n        self.strona.otworz()\n        self._zapisz(item)\n\n"
+        "    def _zapisz(self, item):\n        self._jeszcze()\n\n"
+        "    def _jeszcze(self):\n        zapis.zapisz()\n\n"
+        "def end_process():\n    robot.raport.zrob()\n",
+    )
+    points = [_model.ExtensionPoint(name, scope, "") for name, scope in [("initialization", "przebieg"), ("automation_process", "transakcja"), ("end_process", "przebieg")]]
+    files = ["robot/__init__.py", "robot/main.py", "robot/strona.py", "robot/reguly.py", "robot/zapis.py", "robot/raport.py"]
+    hooks = _python.PythonTechnology().find_hooks(root, files, points)
+    assert [(hook.unit, hook.uses) for hook in hooks] == [
+        ("Robot.initialization", ["robot/strona.py"]),
+        ("Robot.automation_process", ["robot/reguly.py", "robot/strona.py", "robot/zapis.py"]),
+    ]
+
+
+def test_prepare_code_is_numbered_lines() -> None:
+    """Kod dla modelu to tekst z numerami linii (domyślna implementacja z klasy bazowej)."""
+    assert _python.PythonTechnology().prepare_code("r", "a.py", "x = 1\n") == "1 | x = 1"

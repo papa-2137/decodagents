@@ -21,7 +21,7 @@ Kamienie milowe: M1 szkielet (krok 6) ✅ · M2 model (10) ✅ · M3 formaty, wi
 
 Otwarte sprawy z `plan.md`, sekcja 11: O1 ⬜ · O2 ⬜ · O3 ⬜ · O4 ⬜ · O5 ✅ (`@dataclass`, decyzja przed krokiem 1) · O6 ✅ (`roboforge.md` zatwierdzony w kroku 15)
 
-Stan testów po ostatnim kroku: `python -m pytest tests/unit` → 185 passed, 2 skipped (krok 23; ostrzeżenia `DeprecationWarning` z pluginu `langsmith` - zostawione)
+Stan testów po ostatnim kroku: `python -m pytest tests/unit` → 188 passed, 2 skipped (krok 24; ostrzeżenia `DeprecationWarning` z pluginu `langsmith` - zostawione)
 
 ---
 
@@ -99,6 +99,14 @@ Kroki 1-17 (fazy A-C, zamknięte) wraz z ich decyzjami: `dev_log/raport_wykonani
 - Test użytkownika: pierwszy przebieg - 1 błąd w teście skryptów (pomocnik testu zapisywał w trybie tekstowym, na Windows `\r\n` w napisie → `\r\r\n` w pliku, `read_text_safe` liczy to jako dwie linie, tak jak VS Code); poprawka `newline=""` w pomocniku; potem 185 passed, 2 skipped - OK.
 - Propozycja commita: „Krok 23: python.py - wykrycie, źródła, jednostki, punkty wejścia”
 
+### Krok 24. `python.py`: odwołania - ✅
+- Co zrobione: `PythonTechnology.references(root, path)` → `References`: importy (`import`, `from ... import`, względne `from .`/`from ..`, pakiety z `__init__.py`, importy w funkcjach) rozwiązane do plików projektu - bezwzględne od katalogu pliku, potem od głównego; `from m import a` wskazuje `m/a.py`, gdy `a` jest modułem, inaczej plik `m`; pakiety zewnętrzne = nierozwiązane importy bezwzględne spoza `sys.stdlib_module_names` (nazwa najwyższego poziomu); błąd składni → puste odwołania. Sprawdzone na robotach 01-03 (np. robot 03: `main.py` → 5 modułów `src/`, `reguly.py` i `raport.py` → `wspolne.py`; robot 02: brak odwołań między plikami - łączy je tylko `wyniki_*.json` i `run.bat`).
+- Warianty przyjęte bez zgody: import bezwzględny od katalogu pliku, potem od głównego; `from m import a, b` - moduły, jeśli istnieją, inaczej plik `m`; biblioteka standardowa pomijana; istnienie pliku sprawdzane na dysku (sygnatura kontraktu bez listy plików, filtr w skanerze - krok 27).
+- Odstępstwa od planu: brak. Uwaga na krok 28: graf na poziomie plików da w robocie 03 zasięg `oba` także dla `reguly.py` i `raport.py` (`main.py` importuje wszystko i ma punkty obu zakresów) - propozycja rozwiązania razem z krokiem 25.
+- Testy: `test_technology_python.py` +3 (odwołania mini robota, sąsiad / `from .` / `from ..` / import w funkcji / pakiety, błąd składni); inżynier: 188 passed, 2 skipped.
+- Test użytkownika: pytest 188 passed, 2 skipped - OK.
+- Propozycja commita: „Krok 24: python.py - odwołania”
+
 ---
 
 ## Decyzje
@@ -127,3 +135,5 @@ Kroki 1-17 (fazy A-C, zamknięte) wraz z ich decyzjami: `dev_log/raport_wykonani
 | 23 | Klasy nie są jednostkami (przedrostek `Klasa.metoda`); funkcje zagnieżdżone należą do zewnętrznej; początek = linia `def` | klasa jako jednostka; dekorator jako początek | tryb mieszany |
 | 23 | Pliki uruchamiane ze skryptu: linia 1, powód `uruchamiany z <skrypt>:<linia>`; ścieżka od katalogu skryptu, potem od głównego | linia `__main__`; tylko katalog skryptu | tryb mieszany |
 | 23 | Pomocnicy testów zapisujący `\r\n` piszą z `newline=""` | zapis w trybie tekstowym | tryb mieszany |
+| 24 | Import bezwzględny szukany od katalogu pliku, potem od głównego; `from m import a` → `m/a.py`, gdy `a` jest modułem | tylko od głównego; zawsze plik `m` | tryb mieszany |
+| 24 | Pakiety zewnętrzne bez biblioteki standardowej, nazwa najwyższego poziomu | wszystkie importy | tryb mieszany |
