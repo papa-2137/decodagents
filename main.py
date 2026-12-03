@@ -1,8 +1,8 @@
 """Punkt wejścia decodagents uruchamiany z PowerShella.
 
-Istnieje jako spis treści programu: argumenty → config → katalog wyników → log →
+Istnieje jako spis treści programu: argumenty → config → baza wiedzy → katalog wyników → log →
 etapy przebiegu → zużycie modeli i podsumowanie. Błędy użytkownika (zły katalog projektu, zły config,
-obcy katalog wyników) pokazuje jedną czytelną linią, bez tracebacku; traceback
+zły plik wiedzy albo szablon, obcy katalog wyników) pokazuje czytelnym komunikatem, bez tracebacku; traceback
 nieoczekiwanego błędu trafia do `_robocze/run_log.txt`.
 Warstwa: program - jedyne miejsce, które składa moduły rdzenia w całość.
 
@@ -15,6 +15,8 @@ import os
 import sys
 
 import decodagents.config as _config
+import decodagents.formats as _formats
+import decodagents.knowledge as _knowledge
 import decodagents.model as _model
 import decodagents.output as _output
 import decodagents.progress as _progress
@@ -90,9 +92,10 @@ def _run(
     output_dir: str,
     config_path: str,
     config: _model.Config,
+    knowledge: list[_model.KnowledgeFile],
     usage: dict[str, _model.UsageStats],
 ) -> None:
-    """Wykonuje etapy przebiegu; na razie zapisuje tylko jego parametry.
+    """Wykonuje etapy przebiegu; na razie zapisuje tylko jego parametry i spis bazy wiedzy.
 
     Uwaga: `usage` (agent → zużycie modelu) wypełniają agenci od kroku 30; tu jest tylko przekazywane.
     """
@@ -102,6 +105,8 @@ def _run(
         run_log.write("main", f"wyniki: {output_dir}")
         agents = ", ".join(f"{agent}={profile}" for agent, profile in config.llm.agents.items())
         run_log.write("main", f"agenci: {agents}")
+        files = ", ".join(f"{item.name} ({item.kind}, {item.source})" for item in knowledge)
+        run_log.write("main", f"wiedza: {len(knowledge)} plików: {files}")
 
 
 def _run_safely(
@@ -110,11 +115,12 @@ def _run_safely(
     output_dir: str,
     config_path: str,
     config: _model.Config,
+    knowledge: list[_model.KnowledgeFile],
     usage: dict[str, _model.UsageStats],
 ) -> int:
     """Wykonuje przebieg i zamienia jego wynik na kod wyjścia; błąd trafia do logu."""
     try:
-        _run(run_log, project, output_dir, config_path, config, usage)
+        _run(run_log, project, output_dir, config_path, config, knowledge, usage)
     except KeyboardInterrupt:
         run_log.write("main", "przerwano (Ctrl+C)")
         exit_code = 130
@@ -163,13 +169,16 @@ def main(
         _check_modes(args)
         config_path = os.path.abspath(args.config)
         config = _config.load_config(config_path)
+        knowledge = _knowledge.load_knowledge(
+            config.paths.knowledge, os.path.join(config.team.dir, "wiedza"), config.paths.formats,
+        )
         output_dir = _output.prepare_output_dir(_output_path(project, args.wyniki))
-    except (_StartError, _config.ConfigError, _output.OutputError) as error:
+    except (_StartError, _config.ConfigError, _formats.FormatError, _knowledge.KnowledgeError, _output.OutputError) as error:
         _show_error(str(error))
         return 1
     run_log = _progress.RunLog(os.path.join(output_dir, "_robocze", "run_log.txt"))
     usage: dict[str, _model.UsageStats] = {}
-    exit_code = _run_safely(run_log, project, output_dir, config_path, config, usage)
+    exit_code = _run_safely(run_log, project, output_dir, config_path, config, knowledge, usage)
     _write_usage(run_log, output_dir, config, usage)
     return exit_code
 

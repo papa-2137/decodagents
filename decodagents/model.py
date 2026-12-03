@@ -113,6 +113,57 @@ class UsageStats:
     largest_prompt_chars: int = 0
 
 
+# --- Baza wiedzy ---
+
+@dataclass
+class ExtensionPoint:
+    """Punkt rozszerzenia frameworka: nazwa metody lub workflow, zakres i rola.
+
+    Po co: skaner szuka tych nazw w kodzie robota, a zakres (przebieg / transakcja / błąd)
+    rozdziela przebieg frameworka od przebiegu transakcji.
+    """
+
+    name: str
+    scope: str
+    role: str
+
+
+@dataclass
+class KnowledgeFile:
+    """Plik bazy wiedzy po wczytaniu: nagłówek, treść i - dla frameworka - punkty rozszerzenia.
+
+    Po co: kod wie z nagłówka, czego dotyczy plik (rodzaj, kiedy użyć, wzorce rozpoznania),
+    a treść trafia do promptów analityków plików, których dotyczy.
+
+    Uwaga: `name` to nazwa pliku (np. `omni.md`) - po niej plik zespołu zastępuje plik rdzenia;
+    `source` to `rdzeń` albo `zespół`.
+    """
+
+    name: str
+    path: str
+    source: str
+    title: str
+    kind: str
+    when_to_use: str
+    patterns: list[str]
+    text: str
+    framework_files: list[str] = field(default_factory=list)
+    extension_points: list[ExtensionPoint] = field(default_factory=list)
+
+
+@dataclass
+class KnowledgeMatch:
+    """Dopasowanie pliku wiedzy do tekstu: nazwa pliku wiedzy, wzorce i numery linii, w których wystąpiły.
+
+    Po co: plik wiedzy dołączany jest do analizy tylko tego pliku robota, w którym kod
+    znalazł jego wzorzec, a numery linii trafiają do pytań kontrolnych (plik:linia).
+    """
+
+    name: str
+    patterns: list[str]
+    lines: list[int]
+
+
 # --- Formaty ---
 
 @dataclass

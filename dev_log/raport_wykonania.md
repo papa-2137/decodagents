@@ -19,9 +19,9 @@
 
 Kamienie milowe: M1 szkielet (krok 6) ✅ · M2 model (10) ✅ · M3 formaty, wiedza, prompty (17) ⬜ · M4 mapa robotów 01-03 (29) ⬜ · M5 notatki (40) ⬜ · M6 poziomy 0-1 (45) ⬜ · M7 komplet wyników i decyzja o poziomie 2 (51) ⬜ · M8 rozszerzalność i dokumentacja (55) ⬜ · M9 miasto i ocena zespołu (60) ⬜
 
-Otwarte sprawy z `plan.md`, sekcja 11: O1 ⬜ · O2 ⬜ · O3 ⬜ · O4 ⬜ · O5 ✅ (`@dataclass`, decyzja przed krokiem 1) · O6 ⬜
+Otwarte sprawy z `plan.md`, sekcja 11: O1 ⬜ · O2 ⬜ · O3 ⬜ · O4 ⬜ · O5 ✅ (`@dataclass`, decyzja przed krokiem 1) · O6 ✅ (`roboforge.md` zatwierdzony w kroku 15)
 
-Stan testów po ostatnim kroku: `python -m pytest tests/unit` → 123 passed (krok 14; ostrzeżenia `DeprecationWarning` z pluginu `langsmith` - zostawione)
+Stan testów po ostatnim kroku: `python -m pytest tests/unit` → 127 passed (krok 15; ostrzeżenia `DeprecationWarning` z pluginu `langsmith` - zostawione)
 
 ---
 
@@ -162,6 +162,15 @@ Odpowiedzi użytkownika na pytania inżyniera po lekturze dokumentów (2026-12-0
 - Test użytkownika: pytest 123 passed; szablony zatwierdzone.
 - Propozycja commita: „Krok 14: pozostałe formaty w formaty/”
 
+### Krok 15. Przykładowa warstwa zespołu - ✅ (zgoda, O6)
+- Co zrobione: `zespol/README.md` (szkic), `zespol/uwagi/wszyscy.md` („Nie traktuj dostępu do GIT-a jako wymaganego dostępu.”), `zespol/prompt_kilocode.md` (W7, znaczniki `{nazwa_robota}`, `{data}`), `zespol/wiedza/frameworki/roboforge.md` - szkic z kodu roboforge (`launcher.py`, `processing/flow.py`, `_worker.py`, `exceptions.py`, README): cykl życia (initialization → get_data → automation_process dla każdej transakcji → on_error → end_process), punkty rozszerzenia z zakresem, transakcja, wyjątki (BRE bez ponowień, inne wyjątki: `max_retry` = 1, błędy etapów) i osobliwości (`on_error` tylko gdy jest `end_process` - flow.py:110; tylko metody z `__dict__` klasy; `batch_size_limit` nieużywany); `zespol/wiedza/systemy/omni.md`, `crm.md` - fikcyjne opisy pod robota 03 (logowanie, role, ograniczenia, linia o dostępie do GIT jako test uwagi zespołu); `wiedza/python.md` (rdzeń). Config: sekcja `team: { dir: zespol }` z linią miejską; `TeamConfig` w `model.py`, `_build_team` w `config.py`.
+- Decyzje zatwierdzone przez użytkownika: treść `roboforge.md` z osobliwościami (O6); fikcyjne OMNI (formularz WWW, `OMNI_USER`/`OMNI_PASSWORD`, `OMNI_RPA_READ`) i CRM (REST, `CRM_TOKEN`, `CRM_RPA_WRITE`, limit 100/min) pod robota 03 (get_data z CSV, OMNI → CRM, brak klienta = BRE); prompt dla kilocode; `team.dir`.
+- Warianty przyjęte bez zgody: sekcja `team` wymagana; pole `punkt` we wzorach etapów (`wiedza_frameworku.md`, `przebieg_frameworku.md`) w odwrotnych apostrofach, `` `brak` `` dla etapu bez kodu; opisy etapów jako wcięte linie; `Rozpoznanie` w `python.md` bez spacji na końcu wzorców; test zgodności `roboforge.md` z szablonem.
+- Odstępstwa od planu: brak.
+- Testy: `test_config.py` +3 (katalog zespołu, brak `team`, nieznany klucz w `team`), `test_formats.py` +1 (`roboforge.md` zgodny z szablonem), `test_llm.py` - `team` w budowanym configu; inżynier: 127 passed.
+- Test użytkownika: pytest 127 passed; `roboforge.md` i prompt zatwierdzone.
+- Propozycja commita: „Krok 15: przykładowa warstwa zespołu”
+
 ---
 
 ## Decyzje
@@ -228,3 +237,7 @@ Odpowiedzi użytkownika na pytania inżyniera po lekturze dokumentów (2026-12-0
 | 14 | Nagłówek szablonu jako wzór (pola, `wartości`, `opcjonalne`, `wzór elementu listy`, `kiedy czytać`) | nazwy linii nagłówka w kodzie | zgoda |
 | 14 | `linie` jako klucz treści także dla sekcji prozy; klucz unikalny w szablonie | klucze tylko dla sekcji z wzorami | tryb mieszany |
 | 14 | Osobny klucz na grupę pytań kontrolnych; dodatkowa wiedza w planie z listą plików `dla:` | jeden klucz; wiedza bez przypisania | tryb mieszany |
+| 15 | `roboforge.md` z kodu frameworka, osobliwości zapisane wprost (O6) | opis tylko z README frameworka | zgoda |
+| 15 | Fikcyjne OMNI i CRM dopasowane do robota 03 | systemy dopisane po kroku 18 | zgoda |
+| 15 | Sekcja `team` wymagana w configu | opcjonalna z domyślnym `zespol` | tryb mieszany |
+| 15 | Pole `punkt` we wzorach etapów w odwrotnych apostrofach, `` `brak` `` dla etapu bez kodu | apostrofy w wartości pola | tryb mieszany |

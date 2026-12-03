@@ -168,6 +168,23 @@ def test_knowledge_template_has_only_head() -> None:
     assert template.head_values["rodzaj"] == ["technologia", "framework", "system"]
 
 
+def test_read_head_of_example_note() -> None:
+    """Nagłówek notatki wzorcowej czyta się według szablonu, bez problemów."""
+    head, problems = _formats.read_head(_example_note(), _note_template())
+    assert problems == []
+    assert head.fields["plik"] == "raport.py"
+    assert head.fields["rola"] == "source"
+    assert head.fields["data"] == "2026-12-03"
+
+
+def test_read_head_reports_missing_line_and_bad_value() -> None:
+    """Brak linii nagłówka i wartość spoza listy są zgłaszane."""
+    note = _example_note().replace("Zakres: brak\n", "").replace("Rola: source", "Rola: kod")
+    head, problems = _formats.read_head(note, _note_template())
+    assert "Brak linii nagłówka `Zakres: <zakres>`." in problems
+    assert any("wartość `kod` w polu <rola>" in problem for problem in problems)
+
+
 def test_attribute_defaults_and_writer(
     tmp_path,
 ) -> None:

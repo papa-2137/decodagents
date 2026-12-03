@@ -551,6 +551,48 @@ def extract_entries(
     return entries
 
 
+# --- Nagłówek ---
+
+def read_head(
+    text: str,
+    template: _model.Template,
+) -> tuple[_model.NoteEntry, list[str]]:
+    """Czyta nagłówek dokumentu według wzoru nagłówka szablonu; zwraca pola jako wpis i listę problemów.
+
+    Linie nagłówka dokumentu są dopasowywane do linii szablonu z polami `<x>`; pola-listy są
+    dzielone na elementy. Problemy: brak linii nagłówka (poza polami `opcjonalne`) i wartość
+    spoza `wartości`.
+
+    Po co: nagłówki plików wiedzy (i innych plików pisanych przez ludzi) czyta kod bez
+    znajomości nazw linii - zna je tylko szablon.
+
+    Uwaga: linie dokumentu niepasujące do żadnego wzoru są pomijane; wpis ma rodzaj `naglowek`.
+    """
+    patterns = [line for line in template.head.split("\n") if _placeholders(line)]
+    head = _without_comments(split_sections(text).head)
+    entry = _model.NoteEntry(kind="naglowek", section="", note_line=0)
+    found = []
+    for line in head.split("\n"):
+        pattern, groups = _match_any(line.strip(), patterns)
+        if pattern is not None and pattern not in found:
+            found.append(pattern)
+            for name, kind in _placeholders(pattern):
+                entry.fields[name] = groups[name].strip()
+                if kind == "lista":
+                    entry.lists[name] = _split_list(groups[name].strip(), template.head_list_item_pattern)
+    problems = []
+    for pattern in patterns:
+        names = [name for name, _ in _placeholders(pattern)]
+        if pattern not in found and not set(names) <= set(template.head_optional):
+            problems.append(f"Brak linii nagłówka `{pattern}`.")
+    for name, allowed in template.head_values.items():
+        value = entry.fields.get(name)
+        if value is not None and value not in allowed:
+            problems.append(f"Nagłówek: wartość `{value}` w polu <{name}> spoza listy: {', '.join(allowed)}.")
+    result = (entry, problems)
+    return result
+
+
 # --- Scalanie ---
 
 def _blocks(

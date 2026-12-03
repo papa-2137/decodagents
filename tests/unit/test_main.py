@@ -2,6 +2,8 @@
 
 import os
 
+import yaml
+
 import main as _main
 import decodagents.output as _output
 
@@ -47,6 +49,7 @@ def test_run_creates_output_with_marker_and_log(
     assert "gotowe" in log
     assert "zużycie: 0 wywołań modelu" in log
     assert os.path.isfile(os.path.join(output_dir, "_robocze", "zuzycie.md"))
+    assert "wiedza: 4 plików: crm.md (system, zespół), omni.md (system, zespół), python.md (technologia, rdzeń), roboforge.md (framework, zespół)" in log
 
 
 def test_wyniki_option_writes_outside_project(
@@ -85,6 +88,33 @@ def test_bad_config_gives_error_code_before_output(
     config_path = os.path.join(str(tmp_path), "config.yaml")
     with open(config_path, "w", encoding="utf-8") as file:
         file.write("llm: {}\n")
+
+    exit_code = _main.main(["--project", project, "--config", config_path])
+
+    assert exit_code == 1
+    assert not os.path.exists(os.path.join(project, "decodagents_notes"))
+
+
+def test_bad_knowledge_file_gives_error_code_before_output(
+    tmp_path,
+) -> None:
+    """Plik wiedzy bez wymaganej linii nagłówka daje kod 1, zanim powstanie katalog wyników."""
+    project = _make_project(tmp_path)
+    repo_dir = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    with open(os.path.join(repo_dir, "config.yaml"), encoding="utf-8") as file:
+        data = yaml.safe_load(file)
+    data["paths"] = {
+        "prompts": os.path.join(repo_dir, "prompts"),
+        "formats": os.path.join(repo_dir, "formaty"),
+        "knowledge": os.path.join(str(tmp_path), "wiedza"),
+    }
+    data["team"] = {"dir": os.path.join(str(tmp_path), "zespol")}
+    os.makedirs(os.path.join(str(tmp_path), "wiedza"))
+    with open(os.path.join(str(tmp_path), "wiedza", "zly.md"), "w", encoding="utf-8") as file:
+        file.write("# Zły\n\nRodzaj: system\n")
+    config_path = os.path.join(str(tmp_path), "config.yaml")
+    with open(config_path, "w", encoding="utf-8") as file:
+        yaml.safe_dump(data, file, allow_unicode=True)
 
     exit_code = _main.main(["--project", project, "--config", config_path])
 
