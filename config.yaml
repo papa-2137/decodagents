@@ -78,6 +78,11 @@ analysis:
   max_file_size_kb: 500
   review_rounds: 1
 
+# Pytania kontrolne (pytania_kontrolne.md): część z mapy składa kod, egzaminator dopisuje pytania z kodu pliku.
+questions:
+  examiner: true   # false - tylko pytania z mapy, bez wywołań modelu (jedno wywołanie na plik z notatką)
+  per_file: 3      # najwięcej pytań egzaminatora na plik
+
 # Ceny modeli za milion tokenów - opcjonalne; służą tylko do kosztu w _robocze/zuzycie.md.
 # Zera do uzupełnienia według cennika dostawcy. Klucz = nazwa modelu z profilu.
 pricing:

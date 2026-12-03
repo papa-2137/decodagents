@@ -4,7 +4,7 @@ Istnieje jako jedno miejsce, w którym widać kolejność etapów przebiegu. Ka�
 jest cienką nakładką na czystą funkcję (reguła 2 w `AGENTS.md`): funkcję da się wywołać
 i przetestować bez grafu. Na razie: `scan` → `planner` → `analyst` (jeden na plik, przez
 `Send`, równolegle) → recenzja i poprawki w pętli (`reviewer`, `fixer`, z limitem
-`analysis.review_rounds`) → agregaty z notatek (`aggregates`) → szkielety przebiegów (`flows`) → opisy przebiegów (`flow_writer`) → prompt zespołu (`team_prompt`) → przegląd (`overview_writer`) → `index.md` (`index`) → koniec; przy `--tylko-skan`
+`analysis.review_rounds`) → agregaty z notatek (`aggregates`) → szkielety przebiegów (`flows`) → opisy przebiegów (`flow_writer`) → prompt zespołu (`team_prompt`) → przegląd (`overview_writer`) → egzaminatorzy (`examiner`, `Send` na plik z notatką; `questions.examiner`) → pytania kontrolne (`questions`) → `index.md` (`index`) → koniec; przy `--tylko-skan`
 przebieg kończy się po `scan`, przy `--od-notatek` po `scan` idzie `load_notes` (plan
 i notatki z poprzedniego przebiegu), a po nim agregaty.
 Warstwa: graf, uruchamiany przez `main.py`.
@@ -19,6 +19,7 @@ from langgraph.types import Send
 
 import decodagents.aggregates as _aggregates
 import decodagents.agents.analyst as _analyst
+import decodagents.agents.examiner as _examiner
 import decodagents.agents.flow_writer as _flow_writer
 import decodagents.agents.overview_writer as _overview_writer
 import decodagents.agents.planner as _planner
@@ -31,6 +32,7 @@ import decodagents.map_report as _map_report
 import decodagents.model as _model
 import decodagents.notes_reader as _notes_reader
 import decodagents.output as _output
+import decodagents.questions as _questions
 import decodagents.scanner as _scanner
 import decodagents.state as _state
 import decodagents.team_prompt as _team_prompt
@@ -95,6 +97,22 @@ def _to_analysts(
         for entry in _planner.note_files(state["project_map"])
     ]
     targets = tasks or "aggregates"
+    return targets
+
+
+def _to_examiners(
+    state: _state.RunState,
+    runtime: Runtime[_context.RunContext],
+) -> list[Send] | str:
+    """Rozsyła pliki z notatką do egzaminatorów (jedno zadanie na plik); `questions.examiner: false` albo brak notatek - od razu `questions`."""
+    if not runtime.context.config.questions.examiner:
+        return "questions"
+    paths = {outcome.path for outcome in state.get("notes", {}).values() if outcome.note}
+    tasks = [
+        Send("examiner", {"project_map": state["project_map"], "entry": entry})
+        for entry in state["project_map"].files if entry.path in paths
+    ]
+    targets = tasks or "questions"
     return targets
 
 
@@ -174,6 +192,8 @@ def build_graph() -> CompiledStateGraph:
     builder.add_node("flow_writer", _flow_writer.flow_writer_node)
     builder.add_node("team_prompt", _team_prompt.team_prompt_node)
     builder.add_node("overview_writer", _overview_writer.overview_writer_node)
+    builder.add_node("examiner", _examiner.examiner_node, input_schema=_state.ExaminerTask)
+    builder.add_node("questions", _questions.questions_node)
     builder.add_node("index", _index.index_node)
     builder.add_edge(START, "scan")
     builder.add_conditional_edges("scan", _after_scan, {"koniec": END, "planner": "planner", "load_notes": "load_notes"})
@@ -188,7 +208,9 @@ def build_graph() -> CompiledStateGraph:
     builder.add_edge("flows", "flow_writer")
     builder.add_edge("flow_writer", "team_prompt")
     builder.add_edge("team_prompt", "overview_writer")
-    builder.add_edge("overview_writer", "index")
+    builder.add_conditional_edges("overview_writer", _to_examiners, ["examiner", "questions"])
+    builder.add_edge("examiner", "questions")
+    builder.add_edge("questions", "index")
     builder.add_edge("index", END)
     graph = builder.compile()
     return graph

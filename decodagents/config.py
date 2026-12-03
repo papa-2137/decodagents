@@ -222,6 +222,21 @@ def _build_analysis(
     return analysis
 
 
+def _build_questions(
+    data: object,
+) -> _model.QuestionsConfig:
+    """Sprawdza sekcję `questions`: `examiner` (prawda/fałsz), `per_file` (liczba całkowita co najmniej 1)."""
+    data = _check_mapping(data, "questions")
+    _check_keys(data, ["examiner", "per_file"], [], "questions")
+    if not isinstance(data["examiner"], bool):
+        raise ConfigError(f"questions.examiner: oczekiwano true albo false, a jest: {data['examiner']!r}.")
+    per_file = data["per_file"]
+    if isinstance(per_file, bool) or not isinstance(per_file, int) or per_file < 1:
+        raise ConfigError(f"questions.per_file: oczekiwano liczby całkowitej co najmniej 1, a jest: {per_file!r}.")
+    questions = _model.QuestionsConfig(examiner=data["examiner"], per_file=per_file)
+    return questions
+
+
 def _check_number(
     value: object,
     where: str,
@@ -266,7 +281,7 @@ def load_config(
     config_dir = os.path.dirname(config_path)
     file_name = os.path.basename(config_path)
     data = _check_mapping(_read_yaml(config_path), file_name)
-    _check_keys(data, ["llm", "paths", "team", "scan", "analysis"], ["pricing"], file_name)
+    _check_keys(data, ["llm", "paths", "team", "scan", "analysis", "questions"], ["pricing"], file_name)
     config = _model.Config(
         config_dir=config_dir,
         llm=_build_llm(data["llm"]),
@@ -275,5 +290,6 @@ def load_config(
         scan=_build_scan(data["scan"]),
         pricing=_build_pricing(data.get("pricing", {})),
         analysis=_build_analysis(data["analysis"]),
+        questions=_build_questions(data["questions"]),
     )
     return config

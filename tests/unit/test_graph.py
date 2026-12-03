@@ -82,12 +82,24 @@ def overview_for_prompt(
     return reply
 
 
+def examiner_for_prompt(
+    messages: list,
+) -> str:
+    """Udawany egzaminator: wszystkie grupy, jedno pytanie w grupie Pliki o pierwszą linię badanego pliku."""
+    path = re.search(r'<kod plik="(.+?)">', messages[1].content).group(1)
+    empty = "".join(f"## {name}\nBrak.\n\n" for name in ("Przebieg", "Transakcja", "Dane", "Błędy", "Ustawienia", "Systemy"))
+    reply = empty + f"## Pliki\n1. Do czego służy plik `{path}`?\n   - Gdzie w kodzie: `{path}`:1\n   - Źródło: egzaminator\n"
+    return reply
+
+
 def flows_and_overview(
     messages: list,
 ) -> str:
-    """Udawany model kroków po notatkach: autor przeglądu albo autor przebiegu bez frameworka."""
+    """Udawany model kroków po notatkach: autor przeglądu, egzaminator albo autor przebiegu bez frameworka."""
     if "Napisz przegląd robota" in messages[1].content:
         return overview_for_prompt(messages)
+    if "Ułóż pytania kontrolne" in messages[1].content:
+        return examiner_for_prompt(messages)
     return plain_for_prompt(messages)
 
 
@@ -102,6 +114,8 @@ def _respond(
         reply = NO_REMARKS
     elif "<mapa_projektu>" in user:
         reply = _test_planner.GOOD_PLAN
+    elif "Ułóż pytania kontrolne" in user:
+        reply = examiner_for_prompt(messages)
     elif "Napisz przegląd robota" in user:
         reply = overview_for_prompt(messages)
     elif "Napisz przebieg jednego uruchomienia" in user:
@@ -141,7 +155,7 @@ def test_graph_nodes_and_edges() -> None:
     """Graf: scan → planner albo load_notes → analitycy (Send) → zbieracz → recenzenci (Send) → zbieracz → poprawki (Send) → zbieracz notatek."""
     graph = _graph.build_graph().get_graph()
 
-    assert {"scan", "planner", "load_notes", "analyst", "notes_done", "reviewer", "reviews_done", "fixer", "aggregates", "flows", "flow_writer", "team_prompt", "overview_writer", "index"} <= set(graph.nodes)
+    assert {"scan", "planner", "load_notes", "analyst", "notes_done", "reviewer", "reviews_done", "fixer", "aggregates", "flows", "flow_writer", "team_prompt", "overview_writer", "examiner", "questions", "index"} <= set(graph.nodes)
     assert {(edge.source, edge.target, edge.conditional) for edge in graph.edges} == {
         ("__start__", "scan", False),
         ("scan", "planner", True),
@@ -161,7 +175,10 @@ def test_graph_nodes_and_edges() -> None:
         ("flows", "flow_writer", False),
         ("flow_writer", "team_prompt", False),
         ("team_prompt", "overview_writer", False),
-        ("overview_writer", "index", False),
+        ("overview_writer", "examiner", True),
+        ("overview_writer", "questions", True),
+        ("examiner", "questions", False),
+        ("questions", "index", False),
         ("index", "__end__", False),
     }
 
@@ -181,7 +198,7 @@ def test_run_graph_puts_map_into_state_and_writes_it(
     assert os.path.isfile(os.path.join(str(tmp_path), "_robocze", "plan.md"))
     assert os.path.isfile(os.path.join(str(tmp_path), "notatki", "src", "pomocnik.py.md"))
     for name in ("dane.md", "bledy.md", "ustawienia.md", "slowniczek.md", "index.md", "AGENTS.md", "przebieg_frameworku.md",
-                 "przebieg_transakcji.md", "przeglad.md", "_robocze/szkielety/przebieg_frameworku.md", "_robocze/szkielety/przebieg_transakcji.md"):
+                 "przebieg_transakcji.md", "przeglad.md", "pytania_kontrolne.md", "_robocze/szkielety/przebieg_frameworku.md", "_robocze/szkielety/przebieg_transakcji.md"):
         assert os.path.isfile(os.path.join(str(tmp_path), name))
     with open(os.path.join(str(tmp_path), "index.md"), encoding="utf-8") as file:
         assert "- [przeglad.md](przeglad.md) - Szeroki obraz robota" in file.read()
@@ -266,7 +283,7 @@ def test_from_notes_loads_notes_and_plan_without_model(
 
     final_state = _graph.run_graph(_EXAMPLE, ctx)
 
-    assert set(ctx.usage) == {"flow_writer", "overview_writer"}
+    assert set(ctx.usage) == {"flow_writer", "overview_writer", "examiner"}
     assert final_state["plan"].summary.startswith("Mini robot")
     outcomes = final_state["notes"]
     assert sorted(outcomes) == ["config.yml", "main.py", "run.bat", "src/pomocnik.py", "src/raport.py", "src/wspolne.py"]

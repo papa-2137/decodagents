@@ -25,6 +25,18 @@ def merge_notes(
     return merged
 
 
+def merge_questions(
+    current: dict[str, str],
+    update: dict[str, str],
+) -> dict[str, str]:
+    """Reducer `questions`: pytania egzaminatora jednego pliku dopisywane obok pytań pozostałych plików.
+
+    Po co: egzaminatorzy działają równolegle, każdy dla swojego pliku.
+    """
+    merged = {**current, **update}
+    return merged
+
+
 class RunState(TypedDict, total=False):
     """Stan jednego przebiegu: katalog robota i wyniki kolejnych węzłów.
 
@@ -33,13 +45,15 @@ class RunState(TypedDict, total=False):
 
     Uwaga: `total=False` - klucze dochodzą w miarę przebiegu (np. `project_map` po skanie),
     więc węzeł sięga tylko po klucze wyprodukowane przez węzły przed nim. `notes` (ścieżka →
-    wynik pliku) ma reducer `merge_notes`: równoległe węzły aktualizują każdy swój plik.
+    wynik pliku) ma reducer `merge_notes`: równoległe węzły aktualizują każdy swój plik;
+    `questions` (ścieżka → tekst pytań egzaminatora) - reducer `merge_questions`.
     """
 
     project: str
     project_map: _model.ProjectMap
     plan: _model.Plan
     notes: Annotated[dict[str, _model.NoteOutcome], merge_notes]
+    questions: Annotated[dict[str, str], merge_questions]
 
 
 class AnalystTask(TypedDict):
@@ -51,6 +65,17 @@ class AnalystTask(TypedDict):
 
     project_map: _model.ProjectMap
     plan: _model.Plan
+    entry: _model.FileEntry
+
+
+class ExaminerTask(TypedDict):
+    """Zadanie jednego egzaminatora wysłane przez `Send`: mapa i plik do przepytania.
+
+    Po co: każdy egzaminator czyta kod swojego pliku, a odpowiedź (krótki tekst pytań)
+    zapisuje pod ścieżką pliku w `questions` w stanie.
+    """
+
+    project_map: _model.ProjectMap
     entry: _model.FileEntry
 
 

@@ -42,6 +42,7 @@ def _valid_config_data() -> dict:
             "secret_values": [r"token=(?P<wartosc>\S+)"],
         },
         "analysis": {"chunk_lines": 300, "max_file_size_kb": 500, "review_rounds": 1},
+        "questions": {"examiner": True, "per_file": 2},
     }
     return data
 
@@ -86,6 +87,7 @@ def test_valid_config_loads(
     assert config.llm.max_concurrency == 4
     assert config.llm.form_fix_attempts == 2
     assert (config.analysis.chunk_lines, config.analysis.max_file_size_kb, config.analysis.review_rounds) == (300, 500, 1)
+    assert (config.questions.examiner, config.questions.per_file) == (True, 2)
 
 
 def test_missing_params_gives_empty_dict(
@@ -316,6 +318,7 @@ def test_missing_team_is_reported(
         (["scan"], "ignor"),
         (["scan", "roles"], "docs"),
         (["analysis"], "chunk"),
+        (["questions"], "per_plik"),
     ],
 )
 def test_unknown_key_is_reported(
@@ -423,3 +426,22 @@ def test_bad_review_rounds_is_reported(
     message = _load_error(path)
 
     assert "analysis.review_rounds" in message
+
+
+@pytest.mark.parametrize(
+    "key, value",
+    [("examiner", "tak"), ("examiner", 1), ("per_file", 0), ("per_file", True), ("per_file", "3")],
+)
+def test_bad_questions_value_is_reported(
+    tmp_path,
+    key,
+    value,
+) -> None:
+    """`questions.examiner` musi być true/false, `questions.per_file` liczbą całkowitą co najmniej 1."""
+    data = _valid_config_data()
+    data["questions"][key] = value
+
+    with pytest.raises(_config.ConfigError) as error:
+        _config.load_config(_write_config(str(tmp_path), data))
+
+    assert f"questions.{key}" in str(error.value)

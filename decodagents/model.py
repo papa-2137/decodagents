@@ -110,6 +110,20 @@ class AnalysisConfig:
 
 
 @dataclass
+class QuestionsConfig:
+    """Ustawienia pytań kontrolnych (sekcja `questions`).
+
+    Po co: egzaminator kosztuje jedno wywołanie modelu na plik - `examiner: false` zostawia
+    tylko pytania składane kodem z mapy (O4); `per_file` to najwięcej pytań egzaminatora na plik.
+
+    Uwaga: wartości domyślne służą testom budującym `Config` ręcznie.
+    """
+
+    examiner: bool = True
+    per_file: int = 3
+
+
+@dataclass
 class Pricing:
     """Cena modelu za milion tokenów wejścia i wyjścia (sekcja `pricing` configu).
 
@@ -137,6 +151,7 @@ class Config:
     scan: ScanConfig
     pricing: dict[str, Pricing] = field(default_factory=dict)
     analysis: AnalysisConfig = field(default_factory=AnalysisConfig)
+    questions: QuestionsConfig = field(default_factory=QuestionsConfig)
 
 
 # --- Zużycie modeli ---
