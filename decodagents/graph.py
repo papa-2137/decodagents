@@ -4,7 +4,7 @@ Istnieje jako jedno miejsce, w którym widać kolejność etapów przebiegu. Ka�
 jest cienką nakładką na czystą funkcję (reguła 2 w `AGENTS.md`): funkcję da się wywołać
 i przetestować bez grafu. Na razie: `scan` → `planner` → `analyst` (jeden na plik, przez
 `Send`, równolegle) → recenzja i poprawki w pętli (`reviewer`, `fixer`, z limitem
-`analysis.review_rounds`) → agregaty z notatek (`aggregates`) → szkielety przebiegów (`flows`) → opisy przebiegów (`flow_writer`) → prompt zespołu (`team_prompt`) → `index.md` (`index`) → koniec; przy `--tylko-skan`
+`analysis.review_rounds`) → agregaty z notatek (`aggregates`) → szkielety przebiegów (`flows`) → opisy przebiegów (`flow_writer`) → prompt zespołu (`team_prompt`) → przegląd (`overview_writer`) → `index.md` (`index`) → koniec; przy `--tylko-skan`
 przebieg kończy się po `scan`, przy `--od-notatek` po `scan` idzie `load_notes` (plan
 i notatki z poprzedniego przebiegu), a po nim agregaty.
 Warstwa: graf, uruchamiany przez `main.py`.
@@ -20,6 +20,7 @@ from langgraph.types import Send
 import decodagents.aggregates as _aggregates
 import decodagents.agents.analyst as _analyst
 import decodagents.agents.flow_writer as _flow_writer
+import decodagents.agents.overview_writer as _overview_writer
 import decodagents.agents.planner as _planner
 import decodagents.agents.reviewer as _reviewer
 import decodagents.context as _context
@@ -172,6 +173,7 @@ def build_graph() -> CompiledStateGraph:
     builder.add_node("flows", _flows.flows_node)
     builder.add_node("flow_writer", _flow_writer.flow_writer_node)
     builder.add_node("team_prompt", _team_prompt.team_prompt_node)
+    builder.add_node("overview_writer", _overview_writer.overview_writer_node)
     builder.add_node("index", _index.index_node)
     builder.add_edge(START, "scan")
     builder.add_conditional_edges("scan", _after_scan, {"koniec": END, "planner": "planner", "load_notes": "load_notes"})
@@ -185,7 +187,8 @@ def build_graph() -> CompiledStateGraph:
     builder.add_edge("aggregates", "flows")
     builder.add_edge("flows", "flow_writer")
     builder.add_edge("flow_writer", "team_prompt")
-    builder.add_edge("team_prompt", "index")
+    builder.add_edge("team_prompt", "overview_writer")
+    builder.add_edge("overview_writer", "index")
     builder.add_edge("index", END)
     graph = builder.compile()
     return graph

@@ -4,7 +4,7 @@ Istnieje, bo model w kilocode musi w jednym pliku dostać: o czym jest robot, sk
 uruchamia, jak wpina się we framework, w jakiej kolejności czytać notatki, co jest w każdym
 pliku wyniku i czego brakuje. Plik składa kod z mapy, planu, notatek i szablonów; linie
 pochodzą ze wzorów `formaty/index.md` (reguła 8 w `AGENTS.md`).
-Warstwa: rdzeń, wołany przez węzeł `index` grafu (po agregatach).
+Warstwa: rdzeń, wołany przez węzeł `index` grafu (na końcu) i przez autora przeglądu (`build_index`).
 """
 
 import datetime
@@ -152,6 +152,38 @@ def index_markdown(
 
 # --- Węzeł ---
 
+def build_index(
+    project_map: _model.ProjectMap,
+    project_plan: _model.Plan | None,
+    outcomes: dict[str, _model.NoteOutcome],
+    ctx: _context.RunContext,
+) -> tuple[str, int, int]:
+    """Składa tekst `index.md` z mapy, planu, notatek z dysku i plików wyniku; zwraca (tekst, liczba notatek, liczba plików wyniku).
+
+    Po co: ten sam tekst trafia do pliku (`write_index`) i do promptu autora przeglądu,
+    który działa przed zapisem indeksu (żeby `przeglad.md` był w spisie plików wyniku).
+    """
+    formats_dir = ctx.config.paths.formats
+    note_texts = {}
+    for path, outcome in outcomes.items():
+        if outcome.note:
+            note_texts[path] = _files.read_text_safe(os.path.join(ctx.output_dir, *outcome.note.split("/")))
+    output_files = _output_files(ctx.output_dir, formats_dir, ctx.config.team.prompt_output_name)
+    generated = datetime.datetime.now().strftime("%Y-%m-%d %H:%M")
+    text = index_markdown(
+        project_map,
+        project_plan,
+        outcomes,
+        note_texts,
+        output_files,
+        _formats.load_template(formats_dir, "notatka"),
+        _formats.load_template(formats_dir, "index"),
+        generated,
+    )
+    result = (text, len(note_texts), len(output_files))
+    return result
+
+
 def write_index(
     project_map: _model.ProjectMap,
     project_plan: _model.Plan | None,
@@ -160,28 +192,12 @@ def write_index(
 ) -> str:
     """Zapisuje `index.md` w katalogu wyników i linię w logu; zwraca ścieżkę pliku.
 
-    Uwaga: wołany po agregatach - spis plików wyniku obejmuje to, co już leży w katalogu wyników.
+    Uwaga: wołany na końcu - spis plików wyniku obejmuje to, co już leży w katalogu wyników.
     """
     with ctx.run_log.stage(_STAGE):
-        formats_dir = ctx.config.paths.formats
-        note_texts = {}
-        for path, outcome in outcomes.items():
-            if outcome.note:
-                note_texts[path] = _files.read_text_safe(os.path.join(ctx.output_dir, *outcome.note.split("/")))
-        output_files = _output_files(ctx.output_dir, formats_dir, ctx.config.team.prompt_output_name)
-        generated = datetime.datetime.now().strftime("%Y-%m-%d %H:%M")
-        text = index_markdown(
-            project_map,
-            project_plan,
-            outcomes,
-            note_texts,
-            output_files,
-            _formats.load_template(formats_dir, "notatka"),
-            _formats.load_template(formats_dir, "index"),
-            generated,
-        )
+        text, notes_count, files_count = build_index(project_map, project_plan, outcomes, ctx)
         path = _output.write_text(ctx.output_dir, _INDEX_FILE, text)
-        ctx.run_log.write(_STAGE, f"index.md: notatek {len(note_texts)}, plików wyniku {len(output_files)} - {path}")
+        ctx.run_log.write(_STAGE, f"index.md: notatek {notes_count}, plików wyniku {files_count} - {path}")
     return path
 
 

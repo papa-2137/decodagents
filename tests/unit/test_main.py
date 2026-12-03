@@ -35,12 +35,12 @@ def _read_log(
     return text
 
 
-_FAKE_MODEL = _fakes.FakeChatModel(respond=_test_graph.plain_for_prompt)
+_FAKE_MODEL = _fakes.FakeChatModel(respond=_test_graph.flows_and_overview)
 
 
 @dataclasses.dataclass
 class _ContextWithFakeModel(_context.RunContext):
-    """Kontekst przebiegu z udawanym modelem autora przebiegu - test `main` bez sieci."""
+    """Kontekst przebiegu z udawanym modelem autorów przebiegu i przeglądu - test `main` bez sieci."""
 
     make_model: object = lambda config, agent: _FAKE_MODEL
 
@@ -202,7 +202,7 @@ def test_from_notes_keeps_notes_and_plan_and_clears_the_rest(
     tmp_path,
     monkeypatch,
 ) -> None:
-    """`--od-notatek`: notatki i plan zostają, reszta katalogu wyników jest czyszczona; jedyne wywołanie modelu to autor przebiegu (udawany model)."""
+    """`--od-notatek`: notatki i plan zostają, reszta katalogu wyników jest czyszczona; wywołania modelu tylko autorów przebiegu i przeglądu (udawany model)."""
     monkeypatch.setattr(_context, "RunContext", _ContextWithFakeModel)
     project = _make_project(tmp_path)
     output_dir = os.path.join(str(tmp_path), "wyniki")
@@ -226,4 +226,5 @@ def test_from_notes_keeps_notes_and_plan_and_clears_the_rest(
     assert "recenzje:" not in log
     assert "tryb --od-notatek" in log
     assert "flow_writer: przebieg.md: zapisany, problemy formy: 0" in log
-    assert "1 wywołań modelu" in log
+    assert "overview_writer: przeglad.md: zapisany, problemy formy: 0" in log
+    assert "2 wywołań modelu" in log

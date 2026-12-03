@@ -274,7 +274,7 @@ Fazy: A Fundament (1-6) · B Dostęp do modelu (7-10) · C Formaty, wiedza i pro
 
 **Krok 49. Przegląd: `przeglad.md` (poziom 2)**
 - **Funkcja:** szeroki obraz, od którego przyszły model zaczyna (rola `final.md` z testu zespołu), za cenę jednego wywołania.
-- **Robimy:** `prompts/overview_writer/` (wejście: `index.md`, agregaty, przebiegi - bez kodu i bez wszystkich notatek); `agents/overview_writer.py`; odsyłacze do notatek obowiązkowe (kontrola: każdy odsyłacz wskazuje istniejącą notatkę); testy na udawanym modelu. Uwzględnienie wyniku O1, jeśli jest.
+- **Robimy:** `prompts/overview_writer/` (wejście: tekst `index.md`, przebiegi, `bledy.md` i `dane.md`, lista ścieżek notatek - bez kodu i bez notatek); `agents/overview_writer.py` - węzeł przed `index` (żeby `przeglad.md` był w spisie plików wyniku; tekst indeksu z `index.build_index`); odsyłacze do notatek obowiązkowe (kontrola: każdy odsyłacz wskazuje istniejącą notatkę albo plik wyniku, opis ma odsyłacz do notatki, każda pozycja przepływu i ryzyk też); testy na udawanym modelu. Uwzględnienie wyniku O1, jeśli jest.
 - **Sprawdzamy:** `python -m pytest tests/unit`; `--od-notatek` na robotach 02 i 03.
 
 **Krok 50. Pytania kontrolne** `[zgoda]`

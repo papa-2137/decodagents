@@ -67,6 +67,30 @@ def plain_for_prompt(
     return reply
 
 
+def overview_for_prompt(
+    messages: list,
+) -> str:
+    """Udawany autor przeglądu: trzy sekcje z odsyłaczem do pierwszej notatki z listy `<notatki>`."""
+    user = messages[1].content
+    note = user.split("<notatki>\n")[1].split("\n")[0]
+    link = f"[{note[len('notatki/'):-len('.md')]}]({note})"
+    reply = (
+        f"## Co robi robot\nRobot liczy kwoty zamówień {link}.\n\n"
+        f"## Przepływ od początku do końca\n1. Start robota {link}.\n2. Zapis wyniku {link}.\n\n"
+        f"## Najważniejsze ryzyka\n- Brak pliku wejściowego kończy uruchomienie {link}.\n"
+    )
+    return reply
+
+
+def flows_and_overview(
+    messages: list,
+) -> str:
+    """Udawany model kroków po notatkach: autor przeglądu albo autor przebiegu bez frameworka."""
+    if "Napisz przegląd robota" in messages[1].content:
+        return overview_for_prompt(messages)
+    return plain_for_prompt(messages)
+
+
 def _respond(
     messages: list,
 ) -> str:
@@ -78,6 +102,8 @@ def _respond(
         reply = NO_REMARKS
     elif "<mapa_projektu>" in user:
         reply = _test_planner.GOOD_PLAN
+    elif "Napisz przegląd robota" in user:
+        reply = overview_for_prompt(messages)
     elif "Napisz przebieg jednego uruchomienia" in user:
         reply = plain_for_prompt(messages)
     elif "Napisz sekcje opisowe przebiegu transakcji" in user:
@@ -115,7 +141,7 @@ def test_graph_nodes_and_edges() -> None:
     """Graf: scan → planner albo load_notes → analitycy (Send) → zbieracz → recenzenci (Send) → zbieracz → poprawki (Send) → zbieracz notatek."""
     graph = _graph.build_graph().get_graph()
 
-    assert {"scan", "planner", "load_notes", "analyst", "notes_done", "reviewer", "reviews_done", "fixer", "aggregates", "flows", "flow_writer", "team_prompt", "index"} <= set(graph.nodes)
+    assert {"scan", "planner", "load_notes", "analyst", "notes_done", "reviewer", "reviews_done", "fixer", "aggregates", "flows", "flow_writer", "team_prompt", "overview_writer", "index"} <= set(graph.nodes)
     assert {(edge.source, edge.target, edge.conditional) for edge in graph.edges} == {
         ("__start__", "scan", False),
         ("scan", "planner", True),
@@ -134,7 +160,8 @@ def test_graph_nodes_and_edges() -> None:
         ("aggregates", "flows", False),
         ("flows", "flow_writer", False),
         ("flow_writer", "team_prompt", False),
-        ("team_prompt", "index", False),
+        ("team_prompt", "overview_writer", False),
+        ("overview_writer", "index", False),
         ("index", "__end__", False),
     }
 
@@ -154,8 +181,10 @@ def test_run_graph_puts_map_into_state_and_writes_it(
     assert os.path.isfile(os.path.join(str(tmp_path), "_robocze", "plan.md"))
     assert os.path.isfile(os.path.join(str(tmp_path), "notatki", "src", "pomocnik.py.md"))
     for name in ("dane.md", "bledy.md", "ustawienia.md", "slowniczek.md", "index.md", "AGENTS.md", "przebieg_frameworku.md",
-                 "przebieg_transakcji.md", "_robocze/szkielety/przebieg_frameworku.md", "_robocze/szkielety/przebieg_transakcji.md"):
+                 "przebieg_transakcji.md", "przeglad.md", "_robocze/szkielety/przebieg_frameworku.md", "_robocze/szkielety/przebieg_transakcji.md"):
         assert os.path.isfile(os.path.join(str(tmp_path), name))
+    with open(os.path.join(str(tmp_path), "index.md"), encoding="utf-8") as file:
+        assert "- [przeglad.md](przeglad.md) - Szeroki obraz robota" in file.read()
     with open(ctx.run_log.path, encoding="utf-8") as file:
         assert "scan: 7 plików, technologia: python, framework: roboforge.md" in file.read()
 
@@ -237,7 +266,7 @@ def test_from_notes_loads_notes_and_plan_without_model(
 
     final_state = _graph.run_graph(_EXAMPLE, ctx)
 
-    assert set(ctx.usage) == {"flow_writer"}
+    assert set(ctx.usage) == {"flow_writer", "overview_writer"}
     assert final_state["plan"].summary.startswith("Mini robot")
     outcomes = final_state["notes"]
     assert sorted(outcomes) == ["config.yml", "main.py", "run.bat", "src/pomocnik.py", "src/raport.py", "src/wspolne.py"]
