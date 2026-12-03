@@ -21,7 +21,7 @@ Kamienie milowe: M1 szkielet (krok 6) ✅ · M2 model (10) ✅ · M3 formaty, wi
 
 Otwarte sprawy z `plan.md`, sekcja 11: O1 ⬜ · O2 ⬜ · O3 ⬜ · O4 ⬜ · O5 ✅ (`@dataclass`, decyzja przed krokiem 1) · O6 ✅ (`roboforge.md` zatwierdzony w kroku 15)
 
-Stan testów po ostatnim kroku: `python -m pytest tests/unit` → 335 passed, 2 skipped (krok 42; ostrzeżenia `DeprecationWarning` z pluginu `langsmith` - zostawione)
+Stan testów po ostatnim kroku: `python -m pytest tests/unit` → 340 passed, 2 skipped (krok 43; ostrzeżenia `DeprecationWarning` z pluginu `langsmith` - zostawione)
 
 ---
 
@@ -68,6 +68,14 @@ Kroki 30-40 z krokami dodatkowymi 34a, 35a, 35b, 37a, 40a (faza E, zamknięta) w
 - Test użytkownika: pytest 335 passed, 2 skipped; `--od-notatek` na robocie 03 - 0 wywołań modelu, 0.2 s; `bledy.md` 40 błędów (biznesowe, potem techniczne, z zasięgiem), `ustawienia.md` 38, `slowniczek.md` 24 terminy, 3 z kilkoma definicjami (`BusinessRuleException`, `id_crm`, `wyniki`). `dane.md` robota 03 bez łańcuchów - notatki sprzed zasady nazw ścieżek z kroku 41.
 - Propozycja commita: „Krok 42: agregaty bledy.md, ustawienia.md, slowniczek.md”
 
+### Krok 43. `index.md` - ✅
+- Co zrobione: `decodagents/index.py` - `index_markdown` według `formaty/index.md`: nagłówek (robot, data, technologia, framework, uwaga o `_robocze/`), o projekcie (podsumowanie planu; bez planu - zdanie zastępcze, bo sekcja wymagana), punkty wejścia z powodem, punkty frameworka z zakresem, kolejność czytania (z mapy, tylko pliki z notatką), spis notatek z pierwszym zdaniem „Celu” (`first_sentence`), pliki wyniku z „kiedy czytać” z ich szablonów (`_output_files`; plik bez szablonu - „plik wyniku”), drzewo plików (`map_report.tree_lines`, teraz publiczne), pokrycie (`_coverage`: brak notatki z powodem, problemy formy/zgodności, uwagi po ostatniej recenzji, pliki frameworka, sekrety, puste pliki); `write_index`, `index_node`. Graf: `aggregates → index → END`.
+- Warianty przyjęte bez zgody: indeks jako osobny węzeł po agregatach (spis plików wyniku z katalogu); zdanie zastępcze zamiast `Brak.` w wymaganej sekcji „O projekcie”.
+- Odstępstwa od planu: brak.
+- Testy: `tests/unit/test_index.py` - 5 (forma, nagłówek i fakty z mapy; kolejność czytania, spis notatek i pokrycie; brak planu; pierwsze zdanie; pliki wyniku); `test_graph.py` - krawędź `index`, `index.md` po przebiegu; `test_main.py` - plik do wyczyszczenia `stary.md` zamiast `index.md`; inżynier: 340 passed, 2 skipped.
+- Test użytkownika: pytest 340 passed, 2 skipped; `--od-notatek` na robocie 03 - `index.md`: podsumowanie z planu, 2 punkty wejścia, 5 punktów frameworka, kolejność czytania od `main.py` (8 notatek), cztery agregaty z opisem, drzewo z rolami i zasięgami, w pokryciu `src/__init__.py` (pusty). Uwaga na później: pierwsze zdania „Celu” często zaczynają się od „Plik jest/zawiera…” - spis czytelny, ale mało treściwy przy `main.py`.
+- Propozycja commita: „Krok 43: index.md”
+
 ---
 
 ## Decyzje
@@ -80,3 +88,4 @@ Kroki 30-40 z krokami dodatkowymi 34a, 35a, 35b, 37a, 40a (faza E, zamknięta) w
 | przed 1 | Raport kopiowany do plików projektu claude.ai po każdym wpisie | tylko kopia na dysku | zgoda |
 | 41 | Jednolite nazwy zasobów przez zasadę w prompcie analityka (ścieżka względem robota, część zmienna w `<>`), w kodzie tylko proste ujednolicenie; węzeł `aggregates` po notatkach i po `load_notes` | heurystyka łącząca opisy („X w Y”) w kodzie; agent ujednolicający nazwy | tryb mieszany |
 | 42 | Kolejność rodzajów błędów z szablonu; ustawienia łączone po dokładnej nazwie; terminy porównywane bez apostrofów, różne definicje obok siebie | kolejność rodzajów w kodzie; łączenie ustawień po nazwie bez prefiksu sekcji; scalanie definicji terminu | tryb mieszany |
+| 43 | `index.md` jako osobny węzeł po agregatach; zdanie zastępcze przy braku planu; kolejność czytania tylko z plikami z notatką | indeks w węźle agregatów; `Brak.` w wymaganej sekcji | tryb mieszany |

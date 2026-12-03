@@ -66,7 +66,7 @@ def test_graph_nodes_and_edges() -> None:
     """Graf: scan → planner albo load_notes → analitycy (Send) → zbieracz → recenzenci (Send) → zbieracz → poprawki (Send) → zbieracz notatek."""
     graph = _graph.build_graph().get_graph()
 
-    assert {"scan", "planner", "load_notes", "analyst", "notes_done", "reviewer", "reviews_done", "fixer", "aggregates", "index"} <= set(graph.nodes)
+    assert {"scan", "planner", "load_notes", "analyst", "notes_done", "reviewer", "reviews_done", "fixer", "aggregates", "flows", "team_prompt", "index"} <= set(graph.nodes)
     assert {(edge.source, edge.target, edge.conditional) for edge in graph.edges} == {
         ("__start__", "scan", False),
         ("scan", "planner", True),
@@ -82,7 +82,9 @@ def test_graph_nodes_and_edges() -> None:
         ("reviews_done", "fixer", True),
         ("reviews_done", "aggregates", True),
         ("fixer", "notes_done", False),
-        ("aggregates", "index", False),
+        ("aggregates", "flows", False),
+        ("flows", "team_prompt", False),
+        ("team_prompt", "index", False),
         ("index", "__end__", False),
     }
 
@@ -101,7 +103,8 @@ def test_run_graph_puts_map_into_state_and_writes_it(
     assert os.path.isfile(os.path.join(str(tmp_path), "_robocze", "mapa.md"))
     assert os.path.isfile(os.path.join(str(tmp_path), "_robocze", "plan.md"))
     assert os.path.isfile(os.path.join(str(tmp_path), "notatki", "src", "pomocnik.py.md"))
-    for name in ("dane.md", "bledy.md", "ustawienia.md", "slowniczek.md", "index.md"):
+    for name in ("dane.md", "bledy.md", "ustawienia.md", "slowniczek.md", "index.md", "AGENTS.md",
+                 "_robocze/szkielety/przebieg_frameworku.md", "_robocze/szkielety/przebieg_transakcji.md"):
         assert os.path.isfile(os.path.join(str(tmp_path), name))
     with open(ctx.run_log.path, encoding="utf-8") as file:
         assert "scan: 7 plików, technologia: python, framework: roboforge.md" in file.read()

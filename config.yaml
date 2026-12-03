@@ -46,6 +46,9 @@ paths:
 team:
   dir: zespol
   # dir: C:\Users\<uzytkownik>\projects\zespol_rpa
+  # Nazwa promptu zespołu (zespol/prompt_kilocode.md) w katalogu wyników: AGENTS.md wczytuje kilocode sam -
+  # w katalogu otwartym jako projekt od razu, w podkatalogu projektu przy czytaniu plików z tego katalogu.
+  prompt_output_name: AGENTS.md
 
 # Skaner projektu. Pliki-sekrety trafiają do modelu tylko jako metadane (nazwa, rozmiar).
 # Wartości pasujące do secret_values są maskowane (***) przed wysłaniem do modelu; każdy wzorzec

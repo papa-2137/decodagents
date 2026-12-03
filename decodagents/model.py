@@ -62,9 +62,13 @@ class TeamConfig:
 
     Po co: rdzeń podmieniamy przy aktualizacji, a warstwa zespołu zostaje (może być osobnym
     repozytorium); program zna tylko jej ścieżkę.
+
+    Uwaga: `prompt_output_name` to nazwa, pod którą prompt zespołu trafia do wyników -
+    `AGENTS.md`, bo ten plik kilocode wczytuje sam (O2, krok 44).
     """
 
     dir: str
+    prompt_output_name: str = "AGENTS.md"
 
 
 @dataclass

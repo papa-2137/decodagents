@@ -114,3 +114,14 @@ def test_output_files_with_when_to_read(
     assert [item["plik"] for item in files] == ["AGENTS.md", "dane.md"]
     assert files[1]["kiedy"].startswith("Skąd robot bierze dane")
     assert files[0]["kiedy"] == "plik wyniku"
+
+
+def test_team_prompt_in_output_files_has_its_own_description(
+    tmp_path,
+) -> None:
+    """Prompt zespołu w spisie plików wyniku ma stały opis, a nie opis ogólny."""
+    (tmp_path / "AGENTS.md").write_text("x", encoding="utf-8")
+
+    files = _index._output_files(str(tmp_path), os.path.join(_REPO_DIR, "formaty"), "AGENTS.md")
+
+    assert files[0]["kiedy"].startswith("Zasady pracy na tych notatkach")

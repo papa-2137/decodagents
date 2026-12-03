@@ -26,6 +26,7 @@ _STAGE = "index"
 _INDEX_FILE = "index.md"
 _NO_VALUE = "brak"
 _NO_SUMMARY = "Podsumowanie projektu niedostępne (brak planu z poprzedniego przebiegu)."
+_TEAM_PROMPT_WHEN = "Zasady pracy na tych notatkach (prompt zespołu) - kilocode wczytuje go sam."
 
 
 # --- Części ---
@@ -43,11 +44,12 @@ def first_sentence(
 def _output_files(
     output_dir: str,
     formats_dir: str,
+    team_prompt_name: str = "",
 ) -> list[dict[str, str]]:
     """Zwraca pliki wyniku z katalogu głównego wyników (bez `index.md`) z jednym zdaniem „kiedy czytać” z ich szablonów.
 
-    Uwaga: plik bez szablonu w `formaty/` (np. prompt zespołu) dostaje pusty opis - nazwę szablonu
-    daje nazwa pliku bez `.md`.
+    Uwaga: nazwę szablonu daje nazwa pliku bez `.md`; prompt zespołu (`team_prompt_name`) ma
+    stały opis, a inny plik bez szablonu - opis ogólny.
     """
     files = []
     for name in sorted(os.listdir(output_dir)):
@@ -55,8 +57,8 @@ def _output_files(
         if not name.endswith(".md") or name == _INDEX_FILE or not os.path.isfile(path):
             continue
         template_name = name[: -len(".md")]
-        when = ""
-        if os.path.isfile(os.path.join(formats_dir, name)):
+        when = _TEAM_PROMPT_WHEN if name == team_prompt_name else ""
+        if not when and os.path.isfile(os.path.join(formats_dir, name)):
             when = _formats.load_template(formats_dir, template_name).when_to_read
         files.append({"plik": name, "sciezka": name, "kiedy": when or "plik wyniku"})
     return files
@@ -166,7 +168,7 @@ def write_index(
         for path, outcome in outcomes.items():
             if outcome.note:
                 note_texts[path] = _files.read_text_safe(os.path.join(ctx.output_dir, *outcome.note.split("/")))
-        output_files = _output_files(ctx.output_dir, formats_dir)
+        output_files = _output_files(ctx.output_dir, formats_dir, ctx.config.team.prompt_output_name)
         generated = datetime.datetime.now().strftime("%Y-%m-%d %H:%M")
         text = index_markdown(
             project_map,

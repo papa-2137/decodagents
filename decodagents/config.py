@@ -148,10 +148,16 @@ def _build_team(
     data: object,
     config_dir: str,
 ) -> _model.TeamConfig:
-    """Sprawdza sekcję `team` i zwraca ścieżkę bezwzględną katalogu warstwy zespołu."""
+    """Sprawdza sekcję `team` i zwraca ścieżkę bezwzględną katalogu warstwy zespołu oraz nazwę promptu w wynikach.
+
+    Uwaga: `prompt_output_name` jest opcjonalny (domyślnie `AGENTS.md`); musi być samą nazwą pliku `.md`.
+    """
     data = _check_mapping(data, "team")
-    _check_keys(data, ["dir"], [], "team")
-    team = _model.TeamConfig(dir=_resolve_path(data["dir"], config_dir))
+    _check_keys(data, ["dir"], ["prompt_output_name"], "team")
+    name = data.get("prompt_output_name", "AGENTS.md")
+    if not isinstance(name, str) or not name.endswith(".md") or "/" in name or "\\" in name:
+        raise ConfigError(f"team.prompt_output_name: oczekiwano samej nazwy pliku z rozszerzeniem .md, jest: {name!r}.")
+    team = _model.TeamConfig(dir=_resolve_path(data["dir"], config_dir), prompt_output_name=name)
     return team
 
 

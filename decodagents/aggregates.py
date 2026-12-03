@@ -96,22 +96,18 @@ def data_markdown(
 
 # --- Błędy ---
 
-def errors_markdown(
+def collect_errors(
     notes: list[tuple[str, str, str]],
     scopes: dict[str, str],
     note_template: _model.Template,
-    errors_template: _model.Template,
-    generated: str,
-) -> tuple[str, int]:
-    """Składa `bledy.md` z sekcji błędów wszystkich notatek; zwraca (tekst, liczba błędów).
+    order: list[str],
+) -> list[dict[str, str]]:
+    """Zwraca błędy wszystkich notatek jako pola linii agregatu, posortowane po rodzaju (kolejność `order`), pliku i linii.
 
-    Po co: gdzie robot się wywraca i jak reaguje - w jednym miejscu, z podziałem na rodzaje.
+    Po co: wspólne źródło dla `bledy.md` i dla sekcji błędów w szkieletach przebiegów.
 
-    Uwaga: kolejność rodzajów to kolejność wartości `rodzaj` w szablonie `bledy`; potem plik
-    i linia. Zasięg to zasięg pliku z mapy projektu (`scopes`: plik → zasięg, brak - `brak`).
+    Uwaga: zasięg to zasięg pliku z mapy projektu (`scopes`: plik → zasięg, brak - `brak`).
     """
-    section = _formats.section_by_lines(errors_template, "bledy")
-    order = section.allowed_values.get("rodzaj", [])
     errors = []
     for path, note_path, text in notes:
         for entry in _formats.extract_entries(text, note_template):
@@ -126,6 +122,24 @@ def errors_markdown(
                     "zasieg": scopes.get(path, "brak"),
                 })
     errors.sort(key=lambda item: (order.index(item["rodzaj"]) if item["rodzaj"] in order else len(order), item["plik"], int(item["linia"])))
+    return errors
+
+
+def errors_markdown(
+    notes: list[tuple[str, str, str]],
+    scopes: dict[str, str],
+    note_template: _model.Template,
+    errors_template: _model.Template,
+    generated: str,
+) -> tuple[str, int]:
+    """Składa `bledy.md` z sekcji błędów wszystkich notatek; zwraca (tekst, liczba błędów).
+
+    Po co: gdzie robot się wywraca i jak reaguje - w jednym miejscu, z podziałem na rodzaje.
+
+    Uwaga: kolejność rodzajów to kolejność wartości `rodzaj` w szablonie `bledy`; potem plik i linia.
+    """
+    section = _formats.section_by_lines(errors_template, "bledy")
+    errors = collect_errors(notes, scopes, note_template, section.allowed_values.get("rodzaj", []))
     lines = [_formats.fill_line(section, error) for error in errors]
     text = _formats.render_document(errors_template, {"data": generated}, {"bledy": lines})
     result = (text, len(errors))

@@ -226,6 +226,21 @@ def test_team_dir_is_resolved(
     config = _config.load_config(path)
 
     assert config.team.dir == os.path.join(config_dir, "zespol")
+    assert config.team.prompt_output_name == "AGENTS.md"
+
+
+@pytest.mark.parametrize("name", ["prompt.txt", "wyniki/AGENTS.md", ""])
+def test_bad_prompt_output_name_is_reported(
+    tmp_path,
+    name: str,
+) -> None:
+    """`team.prompt_output_name` musi być samą nazwą pliku `.md`."""
+    data = _valid_config_data()
+    data["team"]["prompt_output_name"] = name
+
+    message = _load_error(_write_config(str(tmp_path), data))
+
+    assert "team.prompt_output_name" in message
 
 
 @pytest.mark.parametrize(
