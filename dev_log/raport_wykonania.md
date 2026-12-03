@@ -10,7 +10,7 @@
 | A - Fundament (kroki 1-6) | ✅ |
 | B - Dostęp do modelu (7-10) | ✅ |
 | C - Formaty, wiedza i prompty (11-17) | ✅ |
-| D - Mapa projektu bez modelu (18-29) | ⬜ |
+| D - Mapa projektu bez modelu (18-29) | 🟡 |
 | E - Notatki (30-40) | ⬜ |
 | F - Mapa i agregaty (41-45) | ⬜ |
 | G - Przebiegi, synteza i pytania (46-51) | ⬜ |
@@ -187,6 +187,14 @@ Odpowiedzi użytkownika na pytania inżyniera po lekturze dokumentów (2026-12-0
 - Test użytkownika: `pip install jinja2`, pytest 147 passed - OK.
 - Propozycja commita: „Krok 17: prompts.py - prompt bazowy, uwagi zespołu i dane z Jinja2 (M3)”
 
+### Krok 18. Robot testowy 03: `03_robot_transakcje` - ✅
+- Co zrobione: `C:\Users\jankiwoj_box\Documents\projects\claude\tests\03_robot_transakcje\` (poza repo, reguły stylu go nie dotyczą) - 440 linii Pythona: `main.py` (worker `ObslugaZgloszen(_Worker)` z 5 punktami frameworka: `initialization` - logowanie OMNI i sprawdzenie CRM, `get_data` - CSV albo XLSX z limitem z configu, `automation_process` - walidacja, wyszukanie w OMNI, zmiana w CRM, BRE dla złych danych i brakującego klienta, `on_error` - błąd biznesowy a techniczny z ponownym logowaniem przed ponowieniem, `end_process` - zamknięcie OMNI, raport, archiwizacja wejścia), `src/omni_page.py` (`OmniPage(_Webpage)`, `OMNI_URL`, `OMNI_USER`/`OMNI_PASSWORD`, sesja 30 min), `src/crm_api.py` (`CrmClient`, `CRM_API_URL`, `CRM_TOKEN`, 429 z ponowieniami, 404 → `KlientNieIstniejeWCrm`, 401/5xx), `src/reguly.py` (tylko transakcja: walidacja i 4 typy zmian), `src/raport.py` (tylko `end_process`: raport Excel, archiwum), `src/wspolne.py` (oba zasięgi: statusy, odczyt CSV/XLSX, normalizacja); `config.yml`, `run.bat`, `requirements.txt` (roboforge z git), `dane/wejscie/zgloszenia.csv` (5 zgłoszeń, 2 celowo błędne).
+- Warianty przyjęte bez zgody: CSV jako wejście (XLSX jako druga ścieżka); robot ma `on_error` i `end_process` (osobliwość frameworka); `KlientNieIstniejeWCrm` zamieniany na BRE; sekrety tylko jako zmienne środowiskowe (pliki sekretów ma robot 01).
+- Odstępstwa od planu: brak.
+- Testy: `py_compile` każdego pliku - OK (inżynier i użytkownik); repo decodagents bez zmian - 147 passed.
+- Test użytkownika: kontrola składni i przegląd struktury - OK.
+- Propozycja commita: poza repo decodagents (opcjonalnie w repo `tests`).
+
 ---
 
 ## Decyzje
@@ -264,3 +272,6 @@ Odpowiedzi użytkownika na pytania inżyniera po lekturze dokumentów (2026-12-0
 | 17 | Katalogi promptów i zespołu jako parametry `build_messages` | stałe ścieżki w module | tryb mieszany |
 | 17 | Zdanie o pierwszeństwie uwag zespołu z zastrzeżeniem, że szablon odpowiedzi obowiązuje | samo pierwszeństwo uwag | tryb mieszany |
 | 17 | Znaczniki danych obcych w szablonie `user.md` | znaczniki doklejane w kodzie | tryb mieszany |
+| 18 | Wejście robota 03 z CSV, XLSX jako druga ścieżka | sam Excel | tryb mieszany |
+| 18 | Robot 03 ma `on_error` i `end_process` | sam `on_error` | tryb mieszany |
+| 18 | `KlientNieIstniejeWCrm` → `BusinessRuleException` | osobny błąd techniczny | tryb mieszany |
