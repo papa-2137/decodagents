@@ -148,20 +148,29 @@ def test_reviewer_prompt_has_code_note_and_project_context(
     assert "- `main.py`:1 - uruchamiany z run.bat:3" in prompt
 
 
-def test_chunked_file_is_not_reviewed(
+def test_chunked_file_is_reviewed_and_fixed_by_editor(
     tmp_path,
 ) -> None:
-    """Plik opisany po kawałkach jest na razie bez recenzji (decyzja z kroku 37)."""
-    model = _Model()
+    """Plik opisany po kawałkach: recenzja z całym kodem, poprawkę nanosi redaktor (notatka + uwagi, bez kodu), potem recenzja sprawdzająca."""
+    model = _Model(remarks_for="main.py")
     ctx = _test_graph._context_for(str(tmp_path / "wyniki"), respond=model)
     ctx.config.analysis.chunk_lines = 50
     ctx.config.llm.agents["editor"] = ctx.config.llm.agents["analyst"]
+    editor_prompts = []
 
     def respond(
         messages: list,
     ) -> str:
-        """Kawałki i redaktor jak w testach analityka, reszta jak udawany zespół."""
-        reply = _test_analyst._chunk_note(messages) if "kawałek" in messages[1].content.lower() or "redaktorem" in messages[0].content else model(messages)
+        """Kawałki i redaktor jak w testach analityka, reszta jak udawany zespół; zapamiętuje prompty redaktora."""
+        system, user = messages[0].content, messages[1].content
+        if "redaktorem" in system:
+            editor_prompts.append(user)
+        if "Zrecenzuj notatkę pliku" in user:
+            reply = model(messages)
+        elif "kawałek" in user.lower() or "redaktorem" in system:
+            reply = _test_analyst._chunk_note(messages)
+        else:
+            reply = model(messages)
         return reply
 
     ctx.make_model = lambda config, agent: _test_analyst._fakes.FakeChatModel(respond=respond)
@@ -169,5 +178,16 @@ def test_chunked_file_is_not_reviewed(
     final_state = _graph.run_graph(_test_analyst._long_robot(tmp_path), ctx)
 
     outcome = final_state["notes"]["main.py"]
-    assert (outcome.chunked, outcome.reviews) == (True, 0)
-    assert "reviewer" not in ctx.usage
+    assert (outcome.chunked, outcome.reviews, outcome.fixes, outcome.remarks) == (True, 2, 1, [])
+    review_prompt = next(prompt for prompt in model.prompts if "Zrecenzuj notatkę pliku `main.py`" in prompt)
+    assert "120 |     x = 6" in review_prompt
+    fix_prompt = editor_prompts[-1]
+    assert "Popraw notatkę pliku `main.py`" in fix_prompt
+    assert "- [Błędy i wyjątki] brak obsługi błędu z linii 22: komunikat i koniec" in fix_prompt
+    assert '<notatka plik="main.py">\n# Notatka: main.py' in fix_prompt
+    assert "x = 1" not in fix_prompt
+    assert ctx.usage["editor"].calls == 2
+    with open(ctx.run_log.path, encoding="utf-8") as file:
+        log = file.read()
+    assert "main.py (poprawka po recenzji, redaktor)" in log
+    assert "reviewer: main.py: recenzja 2 - uwag: 0" in log

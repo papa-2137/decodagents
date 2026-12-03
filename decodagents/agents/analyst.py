@@ -367,12 +367,19 @@ def fix_note(
 
     Po co: analityk widzi kod i sam ocenia uwagi recenzenta (uwagę niezgodną z kodem pomija);
     poprawiona notatka przechodzi tę samą kontrolę formy i zgodności z kodem.
+
+    Uwaga: notatkę pliku opisanego po kawałkach poprawia redaktor - nanosi uwagi bez kodu
+    (decyzja z kroku 40a), zamiast pisać notatkę od nowa z całego długiego pliku.
     """
     template = _formats.load_template(ctx.config.paths.formats, "notatka")
     code = code_for_model(project_map, entry, ctx.config.scan.secret_values)
-    fix = {"notatka": previous_note.strip(), "uwagi": remarks}
-    target = f"{entry.path} (poprawka po recenzji)"
-    result = _ask(project_map, entry, project_plan, ctx, template, code, None, target, len(code.split("\n")), fix)
+    total_lines = len(code.split("\n"))
+    if is_chunked(project_map, entry, ctx):
+        result = _editor.apply_remarks(entry, total_lines, previous_note, remarks, ctx, template)
+    else:
+        fix = {"notatka": previous_note.strip(), "uwagi": remarks}
+        target = f"{entry.path} (poprawka po recenzji)"
+        result = _ask(project_map, entry, project_plan, ctx, template, code, None, target, total_lines, fix)
     generated = datetime.datetime.now().strftime("%Y-%m-%d %H:%M")
     result.text = note_head(project_map, entry, template, generated) + "\n\n" + result.text.strip() + "\n"
     return result

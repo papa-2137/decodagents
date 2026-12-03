@@ -21,7 +21,7 @@ Kamienie milowe: M1 szkielet (krok 6) ✅ · M2 model (10) ✅ · M3 formaty, wi
 
 Otwarte sprawy z `plan.md`, sekcja 11: O1 ⬜ · O2 ⬜ · O3 ⬜ · O4 ⬜ · O5 ✅ (`@dataclass`, decyzja przed krokiem 1) · O6 ✅ (`roboforge.md` zatwierdzony w kroku 15)
 
-Stan testów po ostatnim kroku: `python -m pytest tests/unit` → 322 passed, 2 skipped (krok 38; ostrzeżenia `DeprecationWarning` z pluginu `langsmith` - zostawione)
+Stan testów po ostatnim kroku: `python -m pytest tests/unit` → 327 passed, 2 skipped (krok 39; ostrzeżenia `DeprecationWarning` z pluginu `langsmith` - zostawione)
 
 ---
 
@@ -160,6 +160,14 @@ Kroki 18-29 (faza D, zamknięta) wraz z ich decyzjami: `dev_log/raport_wykonania
 - Test użytkownika: pytest 322 passed, 2 skipped; przebieg robota 03 - notatki 8/8, 23 wywołania, 235767/89713 tokenów, 204 s; poprawki formy 2 zamiast 4 (`config.yml` - „Czynności” z samym `Brak.`; `reguly.py` - termin bez odwrotnych apostrofów); recenzje 10, uwagi 3, wszystkie trafne (powód archiwizacji spoza kodu w `raport.py`; przypisanie metod do punktów frameworka bez oparcia i brak `ElementNotFoundException` z linii 44/47 w `omni_page.py`), 2 poprawki, recenzje sprawdzające bez uwag. Uwaga zespołu zadziałała: „Uwagi utrzymaniowe” w `main.py`, `omni_page.py`, `crm_api.py` opisują skutki niedostępności OMNI i CRM (na starcie, w trakcie, przy wylogowaniu; 401, 429, 5xx) - zgodnie z kodem i z oznaczeniem faktów z wiedzy.
 - Propozycja commita: „Krok 38: wiedza i uwagi zespołu w praktyce”
 
+### Krok 39. Tryb `--od-notatek` - ✅
+- Co zrobione: `decodagents/notes_reader.py` - `load_plan` (plan z `_robocze/plan.md` przez `planner.read_plan`; brak pliku - pusty plan i linia w logu), `load_notes` (notatki plików z `note_files` z `notatki/`, kontrola formy `check_form` z problemami w logu, brak notatki - wynik z błędem, notatki plików spoza mapy - w logu, wczytane oznaczone jako zrecenzowane), `load_notes_node` (oba w jednym etapie logu). Graf: `scan → (planner | load_notes | END)`, `load_notes → END` (fazy F-G dopiszą dalsze węzły). `RunContext.from_notes`. `output.prepare_output_dir(path, keep)` - czyszczenie pomija `notatki` i `_robocze/plan.md` (podkatalog z zachowaną ścieżką czyszczony rekurencyjnie). `main.py`: brak `notatki/` przy `--od-notatek` i dwa tryby naraz - błąd startu bez kasowania; w trybie bez linii o recenzjach, z linią `tryb --od-notatek`.
+- Warianty przyjęte bez zgody: notatki sprawdzane tylko formą (bez zgodności z kodem); brak planu nie zatrzymuje przebiegu; wczytane notatki oznaczone jako zrecenzowane.
+- Odstępstwa od planu: brak.
+- Testy: `test_output.py` +1 (zachowanie ścieżek `keep`), `test_graph.py` +2 (wczytanie bez wywołań modelu z brakiem, problemem formy i notatką spoza mapy; brak planu) i krawędzie z `load_notes`, `test_main.py` +3/-1 (brak notatek, dwa tryby, czyszczenie z zachowaniem notatek i planu; test „trybu niedostępnego” usunięty); inżynier: 327 passed, 2 skipped.
+- Test użytkownika: pytest 327 passed, 2 skipped; `--od-notatek` na robocie 02 - plan wczytany (5 wskazówek), notatki 5/5 bez problemów formy, 0 wywołań modelu, 0.2 s; w katalogu wyników zostały `notatki/` i `_robocze/plan.md` oraz nowe `run_log.txt`, `mapa.md`, `zuzycie.md`. Po teście poprawiona kolejność linii w logu (linia planu wewnątrz etapu `load_notes`).
+- Propozycja commita: „Krok 39: tryb --od-notatek”
+
 ---
 
 ## Decyzje
@@ -185,3 +193,4 @@ Kroki 18-29 (faza D, zamknięta) wraz z ich decyzjami: `dev_log/raport_wykonania
 | 37 | Recenzja jako osobny etap grafu; `review_rounds` (najwięcej poprawek, domyślnie 1, 0 wyłącza, recenzja sprawdzająca po ostatniej poprawce); poprawka - cała notatka od nowa; pliki po kawałkach bez recenzji (do zaadresowania) | recenzja w tym samym `Send`; `review: bool` + `review_rounds`; poprawka tylko sekcji | zgoda |
 | 37a | Recenzent z kontekstem projektu analityka; klasy jako jednostki skanera | recenzent tylko z kodem; rozpoznawanie klas po metodach | zgoda |
 | 38 | W10/W11 spełnione bez korekt promptu analityka; trzy wspólne zasady formy (jedna wartość z listy, apostrofy dla zwykłych słów, uwagi ogólne poza sekcją ze wzorem) | reguły formy w prompcie analityka; luźniejsza kontrola formy | tryb mieszany |
+| 39 | `--od-notatek`: notatki tylko z kontrolą formy, brak planu nie zatrzymuje przebiegu, wczytane notatki jako zrecenzowane; czyszczenie z listą `keep` | kontrola zgodności z kodem przy wczytaniu; błąd startu bez planu; kopia notatek poza katalog wyników | tryb mieszany |

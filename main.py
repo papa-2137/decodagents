@@ -143,7 +143,7 @@ def _run(
                 "main",
                 f"recenzje: {sum(outcome.reviews for outcome in notes)} (plików: {len(reviewed)}), poprawki: {sum(outcome.fixes for outcome in notes)}, "
                 f"z uwagami po ostatniej recenzji: {', '.join(outcome.path for outcome in notes if outcome.remarks) or 'brak'}, "
-                f"bez recenzji (po kawałkach): {', '.join(outcome.path for outcome in notes if outcome.chunked) or 'brak'}",
+                f"po kawałkach: {', '.join(outcome.path for outcome in notes if outcome.chunked) or 'brak'}",
             )
         if only_scan:
             run_log.write("main", "tryb --tylko-skan: koniec po mapie projektu")

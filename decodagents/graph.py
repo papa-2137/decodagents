@@ -116,13 +116,14 @@ def _to_reviewers(
 ) -> list[Send] | str:
     """Rozsyła do recenzji notatki jeszcze niezrecenzowane (nowe albo poprawione); bez recenzji (`review_rounds: 0`) - koniec.
 
-    Uwaga: pliki opisane po kawałkach są na razie bez recenzji (decyzja z kroku 37).
+    Uwaga: pliki opisane po kawałkach też są recenzowane (recenzent widzi cały kod), a ich
+    poprawkę robi redaktor (krok 40a).
     """
     if runtime.context.config.analysis.review_rounds == 0:
         return END
     outcomes = [
         outcome for outcome in state.get("notes", {}).values()
-        if outcome.note and not outcome.chunked and not outcome.reviewed
+        if outcome.note and not outcome.reviewed
     ]
     targets = [_review_task(state, "reviewer", outcome) for outcome in outcomes] or END
     return targets

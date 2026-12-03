@@ -22,7 +22,9 @@ llm:
       # api_key_env: BAZOOKA_KEY
       base_url_env: LLM_BASE_URL
       # base_url_env: BAZOOKA_URL
-      params: { max_tokens: 16000 }
+      # Limit wyjścia obejmuje też rozumowanie modelu (ok. 40% wyjścia w przebiegach robotów 02-03);
+      # notatka długiego pliku od redaktora potrzebuje więcej niż 16000 (krok 40a).
+      params: { max_tokens: 32000 }
   agents:
     planner: medium
     analyst: medium

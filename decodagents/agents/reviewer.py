@@ -2,8 +2,9 @@
 
 Istnieje, bo analityk pisze notatkę za jednym razem i potrafi pominąć gałąź, wyjątek albo
 ustawienie, a przyszły model nie ma kodu, żeby to nadrobić. Recenzent widzi ten sam kod
-i tę samą wiedzę co analityk oraz gotową notatkę; jego uwagi trafiają do poprawki
-analityka (węzeł `fixer`). Etap recenzji jest osobnym etapem grafu (decyzja z kroku 37).
+i tę samą wiedzę co analityk oraz gotową notatkę - także całego pliku opisanego po kawałkach;
+jego uwagi trafiają do poprawki (węzeł `fixer`: analityk, a dla pliku po kawałkach redaktor).
+Etap recenzji jest osobnym etapem grafu (decyzja z kroku 37).
 Warstwa: agenci.
 """
 
