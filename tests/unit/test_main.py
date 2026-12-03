@@ -190,7 +190,7 @@ def test_from_notes_keeps_notes_and_plan_and_clears_the_rest(
     project = _make_project(tmp_path)
     output_dir = os.path.join(str(tmp_path), "wyniki")
     assert _main.main(["--project", project, "--wyniki", output_dir, "--tylko-skan"]) == 0
-    for name, text in [("notatki/main.py.md", "# Notatka: main.py\n"), ("_robocze/plan.md", "# Plan\n"), ("index.md", "stary\n")]:
+    for name, text in [("notatki/main.py.md", "# Notatka: main.py\n"), ("_robocze/plan.md", "# Plan\n"), ("stary.md", "stary\n")]:
         path = os.path.join(output_dir, *name.split("/"))
         os.makedirs(os.path.dirname(path), exist_ok=True)
         with open(path, "w", encoding="utf-8") as file:
@@ -201,7 +201,8 @@ def test_from_notes_keeps_notes_and_plan_and_clears_the_rest(
     assert exit_code == 0
     assert os.path.isfile(os.path.join(output_dir, "notatki", "main.py.md"))
     assert os.path.isfile(os.path.join(output_dir, "_robocze", "plan.md"))
-    assert not os.path.exists(os.path.join(output_dir, "index.md"))
+    assert not os.path.exists(os.path.join(output_dir, "stary.md"))
+    assert os.path.isfile(os.path.join(output_dir, "index.md"))
     log = _read_log(output_dir)
     assert "load_notes: notatki: wczytane 1/1" in log
     assert "main: notatki: 1/1, z problemami formy: main.py" in log

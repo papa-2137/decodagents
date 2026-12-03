@@ -4,7 +4,7 @@ Istnieje jako jedno miejsce, w którym widać kolejność etapów przebiegu. Ka�
 jest cienką nakładką na czystą funkcję (reguła 2 w `AGENTS.md`): funkcję da się wywołać
 i przetestować bez grafu. Na razie: `scan` → `planner` → `analyst` (jeden na plik, przez
 `Send`, równolegle) → recenzja i poprawki w pętli (`reviewer`, `fixer`, z limitem
-`analysis.review_rounds`) → agregaty z notatek (`aggregates`) → koniec; przy `--tylko-skan`
+`analysis.review_rounds`) → agregaty z notatek (`aggregates`) → `index.md` (`index`) → koniec; przy `--tylko-skan`
 przebieg kończy się po `scan`, przy `--od-notatek` po `scan` idzie `load_notes` (plan
 i notatki z poprzedniego przebiegu), a po nim agregaty.
 Warstwa: graf, uruchamiany przez `main.py`.
@@ -23,6 +23,7 @@ import decodagents.agents.planner as _planner
 import decodagents.agents.reviewer as _reviewer
 import decodagents.context as _context
 import decodagents.formats as _formats
+import decodagents.index as _index
 import decodagents.map_report as _map_report
 import decodagents.model as _model
 import decodagents.notes_reader as _notes_reader
@@ -165,6 +166,7 @@ def build_graph() -> CompiledStateGraph:
     builder.add_node("reviews_done", _wait)
     builder.add_node("fixer", _analyst.fixer_node, input_schema=_state.ReviewTask)
     builder.add_node("aggregates", _aggregates.aggregates_node)
+    builder.add_node("index", _index.index_node)
     builder.add_edge(START, "scan")
     builder.add_conditional_edges("scan", _after_scan, {"koniec": END, "planner": "planner", "load_notes": "load_notes"})
     builder.add_edge("load_notes", "aggregates")
@@ -174,7 +176,8 @@ def build_graph() -> CompiledStateGraph:
     builder.add_edge("reviewer", "reviews_done")
     builder.add_conditional_edges("reviews_done", _to_fixes, ["fixer", "aggregates"])
     builder.add_edge("fixer", "notes_done")
-    builder.add_edge("aggregates", END)
+    builder.add_edge("aggregates", "index")
+    builder.add_edge("index", END)
     graph = builder.compile()
     return graph
 

@@ -21,7 +21,7 @@ Kamienie milowe: M1 szkielet (krok 6) ✅ · M2 model (10) ✅ · M3 formaty, wi
 
 Otwarte sprawy z `plan.md`, sekcja 11: O1 ⬜ · O2 ⬜ · O3 ⬜ · O4 ⬜ · O5 ✅ (`@dataclass`, decyzja przed krokiem 1) · O6 ✅ (`roboforge.md` zatwierdzony w kroku 15)
 
-Stan testów po ostatnim kroku: `python -m pytest tests/unit` → 332 passed, 2 skipped (krok 41; ostrzeżenia `DeprecationWarning` z pluginu `langsmith` - zostawione)
+Stan testów po ostatnim kroku: `python -m pytest tests/unit` → 335 passed, 2 skipped (krok 42; ostrzeżenia `DeprecationWarning` z pluginu `langsmith` - zostawione)
 
 ---
 
@@ -60,6 +60,14 @@ Kroki 30-40 z krokami dodatkowymi 34a, 35a, 35b, 37a, 40a (faza E, zamknięta) w
 - Test użytkownika: pytest 331 passed, 2 skipped; pełny przebieg robota 02 - notatki 5/5, 20 wywołań, 237878/74788 tokenów; `dane.md`: 17 zasobów, łańcuch `przetwarzanie.py:314` → `dane/wyjscie/wyniki_<RRRRMMDD>.json` → `raport.py:16, 19` w jednym wierszu; nazwy ścieżek jednolite. Po teście poprawione liczenie łańcuchów (`dane/wejscie` zapisuje `przygotuj_dane.bat`, czyta `przetwarzanie.py` - nie był liczony, bo obaj także czytali/zapisywali). Recenzje: 5 uwag, sprawdzone - trafne (rabat 6% `KRAJE_UE`; czcionka A1 i pogrubienie w „Podsumowaniu”; kod wyjścia w `run.bat`; luka numeracji w JSON). Uwagi na później: `logi/robot_<RRRRMMDD>.log` ma 12 odsyłaczy (log w każdym kroku); dwa opisy pliku wejściowego (`<nazwa pliku>` i `<nazwa pliku>.csv`).
 - Propozycja commita: „Krok 41: agregat dane.md”
 
+### Krok 42. Agregaty `bledy.md`, `ustawienia.md`, `slowniczek.md` - ✅
+- Co zrobione: `aggregates.py` - `errors_markdown` (błędy wszystkich notatek, kolejność: rodzaj według wartości `rodzaj` w szablonie `bledy`, potem plik i linia; zasięg pliku z mapy projektu), `settings_markdown` (ustawienia łączone po dokładnej nazwie, rodzaj i opis z pierwszej notatki, linia „Używa:” z odsyłaczami do wszystkich plików), `glossary_markdown` (terminy alfabetycznie, porównywane bez odwrotnych apostrofów i wielkości liter, różne definicje obok siebie z odsyłaczami); `write_aggregates` zapisuje cztery agregaty z linią w logu dla każdego (dostaje mapę projektu dla zasięgów).
+- Warianty przyjęte bez zgody: łączenie ustawień po dokładnej nazwie; w słowniczku jedna linia na parę (termin, notatka), także przy identycznych definicjach.
+- Odstępstwa od planu: brak.
+- Testy: `test_aggregates.py` +3 (kolejność i zasięg błędów, ustawienie z dwóch plików, definicje obok siebie); `test_graph.py` - cztery agregaty po przebiegu; inżynier: 335 passed, 2 skipped. Przed wysłaniem agregaty uruchomione na kopii notatek robota 03 - forma wszystkich czterech zgodna z szablonami.
+- Test użytkownika: pytest 335 passed, 2 skipped; `--od-notatek` na robocie 03 - 0 wywołań modelu, 0.2 s; `bledy.md` 40 błędów (biznesowe, potem techniczne, z zasięgiem), `ustawienia.md` 38, `slowniczek.md` 24 terminy, 3 z kilkoma definicjami (`BusinessRuleException`, `id_crm`, `wyniki`). `dane.md` robota 03 bez łańcuchów - notatki sprzed zasady nazw ścieżek z kroku 41.
+- Propozycja commita: „Krok 42: agregaty bledy.md, ustawienia.md, slowniczek.md”
+
 ---
 
 ## Decyzje
@@ -71,3 +79,4 @@ Kroki 30-40 z krokami dodatkowymi 34a, 35a, 35b, 37a, 40a (faza E, zamknięta) w
 | przed 1 | Notatki dla ról `source`, `config`, `launch`; `doc`, `dependency`, `other` tylko w drzewie `index.md` | notatka dla każdego pliku | zgoda (wybór inżyniera na prośbę użytkownika) |
 | przed 1 | Raport kopiowany do plików projektu claude.ai po każdym wpisie | tylko kopia na dysku | zgoda |
 | 41 | Jednolite nazwy zasobów przez zasadę w prompcie analityka (ścieżka względem robota, część zmienna w `<>`), w kodzie tylko proste ujednolicenie; węzeł `aggregates` po notatkach i po `load_notes` | heurystyka łącząca opisy („X w Y”) w kodzie; agent ujednolicający nazwy | tryb mieszany |
+| 42 | Kolejność rodzajów błędów z szablonu; ustawienia łączone po dokładnej nazwie; terminy porównywane bez apostrofów, różne definicje obok siebie | kolejność rodzajów w kodzie; łączenie ustawień po nazwie bez prefiksu sekcji; scalanie definicji terminu | tryb mieszany |

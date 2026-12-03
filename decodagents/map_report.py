@@ -15,7 +15,7 @@ _NO_VALUE = "brak"
 
 # --- Drzewo ---
 
-def _tree_lines(
+def tree_lines(
     files: list[_model.FileEntry],
 ) -> list[str]:
     """Zwraca drzewo plików w bloku kodu: katalogi z `/`, pliki z rolą, rozmiarem, zasięgiem i znakiem frameworka."""
@@ -50,7 +50,7 @@ def _section_lines(
     sections = {key: _formats.section_by_lines(template, key) for key in keys}
     robot_code = [entry for entry in project_map.files if entry.role == "source" and not entry.is_framework]
     bodies = {
-        "drzewo": _tree_lines(project_map.files),
+        "drzewo": tree_lines(project_map.files),
         "punkty_wejscia": [
             _formats.fill_line(sections["punkty_wejscia"], {"plik": point.path, "linia": point.line, "powod": point.reason})
             for point in project_map.entrypoints
