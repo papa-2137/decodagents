@@ -166,6 +166,22 @@ def transaction_flow_markdown(
 
 # --- Przebieg bez frameworka ---
 
+def run_order(
+    project_map: _model.ProjectMap,
+    with_notes: set[str],
+) -> list[str]:
+    """Zwraca pliki z notatką w kolejności uruchamiania: skrypty uruchamiające (rola launch), punkty wejścia, kolejność czytania z mapy - bez powtórzeń.
+
+    Po co: ta sama kolejność w szkielecie `przebieg.md` i w materiałach dla autora przebiegu.
+    """
+    launch = sorted(entry.path for entry in project_map.files if entry.role == "launch")
+    order = []
+    for path in launch + [point.path for point in project_map.entrypoints] + project_map.reading_order:
+        if path in with_notes and path not in order:
+            order.append(path)
+    return order
+
+
 def plain_flow_markdown(
     project_map: _model.ProjectMap,
     notes: list[tuple[str, str, str]],
@@ -185,11 +201,7 @@ def plain_flow_markdown(
     reasons = {}
     for point in project_map.entrypoints:
         reasons.setdefault(point.path, point.reason)
-    launch = sorted(entry.path for entry in project_map.files if entry.role == "launch")
-    order = []
-    for path in launch + [point.path for point in project_map.entrypoints] + project_map.reading_order:
-        if path in note_paths and path not in order:
-            order.append(path)
+    order = run_order(project_map, set(note_paths))
     run_section = _formats.section_by_lines(flow_template, "uruchamianie")
     errors_section = _formats.section_by_lines(flow_template, "bledy")
     run_lines = []

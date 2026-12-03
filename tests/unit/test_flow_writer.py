@@ -7,6 +7,7 @@ import pytest
 import decodagents.agents.flow_writer as _flow_writer
 import decodagents.flows as _flows
 import decodagents.formats as _formats
+import decodagents.model as _model
 import tests.fakes as _fakes
 import tests.unit.test_flows as _test_flows
 import tests.unit.test_graph as _test_graph
@@ -118,23 +119,22 @@ def test_framework_flow_keeps_skeleton_and_retries_on_wrong_stages(
     assert _formats.check_form(text, _test_flows._template("przebieg_frameworku"), "") == []
 
 
-def test_write_flows_saves_file_and_skips_robot_without_framework(
+def test_write_flows_saves_framework_and_transaction_flows(
     tmp_path,
 ) -> None:
-    """Robot z frameworkiem: gotowy przebieg w katalogu wyników; robot bez frameworka: bez wywołania modelu i bez pliku."""
-    project_map, ctx, _notes, _skeleton_text = _skeleton(tmp_path)
-    _flows.write_flow_skeletons([], project_map, ctx)
+    """Robot z frameworkiem: gotowe przebiegi frameworka i transakcji w katalogu wyników."""
+    project_map, ctx, _notes, outcomes = _plain_setup(tmp_path)
+    project_map.framework = "roboforge.md"
+    _flows.write_flow_skeletons(outcomes, project_map, ctx)
     ctx.make_model = lambda config, agent: _fakes.FakeChatModel(respond=_respond_both)
 
-    paths = _flow_writer.write_flows([], project_map, ctx)
+    paths = _flow_writer.write_flows(outcomes, project_map, ctx)
 
     assert paths == [os.path.join(str(tmp_path), "przebieg_frameworku.md"), os.path.join(str(tmp_path), "przebieg_transakcji.md")]
     with open(ctx.run_log.path, encoding="utf-8") as file:
         log = file.read()
     assert "flow_writer: przebieg_frameworku.md: zapisany, problemy formy: 0" in log
     assert "flow_writer: przebieg_transakcji.md: zapisany, problemy formy: 0" in log
-    project_map.framework = ""
-    assert _flow_writer.write_flows([], project_map, ctx) == []
 
 
 def test_model_error_leaves_no_flow_file(
@@ -260,3 +260,103 @@ def test_transaction_flow_keeps_skeleton_and_retries_on_bad_graph(
     assert "## Pliki w zasięgu transakcji\n- [main.py](notatki/main.py.md) - zasięg: oba\n- [src/pomocnik.py]" in text
     assert "- 2 -> koniec - zwykłe - po zapisie" in text
     assert _formats.check_form(text, _test_flows._template("przebieg_transakcji"), "") == []
+
+
+# --- Kroki i przebieg bez frameworka ---
+
+_NOTE_PATHS = {"main.py": "notatki/main.py.md", "src/raport.py": "notatki/src/raport.py.md"}
+
+
+@pytest.mark.parametrize(
+    ("steps", "expected"),
+    [
+        ("1. **A** ([main.py:1](notatki/main.py.md))\n   Opis.\n2. **B** ([`src/raport.py`:4](notatki/src/raport.py.md))\n   Opis.\n", []),
+        ("1. **A** ([main.py:1](notatki/main.py.md))\n   Opis.\n2. **B** ([src/inny.py:4](notatki/src/inny.py.md))\n   Opis.\n",
+         ["[Przebieg] krok 2: `src/inny.py` to nie plik robota z notatką; dozwolone: main.py, src/raport.py."]),
+        ("1. **A** ([main.py:1](notatki/main.md))\n   Opis.\n",
+         ["[Przebieg] krok 1: notatka pliku `main.py` to `notatki/main.py.md`, nie `notatki/main.md`."]),
+        ("1. **A** ([main.py:1](notatki/main.py.md))\n   Opis.\n1. **B** ([main.py:2](notatki/main.py.md))\n   Opis.\n",
+         ["[Przebieg] kroki muszą być numerowane od 1 bez luk i powtórzeń, jest: 1, 1."]),
+    ],
+    ids=["poprawne", "obcy_plik", "zla_notatka", "powtorzony_numer"],
+)
+def test_step_numbers_and_links(
+    steps: str,
+    expected: list[str],
+) -> None:
+    """Kroki przebiegu: numery od 1 bez luk, odsyłacz do pliku robota z notatką i właściwej notatki."""
+    template = _formats.model_part(_test_flows._template("przebieg"))
+    text = "## Przebieg\n" + steps
+
+    problems = _flow_writer.check_step_numbers(text, template) + _flow_writer.check_step_links(text, template, _NOTE_PATHS)
+
+    assert problems == expected
+
+
+def _plain_setup(
+    tmp_path,
+) -> tuple:
+    """Zwraca (mapa bez frameworka, kontekst, notatki zapisane na dysku, wyniki plików) mini robota."""
+    project_map, ctx, notes, _skeleton_text = _skeleton(tmp_path)
+    project_map.framework = ""
+    outcomes = []
+    for path, note_path, text in notes:
+        full = os.path.join(str(tmp_path), *note_path.split("/"))
+        os.makedirs(os.path.dirname(full), exist_ok=True)
+        with open(full, "w", encoding="utf-8") as file:
+            file.write(text)
+        outcomes.append(_model.NoteOutcome(path=path, note=note_path))
+    result = (project_map, ctx, notes, outcomes)
+    return result
+
+
+def test_plain_flow_keeps_skeleton_and_retries_on_bad_link(
+    tmp_path,
+) -> None:
+    """Zły odsyłacz kroku wraca do modelu; prompt: wszystkie notatki w kolejności uruchamiania, bez pliku wiedzy; wynik ze szkieletem."""
+    project_map, ctx, notes, _outcomes = _plain_setup(tmp_path)
+    skeleton = _flows.plain_flow_markdown(
+        project_map, notes, [], _test_flows._template("notatka"), _test_flows._template("przebieg"), "2026-12-03 22:10",
+    )
+    prompts = []
+    fix_requests = []
+
+    def respond(
+        messages: list,
+    ) -> str:
+        """Pierwsza odpowiedź z odsyłaczem do nieistniejącej notatki, druga poprawna."""
+        prompts.append(messages[1].content)
+        fix_requests.append(messages[-1].content)
+        reply = _test_graph.plain_for_prompt(messages)
+        if len(prompts) == 1:
+            reply = reply.replace("(notatki/main.py.md)", "(notatki/main.md)", 1)
+        return reply
+
+    ctx.make_model = lambda config, agent: _fakes.FakeChatModel(respond=respond)
+
+    text, problems = _flow_writer.plain_flow(project_map, skeleton, notes, ctx)
+
+    assert problems == []
+    assert len(prompts) == 2
+    assert "notatka pliku `main.py` to `notatki/main.py.md`" in fix_requests[1]
+    assert prompts[0].startswith("Napisz przebieg jednego uruchomienia robota")
+    order = [prompts[0].index(f'<notatka_fragment plik="{path}"') for path in _flows.run_order(project_map, {path for path, _note, _text in notes})]
+    assert order == sorted(order) and len(order) == 3
+    assert "<wiedza" not in prompts[0]
+    assert text.split("## Przebieg\n")[0] == skeleton.split("## Przebieg\n")[0]
+    assert _formats.check_form(text, _test_flows._template("przebieg"), "") == []
+
+
+def test_write_flows_plain_robot_saves_przebieg(
+    tmp_path,
+) -> None:
+    """Robot bez frameworka: jeden gotowy `przebieg.md`, bez przebiegów frameworka i transakcji."""
+    project_map, ctx, _notes, outcomes = _plain_setup(tmp_path)
+    _flows.write_flow_skeletons(outcomes, project_map, ctx)
+    ctx.make_model = lambda config, agent: _fakes.FakeChatModel(respond=_test_graph.plain_for_prompt)
+
+    paths = _flow_writer.write_flows(outcomes, project_map, ctx)
+
+    assert paths == [os.path.join(str(tmp_path), "przebieg.md")]
+    with open(ctx.run_log.path, encoding="utf-8") as file:
+        assert "flow_writer: przebieg.md: zapisany, problemy formy: 0" in file.read()

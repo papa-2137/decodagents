@@ -2,10 +2,15 @@
 
 import os
 
+import dataclasses
+
 import yaml
 
 import main as _main
+import decodagents.context as _context
 import decodagents.output as _output
+import tests.fakes as _fakes
+import tests.unit.test_graph as _test_graph
 
 
 # --- Dane testowe ---
@@ -28,6 +33,16 @@ def _read_log(
     with open(os.path.join(output_dir, "_robocze", "run_log.txt"), encoding="utf-8") as file:
         text = file.read()
     return text
+
+
+_FAKE_MODEL = _fakes.FakeChatModel(respond=_test_graph.plain_for_prompt)
+
+
+@dataclasses.dataclass
+class _ContextWithFakeModel(_context.RunContext):
+    """Kontekst przebiegu z udawanym modelem autora przebiegu - test `main` bez sieci."""
+
+    make_model: object = lambda config, agent: _FAKE_MODEL
 
 
 # --- Udany przebieg ---
@@ -185,8 +200,10 @@ def test_two_modes_give_error_code(
 
 def test_from_notes_keeps_notes_and_plan_and_clears_the_rest(
     tmp_path,
+    monkeypatch,
 ) -> None:
-    """`--od-notatek`: notatki i plan zostają, reszta katalogu wyników jest czyszczona, bez wywołań modelu."""
+    """`--od-notatek`: notatki i plan zostają, reszta katalogu wyników jest czyszczona; jedyne wywołanie modelu to autor przebiegu (udawany model)."""
+    monkeypatch.setattr(_context, "RunContext", _ContextWithFakeModel)
     project = _make_project(tmp_path)
     output_dir = os.path.join(str(tmp_path), "wyniki")
     assert _main.main(["--project", project, "--wyniki", output_dir, "--tylko-skan"]) == 0
@@ -208,4 +225,5 @@ def test_from_notes_keeps_notes_and_plan_and_clears_the_rest(
     assert "main: notatki: 1/1, z problemami formy: main.py" in log
     assert "recenzje:" not in log
     assert "tryb --od-notatek" in log
-    assert "0 wywołań modelu" in log
+    assert "flow_writer: przebieg.md: zapisany, problemy formy: 0" in log
+    assert "1 wywołań modelu" in log

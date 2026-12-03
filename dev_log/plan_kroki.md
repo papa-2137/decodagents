@@ -269,7 +269,7 @@ Fazy: A Fundament (1-6) · B Dostęp do modelu (7-10) · C Formaty, wiedza i pro
 
 **Krok 48. Przebieg robota bez frameworka**
 - **Funkcja:** robot taki jak 02 też ma opis całego uruchomienia (U13), bez zgadywania transakcji.
-- **Robimy:** flow_writer dla `przebieg.md` (wejście: szkielet, wszystkie notatki w kolejności czytania, agregaty); instrukcja w prompcie: nie wprowadzaj pojęcia transakcji; testy na udawanym modelu.
+- **Robimy:** flow_writer dla `przebieg.md` z osobnym promptem `prompts/flow_writer_bez_frameworku/` (wejście: szkielet - kolejność uruchamiania i wszystkie błędy - oraz fragmenty wszystkich notatek w kolejności uruchamiania: cel, czynności, błędy, systemy; bez pliku wiedzy); instrukcja w prompcie: nie wprowadzaj pojęcia transakcji; kontrola kodem: kroki od 1 bez luk, odsyłacz kroku do pliku robota z notatką i właściwej notatki (ta sama kontrola odsyłaczy w przebiegu transakcji); testy na udawanym modelu.
 - **Sprawdzamy:** `python -m pytest tests/unit`; `--od-notatek` na robocie 02.
 
 **Krok 49. Przegląd: `przeglad.md` (poziom 2)**

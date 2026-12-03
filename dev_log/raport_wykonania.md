@@ -21,7 +21,7 @@ Kamienie milowe: M1 szkielet (krok 6) ✅ · M2 model (10) ✅ · M3 formaty, wi
 
 Otwarte sprawy z `plan.md`, sekcja 11: O1 ⬜ · O2 ✅ (`AGENTS.md`, krok 44) · O3 ✅ (bez diagramów, dane przejść, krok 45) · O4 ⬜ · O5 ✅ (`@dataclass`, decyzja przed krokiem 1) · O6 ✅ (`roboforge.md` zatwierdzony w kroku 15)
 
-Stan testów po ostatnim kroku: `python -m pytest tests/unit` → 374 passed, 2 skipped (krok 47; ostrzeżenia `DeprecationWarning` z pluginu `langsmith` - zostawione)
+Stan testów po ostatnim kroku: `python -m pytest tests/unit` → 380 passed, 2 skipped (krok 48; ostrzeżenia `DeprecationWarning` z pluginu `langsmith` - zostawione)
 
 ---
 
@@ -111,6 +111,14 @@ Kroki 30-40 z krokami dodatkowymi 34a, 35a, 35b, 37a, 40a (faza E, zamknięta) w
 - Test użytkownika: pytest 374 passed, 2 skipped; `--od-notatek` na robotach 03 i 01 - po 2 wywołaniach (przebieg transakcji: 26090/8264 tokenów i 54 s; 17009/5134 i 34 s), bez poprawek formy i grafu. Ocena inżyniera: robot 03 - 6 kroków (walidacja, odnowienie sesji OMNI, wyszukanie klienta, przygotowanie zmiany, PATCH w CRM, `on_error`), decyzje odpowiadają rozgałęzieniom grafu (brak klienta, pusta zmiana → `STATUS_BEZ_ZMIAN`, rodzaj błędu), ponowienie `6 -> 1`, cztery stany końcowe; niespójności 422 i karty bez `id_crm` (`RuntimeError` zamiast `BusinessRuleException`) nazwane wprost. Robot 01 - 6 kroków (formularz, `Submit`, wiersz OK, log, wiersz ERROR, log błędu), trafna uwaga: robot nie zgłasza `BusinessRuleException`, więc każdy błąd jest techniczny, a przy wyczerpaniu prób są dwa wiersze ERROR. Uwagi na później: w robocie 01 powrót `6 -> 1` ma rodzaj `warunek` zamiast `ponowienie`; „Błędy w zasięgu transakcji” obejmują błędy z `main.py` spoza transakcji (zasięg pliku `oba` - szkielet z kroku 45).
 - Propozycja commita: „Krok 47: opis przebiegu transakcji (flow_writer)”
 
+### Krok 48. Przebieg robota bez frameworka - ✅
+- Co zrobione: `agents/flow_writer.py` - `plain_flow` (prompt `prompts/flow_writer_bez_frameworku/`: bez pojęcia transakcji, przetwarzanie kolejnych elementów jako pętla w kroku; wejście: szkielet - kolejność uruchamiania i wszystkie błędy - oraz fragmenty wszystkich notatek w kolejności uruchamiania, bez pliku wiedzy; plik składany ze szkieletu), `check_step_numbers` (kroki od 1 bez luk), `check_step_links` (odsyłacz kroku do pliku robota z notatką i właściwej notatki - także w przebiegu transakcji); `write_flows` - robot bez frameworka dostaje `przebieg.md`. `flows.run_order` - wspólna kolejność uruchamiania dla szkieletu i promptu. Opis w `plan_kroki.md` (krok 48).
+- Warianty przyjęte bez zgody: osobny prompt (jak w kroku 47); kontrola odsyłaczy kroków również w przebiegu transakcji; `przebieg.md` bez sekcji `Przejścia` (W4 przewiduje je tylko dla przebiegów frameworka i transakcji - dodanie to zmiana formatu).
+- Odstępstwa od planu: wejście bez agregatów (błędy są w szkielecie, Czyta/Zapisuje w czynnościach notatek).
+- Testy: `test_flow_writer.py` +4 (numery i odsyłacze kroków - 4 przypadki `parametrize`, poprawka po złym odsyłaczu przy nietkniętym szkielecie i kolejności notatek w prompcie, zapis `przebieg.md`), zapis przebiegów robota z frameworkiem na notatkach z dysku; `test_graph.py` - udawany autor przebiegu bez frameworka; `test_main.py` - test `--od-notatek` na udawanym modelu (po kroku 48 mini robot bez frameworka wywoływał prawdziwy model - u użytkownika 2 wywołania, 5392/666 tokenów); inżynier: 380 passed, 2 skipped.
+- Test użytkownika: pytest 379 passed, 1 failed (`test_main` - prawdziwe wywołanie modelu, poprawione); `--od-notatek` na robocie 02 - 1 wywołanie (15730/5944 tokenów, 34 s), bez poprawek formy, `index.md` z 6 plikami wyniku. Ocena inżyniera: 28 kroków od `przygotuj_dane.bat` przez `run.bat` i `przetwarzanie.py` do `raport.py`, z odsyłaczami do linii; pętla po plikach opisana w kroku 7 („kroki od 8 do 13 dla każdego pliku”), bez pojęcia transakcji; drogi zakończenia z kodem wyjścia (pusty katalog → kod 0 i raport, błąd zapisu JSON → kod 1 i pominięcie raportu); szczegóły zgodne z recenzjami z kroku 41 (limit rabatu 0,12, czcionka A1 nadpisana pogrubieniem, wynik `copy` niesprawdzany).
+- Propozycja commita: „Krok 48: przebieg robota bez frameworka (flow_writer)”
+
 ---
 
 ## Decyzje
@@ -128,3 +136,4 @@ Kroki 30-40 z krokami dodatkowymi 34a, 35a, 35b, 37a, 40a (faza E, zamknięta) w
 | 45 | Bez diagramów: sekcja `Przejścia` - graf jako lista krawędzi `- <z> -> <do> - <rodzaj> - <warunek>` ze `start` i `koniec` (O3 zamknięta); szkielety przebiegów w `_robocze/szkielety/` | diagram Mermaid składany kodem / pisany przez model; DOT; JSON; BPMN XML; szkielety w katalogu głównym | zgoda (bez diagramów, format przejść); tryb mieszany (miejsce szkieletów) |
 | 46 | Autor przebiegu pisze tylko sekcje modelu, kod składa plik ze szkieletem; wejście - fragmenty notatek (cel, czynności, błędy, systemy) o zasięgu przebieg/oba, wiedza frameworka, błędy; kontrola numerów i nazw etapów | cały dokument od modelu z kontrolą nietkniętego szkieletu; pełne notatki; `dane.md` w wejściu | zgoda |
 | 47 | Przebieg transakcji z osobnym promptem `flow_writer_transakcja` (profil i zużycie `flow_writer`); `Przejścia` wymagane i sprawdzane kodem jako graf; oba przebiegi zapisywane niezależnie | jeden prompt z warunkami; `Przejścia` opcjonalne; bez kontroli grafu | zgoda |
+| 48 | Przebieg bez frameworka z osobnym promptem `flow_writer_bez_frameworku`, wejście: szkielet i fragmenty wszystkich notatek w kolejności uruchamiania; kontrola numerów i odsyłaczy kroków (także w przebiegu transakcji); bez `Przejścia` w `przebieg.md` | jeden prompt z warunkami; agregaty w wejściu; `Przejścia` w `przebieg.md` | tryb mieszany |

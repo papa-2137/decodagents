@@ -25,8 +25,10 @@ import decodagents.state as _state
 
 _AGENT = "flow_writer"
 _TRANSACTION_PROMPT = "flow_writer_transakcja"
+_PLAIN_PROMPT = "flow_writer_bez_frameworku"
 _FRAMEWORK_FLOW = "przebieg_frameworku.md"
 _TRANSACTION_FLOW = "przebieg_transakcji.md"
+_PLAIN_FLOW = "przebieg.md"
 _RUN_SCOPES = ("przebieg", "oba")
 _TRANSACTION_SCOPES = ("transakcja", "oba")
 _START = "start"
@@ -39,10 +41,10 @@ _EXCERPT_KEYS = ("cel", "czynnosci", "bledy", "systemy")
 def note_excerpts(
     notes: list[tuple[str, str, str]],
     scopes: dict[str, str],
-    wanted_scopes: tuple[str, ...],
+    wanted_scopes: tuple[str, ...] | None,
     note_template: _model.Template,
 ) -> list[dict[str, str]]:
-    """Zwraca fragmenty notatek plików o podanych zasięgach: sekcje celu, czynności, błędów i systemów (po kluczach szablonu).
+    """Zwraca fragmenty notatek plików o podanych zasięgach (`None` - wszystkich): sekcje celu, czynności, błędów i systemów (po kluczach szablonu).
 
     Po co: autor przebiegu dostaje to, co opisuje działanie pliku, bez terminów, ustawień
     i uwag utrzymaniowych - mniej tokenów przy tej samej treści przebiegu.
@@ -50,7 +52,7 @@ def note_excerpts(
     excerpts = []
     for path, note_path, text in notes:
         scope = scopes.get(path, "brak")
-        if scope not in wanted_scopes:
+        if wanted_scopes is not None and scope not in wanted_scopes:
             continue
         parts = []
         for key in _EXCERPT_KEYS:
@@ -79,6 +81,45 @@ def check_stage_descriptions(
     return problems
 
 
+def check_step_numbers(
+    text: str,
+    template: _model.Template,
+) -> list[str]:
+    """Sprawdza, czy kroki (wpisy `linie: kroki`) są numerowane od 1 bez luk i powtórzeń.
+
+    Po co: na numery kroków wskazują przejścia i odsyłacze w opisach - luka albo powtórzenie
+    robi z nich niejednoznaczne dane.
+    """
+    entries = [entry for entry in _formats.extract_entries(text, template) if entry.kind == "kroki"]
+    steps = [entry.fields["nr"] for entry in entries]
+    problems = []
+    if steps != [str(number) for number in range(1, len(steps) + 1)]:
+        section = entries[0].section if entries else "Kroki"
+        problems.append(f"[{section}] kroki muszą być numerowane od 1 bez luk i powtórzeń, jest: {', '.join(steps) or 'brak'}.")
+    return problems
+
+
+def check_step_links(
+    text: str,
+    template: _model.Template,
+    note_paths: dict[str, str],
+) -> list[str]:
+    """Sprawdza, czy odsyłacz każdego kroku wskazuje plik robota z notatką i właściwą ścieżkę tej notatki.
+
+    Po co: odsyłacz kroku to droga z przebiegu do notatki - zły plik albo ścieżka dają martwy link.
+    """
+    problems = []
+    for entry in _formats.extract_entries(text, template):
+        if entry.kind != "kroki":
+            continue
+        path, note = entry.fields["plik"].strip("`"), entry.fields["notatka"]
+        if path not in note_paths:
+            problems.append(f"[{entry.section}] krok {entry.fields['nr']}: `{path}` to nie plik robota z notatką; dozwolone: {', '.join(note_paths)}.")
+        elif note != note_paths[path]:
+            problems.append(f"[{entry.section}] krok {entry.fields['nr']}: notatka pliku `{path}` to `{note_paths[path]}`, nie `{note}`.")
+    return problems
+
+
 def check_transitions(
     text: str,
     template: _model.Template,
@@ -91,10 +132,7 @@ def check_transitions(
     entries = _formats.extract_entries(text, template)
     steps = [entry.fields["nr"] for entry in entries if entry.kind == "kroki"]
     edges = [(entry.fields["z"].strip("`"), entry.fields["do"].strip("`")) for entry in entries if entry.kind == "przejscia"]
-    problems = []
-    expected = [str(number) for number in range(1, len(steps) + 1)]
-    if steps != expected:
-        problems.append(f"[Kroki] kroki muszą być numerowane od 1 bez luk i powtórzeń, jest: {', '.join(steps) or 'brak'}.")
+    problems = check_step_numbers(text, template)
     known = set(steps)
     for source, target in edges:
         if source == _END:
@@ -189,6 +227,7 @@ def transaction_flow(
     errors_section = _formats.section_by_lines(errors_template, "bledy")
     errors = _aggregates.collect_errors(notes, scopes, note_template, errors_section.allowed_values.get("rodzaj", []))
     model_template = _formats.model_part(template)
+    note_paths = {path: note_path for path, note_path, _text in notes}
     data = {
         "robot": project_map.name,
         "framework": project_map.framework,
@@ -203,11 +242,55 @@ def transaction_flow(
     def check_graph(
         text: str,
     ) -> list[str]:
-        """Sprawdza graf przejść transakcji."""
-        problems = check_transitions(text, model_template)
+        """Sprawdza graf przejść transakcji i odsyłacze kroków."""
+        problems = check_transitions(text, model_template) + check_step_links(text, model_template, note_paths)
         return problems
 
     result = _generate.generate(ctx, _AGENT, messages, model_template, "", _TRANSACTION_FLOW, check_graph)
+    text = _formats.merge_model_sections(skeleton, result.text, template)
+    flow = (text, result.problems)
+    return flow
+
+
+# --- Przebieg bez frameworka ---
+
+def plain_flow(
+    project_map: _model.ProjectMap,
+    skeleton: str,
+    notes: list[tuple[str, str, str]],
+    ctx: _context.RunContext,
+) -> tuple[str, list[str]]:
+    """Pisze sekcję „Przebieg” robota bez frameworka i składa cały plik ze szkieletem; zwraca (tekst, problemy formy).
+
+    Uwaga: wejście modelu - szkielet (kolejność uruchamiania i wszystkie błędy) i fragmenty
+    wszystkich notatek w kolejności uruchamiania, bez pliku wiedzy; prompt
+    `prompts/flow_writer_bez_frameworku/` zabrania pojęcia transakcji. Kontrola: numery
+    kroków i odsyłacze do notatek.
+    """
+    formats_dir = ctx.config.paths.formats
+    template = _formats.load_template(formats_dir, "przebieg")
+    note_template = _formats.load_template(formats_dir, "notatka")
+    scopes = {entry.path: entry.scope for entry in project_map.files}
+    note_paths = {path: note_path for path, note_path, _text in notes}
+    order = _flows.run_order(project_map, set(note_paths))
+    ordered = sorted(notes, key=lambda note: order.index(note[0]) if note[0] in order else len(order))
+    model_template = _formats.model_part(template)
+    data = {
+        "robot": project_map.name,
+        "szkielet": skeleton.strip(),
+        "notatki": note_excerpts(ordered, scopes, None, note_template),
+        "szablon": _formats.template_for_prompt(template),
+    }
+    messages = _prompts.build_messages(ctx.config.paths.prompts, ctx.config.team.dir, _PLAIN_PROMPT, data)
+
+    def check_steps(
+        text: str,
+    ) -> list[str]:
+        """Sprawdza numery kroków i odsyłacze do notatek."""
+        problems = check_step_numbers(text, model_template) + check_step_links(text, model_template, note_paths)
+        return problems
+
+    result = _generate.generate(ctx, _AGENT, messages, model_template, "", _PLAIN_FLOW, check_steps)
     text = _formats.merge_model_sections(skeleton, result.text, template)
     flow = (text, result.problems)
     return flow
@@ -218,15 +301,18 @@ def write_flows(
     project_map: _model.ProjectMap,
     ctx: _context.RunContext,
 ) -> list[str]:
-    """Zapisuje gotowe przebiegi frameworka i transakcji w katalogu wyników; zwraca ścieżki zapisanych plików.
+    """Zapisuje gotowe przebiegi w katalogu wyników; zwraca ścieżki zapisanych plików.
 
-    Uwaga: robot bez frameworka - bez wywołania modelu (przebieg bez frameworka: krok 48).
-    Każdy przebieg osobno: błąd modelu zostawia ten przebieg bez pliku (szkielet
-    w `_robocze/szkielety/`), traceback w logu, drugi przebieg powstaje normalnie.
+    Uwaga: robot z frameworkiem - `przebieg_frameworku.md` i `przebieg_transakcji.md`;
+    robot bez frameworka - `przebieg.md`. Każdy przebieg osobno: błąd modelu zostawia ten
+    przebieg bez pliku (szkielet w `_robocze/szkielety/`), traceback w logu, pozostałe
+    powstają normalnie.
     """
     paths = []
-    if not project_map.framework:
-        return paths
+    if project_map.framework:
+        writers = ((_FRAMEWORK_FLOW, framework_flow), (_TRANSACTION_FLOW, transaction_flow))
+    else:
+        writers = ((_PLAIN_FLOW, plain_flow),)
     with ctx.run_log.stage(_AGENT):
         try:
             notes = _aggregates.read_notes(outcomes, ctx.output_dir)
@@ -234,7 +320,7 @@ def write_flows(
             ctx.run_log.error(_AGENT, error)
             ctx.run_log.write(_AGENT, f"BRAK PRZEBIEGÓW - {type(error).__name__}: {error}")
             return paths
-        for name, writer in ((_FRAMEWORK_FLOW, framework_flow), (_TRANSACTION_FLOW, transaction_flow)):
+        for name, writer in writers:
             skeleton_path = os.path.join(ctx.output_dir, *f"{_flows.SKELETON_DIR}/{name}".split("/"))
             try:
                 text, problems = writer(project_map, _files.read_text_safe(skeleton_path), notes, ctx)
@@ -250,7 +336,7 @@ def flow_writer_node(
     state: _state.RunState,
     runtime: Runtime[_context.RunContext],
 ) -> dict:
-    """Węzeł `flow_writer`: opisy przebiegów frameworka i transakcji do szkieletów, gotowe pliki w katalogu wyników."""
+    """Węzeł `flow_writer`: opisy przebiegów do szkieletów, gotowe pliki w katalogu wyników."""
     write_flows(list(state.get("notes", {}).values()), state["project_map"], runtime.context)
     update = {}
     return update

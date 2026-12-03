@@ -56,6 +56,17 @@ def transaction_for_prompt(
     return reply
 
 
+def plain_for_prompt(
+    messages: list,
+) -> str:
+    """Udawany autor przebiegu bez frameworka: krok na każdy fragment notatki, z odsyłaczem do jej pliku."""
+    user = messages[1].content
+    fragments = re.findall(r'<notatka_fragment plik="(.+?)" notatka="(.+?)"', user)
+    lines = [f"{number}. **Krok {path}** ([{path}:1]({note}))\n   Robot wykonuje kod pliku." for number, (path, note) in enumerate(fragments, start=1)]
+    reply = "## Przebieg\n" + "\n".join(lines) + "\n"
+    return reply
+
+
 def _respond(
     messages: list,
 ) -> str:
@@ -67,6 +78,8 @@ def _respond(
         reply = NO_REMARKS
     elif "<mapa_projektu>" in user:
         reply = _test_planner.GOOD_PLAN
+    elif "Napisz przebieg jednego uruchomienia" in user:
+        reply = plain_for_prompt(messages)
     elif "Napisz sekcje opisowe przebiegu transakcji" in user:
         reply = transaction_for_prompt(messages)
     elif "Napisz sekcje opisowe przebiegu" in user:
