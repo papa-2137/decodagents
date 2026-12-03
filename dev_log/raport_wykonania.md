@@ -21,7 +21,7 @@ Kamienie milowe: M1 szkielet (krok 6) ✅ · M2 model (10) ✅ · M3 formaty, wi
 
 Otwarte sprawy z `plan.md`, sekcja 11: O1 ⬜ · O2 ⬜ · O3 ⬜ · O4 ⬜ · O5 ✅ (`@dataclass`, decyzja przed krokiem 1) · O6 ✅ (`roboforge.md` zatwierdzony w kroku 15)
 
-Stan testów po ostatnim kroku: `python -m pytest tests/unit` → 299 passed, 2 skipped (krok 35b; ostrzeżenia `DeprecationWarning` z pluginu `langsmith` - zostawione)
+Stan testów po ostatnim kroku: `python -m pytest tests/unit` → 310 passed, 2 skipped (krok 36; ostrzeżenia `DeprecationWarning` z pluginu `langsmith` - zostawione)
 
 ---
 
@@ -127,6 +127,14 @@ Kroki 18-29 (faza D, zamknięta) wraz z ich decyzjami: `dev_log/raport_wykonania
 - Test użytkownika: pytest 299 passed, 2 skipped; `przetwarzanie.py` z `--kawalek 150` - 6 wywołań (1 poprawka formy) zamiast 8, 74799/40225 tokenów zamiast 92808/55593. Wszystkie 3 błędy z kroku 35a usunięte: nagłówek opisany poprawnie („przerwanie czytania pliku, potem przeniesienie do odrzuconych (linia 197)”), brak fałszywej wątpliwości o `wiersze_ok`/`wiersze_zle`, `ENV_PASSWORD` - „nazwa zmiennej środowiskowej z hasłem do API, a nie samo hasło”.
 - Propozycja commita: „Krok 35b: kawałki znają poprzednie notatki, redaktor wie o zakładce”
 
+### Krok 36. Zgodność notatki z kodem - ✅
+- Co zrobione: `decodagents/note_check.py` - `check_note_against_code(text, template, units, total_lines)`: pozycja listy funkcji (`linie: funkcje`) to funkcja/metoda (nazwa pełna albo jednoznaczna krótka) albo klasa pliku, zakres zgodny ze skanerem z tolerancją 2 linii; każde pole `linia` w granicach pliku; odwołanie `funkcja:linia` do jednostki - linia w jej zakresie; nie-jednostki (`__main__`, plik `.bat`, etykieta) i pliki bez jednostek - tylko granice. Kontrola jako `extra_check` w `generate` dla analityka (cały plik i kawałki) i redaktora. `planner.note_files` pomija puste pliki (np. `src/__init__.py`, 0 B).
+- Warianty przyjęte bez zgody: tolerancja 2 linii dla zakresu funkcji (dekoratory, końcowe puste linie); w odwołaniach sprawdzana tylko linia, gdy funkcja jest jednostką skanera; pusty plik bez notatki (inaczej wymagane „Funkcje” dawały problem formy i zbędne poprawki).
+- Odstępstwa od planu: brak. Otwarte: plik kodu bez żadnej funkcji (skrypt modułowy) ma wymagane „Funkcje” - rozwiązanie (opcjonalne „Funkcje” + kontrola braków w `note_check`) przy pierwszym takim pliku.
+- Testy: `tests/unit/test_note_check.py` - 9 (notatka wzorcowa, 6 zepsutych kopii, tolerancja/klasa/krótka nazwa/nie-jednostki, plik bez jednostek); `test_analyst.py` - notatka z funkcją spoza pliku wraca do analityka, udawany analityk `note_for_prompt` pisze notatkę pasującą do pliku; `test_planner.py` - pusty plik bez notatki; inżynier: 310 passed, 2 skipped.
+- Test użytkownika: pytest - OK.
+- Propozycja commita: „Krok 36: zgodność notatki z kodem”
+
 ---
 
 ## Decyzje
@@ -148,3 +156,4 @@ Kroki 18-29 (faza D, zamknięta) wraz z ich decyzjami: `dev_log/raport_wykonania
 | 35 | `chunk_lines` 500; cięcie po granicach jednostek, bez granicy z zakładką 5 linii; bezpiecznik rozmiaru bez wywołania modelu | `chunk_lines` 300; zakładka w configu | tryb mieszany |
 | 35a | Notatki kawałków scala redaktor (model), nie kod | scalanie kodem z kluczami (`unikalne` po pierwszym polu); nagłówek pliku i zasady w promptach kawałków | zgoda |
 | 35b | Kawałek dostaje cel, czynności i błędy poprzednich kawałków; redaktor wie o zakładce; `ENV_PASSWORD` - wyjaśnienie w prompcie zamiast zmiany maskowania | większa zakładka; wzorzec maskowania z wyjątkiem dla nazw zmiennych | zgoda |
+| 36 | Zgodność z kodem: tolerancja 2 linii dla zakresu funkcji, nie-jednostki tylko w granicach pliku; pusty plik bez notatki | ścisła zgodność zakresu; błąd za każdą nieznaną nazwę w odwołaniu; notatka pustego pliku | tryb mieszany |
