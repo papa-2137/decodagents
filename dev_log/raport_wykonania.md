@@ -21,7 +21,7 @@ Kamienie milowe: M1 szkielet (krok 6) ✅ · M2 model (10) ✅ · M3 formaty, wi
 
 Otwarte sprawy z `plan.md`, sekcja 11: O1 ⬜ · O2 ⬜ · O3 ⬜ · O4 ⬜ · O5 ✅ (`@dataclass`, decyzja przed krokiem 1) · O6 ✅ (`roboforge.md` zatwierdzony w kroku 15)
 
-Stan testów po ostatnim kroku: `python -m pytest tests/unit` → 147 passed (krok 17; ostrzeżenia `DeprecationWarning` z pluginu `langsmith` - zostawione)
+Stan testów po ostatnim kroku: `python -m pytest tests/unit` → 157 passed (krok 19; ostrzeżenia `DeprecationWarning` z pluginu `langsmith` - zostawione)
 
 ---
 
@@ -195,6 +195,14 @@ Odpowiedzi użytkownika na pytania inżyniera po lekturze dokumentów (2026-12-0
 - Test użytkownika: kontrola składni i przegląd struktury - OK.
 - Propozycja commita: poza repo decodagents (opcjonalnie w repo `tests`).
 
+### Krok 19. Odczyt obcych plików: `files.py` - ✅
+- Co zrobione: `decodagents/files.py` - `read_text_safe(path)` (BOM UTF-8 / UTF-16 LE / UTF-16 BE, bez BOM ścisły UTF-8, potem cp1250, na końcu UTF-8 z zamianą złych bajtów; końce linii `\n`; brak pliku → `OSError` dla wołającego), `number_lines(text, start=1)` (`  12 | kod`, numery wyrównane, `start` dla kawałków - numery z całego pliku).
+- Warianty przyjęte bez zgody: zwracany sam tekst (bez nazwy kodowania); `OSError` przepuszczany; separator ` | ` po numerze; końcowy znak nowej linii nie daje pustej numerowanej linii; przykład testowy własny (polski komentarz i ścieżka w 6 kodowaniach) - przykładu z rozmowy z 2026-12-03 brak w materiałach.
+- Odstępstwa od planu: brak.
+- Testy: `tests/unit/test_files.py` - 10 (6 kodowań, bajty niedekodowalne, brak pliku, numerowanie od 1, numerowanie kawałka); inżynier: 157 passed.
+- Test użytkownika: pytest 157 passed - OK.
+- Propozycja commita: „Krok 19: files.py - odczyt obcych plików i numerowanie linii”
+
 ---
 
 ## Decyzje
@@ -275,3 +283,5 @@ Odpowiedzi użytkownika na pytania inżyniera po lekturze dokumentów (2026-12-0
 | 18 | Wejście robota 03 z CSV, XLSX jako druga ścieżka | sam Excel | tryb mieszany |
 | 18 | Robot 03 ma `on_error` i `end_process` | sam `on_error` | tryb mieszany |
 | 18 | `KlientNieIstniejeWCrm` → `BusinessRuleException` | osobny błąd techniczny | tryb mieszany |
+| 19 | `read_text_safe` zwraca sam tekst; `OSError` przepuszczany do wołającego | tekst z kodowaniem; pusty tekst przy błędzie | tryb mieszany |
+| 19 | Numerowanie `NN | kod`, wyrównane, bez pustej linii na końcu | sam numer ze spacją | tryb mieszany |

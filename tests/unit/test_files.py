@@ -4,6 +4,7 @@ import codecs
 import os
 
 import pytest
+import yaml
 
 import decodagents.files as _files
 
@@ -81,3 +82,54 @@ def test_number_lines_of_chunk_keeps_file_numbers() -> None:
     """Kawałek pliku dostaje numery linii z całego pliku."""
     numbered = _files.number_lines("a\n\nb", start=98)
     assert numbered == " 98 | a\n 99 | \n100 | b"
+
+
+# --- Sekrety ---
+
+def _repo_patterns() -> list[str]:
+    """Zwraca wzorce `scan.secret_values` z `config.yaml` repozytorium."""
+    repo_dir = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    with open(os.path.join(repo_dir, "config.yaml"), encoding="utf-8") as file:
+        patterns = yaml.safe_load(file)["scan"]["secret_values"]
+    return patterns
+
+
+@pytest.mark.parametrize(
+    "line, expected",
+    [
+        ('DB_PASSWORD = "Tajne123!"', 'DB_PASSWORD = "***"'),
+        ("api_key='sk-abc.def'", "api_key='***'"),
+        ("  haslo: Zima2026", "  haslo: ***"),
+        ('"token": "eyJhbGciOi"', '"token": "***"'),
+        ('conn = "Server=db01;User Id=sa;Password=Tajne123;"', 'conn = "Server=db01;User Id=sa;Password=***;"'),
+        ("url = postgres://robot:Sekret99@db01:5432/rpa", "url = postgres://robot:***@db01:5432/rpa"),
+        ("client.login(user, password=\"abc\".strip())", "client.login(user, password=\"***\".strip())"),
+    ],
+    ids=["stała", "klucz api", "yaml", "json", "napis połączenia", "adres url", "argument"],
+)
+def test_secret_values_are_masked(
+    line: str,
+    expected: str,
+) -> None:
+    """Wartość sekretu jest zamaskowana, nazwa klucza zostaje."""
+    assert _files.mask_secrets(line, _repo_patterns()) == expected
+
+
+def test_text_without_secrets_is_unchanged() -> None:
+    """Tekst bez wartości sekretów - także odczyty zmiennych środowiskowych - zostaje bez zmian."""
+    text = (
+        'haslo = os.environ["OMNI_PASSWORD"]\n'
+        'token = os.getenv("CRM_TOKEN")\n'
+        '"Authorization": "Bearer " + os.environ["CRM_TOKEN"],\n'
+        "OUTPUT_DIR = \"dane/wyjscie\"\n"
+        'if haslo is None or haslo == "":\n'
+        "def login(self, username: str, password: str):\n"
+    )
+    assert _files.mask_secrets(text, _repo_patterns()) == text
+
+
+def test_masking_keeps_line_numbers() -> None:
+    """Po maskowaniu liczba linii i ich kolejność się nie zmieniają."""
+    text = "a = 1\npassword = \"x\"\n\nb = 2\n"
+    masked = _files.mask_secrets(text, _repo_patterns())
+    assert masked.split("\n") == ["a = 1", 'password = "***"', "", "b = 2", ""]

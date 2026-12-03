@@ -33,7 +33,7 @@ def _config() -> _model.Config:
         max_concurrency=1,
         form_fix_attempts=1,
     )
-    config = _model.Config(config_dir=".", llm=llm, paths=_model.PathsConfig("p", "f", "k"), team=_model.TeamConfig("z"))
+    config = _model.Config(config_dir=".", llm=llm, paths=_model.PathsConfig("p", "f", "k"), team=_model.TeamConfig("z"), scan=_model.ScanConfig([], []))
     return config
 
 

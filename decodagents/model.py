@@ -68,6 +68,20 @@ class TeamConfig:
 
 
 @dataclass
+class ScanConfig:
+    """Ustawienia skanera projektu: wzorce plików-sekretów i wzorce wartości do zamaskowania.
+
+    Po co: zespół dopisuje własne wzorce sekretów w configu, bez zmian w kodzie (reguła 15).
+
+    Uwaga: każdy wzorzec w `secret_values` ma grupę `(?P<wartosc>...)` - maskowana jest
+    tylko ona, nazwa klucza (np. `password`) zostaje w tekście dla modelu.
+    """
+
+    secret_files: list[str]
+    secret_values: list[str]
+
+
+@dataclass
 class Pricing:
     """Cena modelu za milion tokenów wejścia i wyjścia (sekcja `pricing` configu).
 
@@ -92,6 +106,7 @@ class Config:
     llm: LlmConfig
     paths: PathsConfig
     team: TeamConfig
+    scan: ScanConfig
     pricing: dict[str, Pricing] = field(default_factory=dict)
 
 

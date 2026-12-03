@@ -7,6 +7,7 @@ więc program działa uruchomiony z dowolnego miejsca. Warstwa: rdzeń, wołany 
 """
 
 import os
+import re
 
 import yaml
 
@@ -151,6 +152,39 @@ def _build_team(
     return team
 
 
+def _string_list(
+    data: object,
+    where: str,
+) -> list[str]:
+    """Sprawdza, że wartość jest listą napisów, i ją zwraca."""
+    if not isinstance(data, list) or not all(isinstance(item, str) for item in data):
+        raise ConfigError(f"{where}: oczekiwana lista napisów")
+    items = list(data)
+    return items
+
+
+def _build_scan(
+    data: object,
+) -> _model.ScanConfig:
+    """Sprawdza sekcję `scan`: wzorce plików-sekretów i wzorce wartości (wyrażenia z grupą `wartosc`)."""
+    data = _check_mapping(data, "scan")
+    _check_keys(data, ["secret_files", "secret_values"], [], "scan")
+    values = _string_list(data["secret_values"], "scan.secret_values")
+    for index, pattern in enumerate(values):
+        where = f"scan.secret_values[{index}]"
+        try:
+            compiled = re.compile(pattern)
+        except re.error as error:
+            raise ConfigError(f"{where}: złe wyrażenie regularne ({error}): {pattern}") from error
+        if "wartosc" not in compiled.groupindex:
+            raise ConfigError(f"{where}: wyrażenie musi mieć grupę (?P<wartosc>...) - maskowana jest tylko ona: {pattern}")
+    scan = _model.ScanConfig(
+        secret_files=_string_list(data["secret_files"], "scan.secret_files"),
+        secret_values=values,
+    )
+    return scan
+
+
 def _check_number(
     value: object,
     where: str,
@@ -195,12 +229,13 @@ def load_config(
     config_dir = os.path.dirname(config_path)
     file_name = os.path.basename(config_path)
     data = _check_mapping(_read_yaml(config_path), file_name)
-    _check_keys(data, ["llm", "paths", "team"], ["pricing"], file_name)
+    _check_keys(data, ["llm", "paths", "team", "scan"], ["pricing"], file_name)
     config = _model.Config(
         config_dir=config_dir,
         llm=_build_llm(data["llm"]),
         paths=_build_paths(data["paths"], config_dir),
         team=_build_team(data["team"], config_dir),
+        scan=_build_scan(data["scan"]),
         pricing=_build_pricing(data.get("pricing", {})),
     )
     return config

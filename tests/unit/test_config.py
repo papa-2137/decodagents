@@ -35,6 +35,7 @@ def _valid_config_data() -> dict:
         },
         "paths": {"prompts": "prompts", "formats": "formaty", "knowledge": "wiedza"},
         "team": {"dir": "zespol"},
+        "scan": {"secret_files": ["*.pfx"], "secret_values": [r"token=(?P<wartosc>\S+)"]},
     }
     return data
 
@@ -220,6 +221,30 @@ def test_team_dir_is_resolved(
     assert config.team.dir == os.path.join(config_dir, "zespol")
 
 
+@pytest.mark.parametrize(
+    "patterns, expected",
+    [
+        (["token=(\\S+"], "złe wyrażenie regularne"),
+        (["token=(\\S+)"], "(?P<wartosc>...)"),
+        ("token", "lista napisów"),
+    ],
+)
+def test_bad_secret_values_are_reported(
+    tmp_path,
+    patterns,
+    expected: str,
+) -> None:
+    """Zły wzorzec sekretu (składnia, brak grupy `wartosc`, nie lista) daje błąd z miejscem w configu."""
+    data = _valid_config_data()
+    data["scan"]["secret_values"] = patterns
+    path = _write_config(str(tmp_path), data)
+
+    message = _load_error(path)
+
+    assert "scan.secret_values" in message
+    assert expected in message
+
+
 def test_missing_team_is_reported(
     tmp_path,
 ) -> None:
@@ -241,6 +266,7 @@ def test_missing_team_is_reported(
         (["llm", "profiles", "small"], "parms"),
         (["paths"], "prompty"),
         (["team"], "katalog"),
+        (["scan"], "ignore"),
     ],
 )
 def test_unknown_key_is_reported(
