@@ -21,7 +21,7 @@ Kamienie milowe: M1 szkielet (krok 6) ✅ · M2 model (10) ⬜ · M3 formaty, wi
 
 Otwarte sprawy z `plan.md`, sekcja 11: O1 ⬜ · O2 ⬜ · O3 ⬜ · O4 ⬜ · O5 ✅ (`@dataclass`, decyzja przed krokiem 1) · O6 ⬜
 
-Stan testów po ostatnim kroku: `python -m pytest tests/unit` → 43 passed (krok 7; 17 ostrzeżeń `DeprecationWarning` z pluginu `langsmith`)
+Stan testów po ostatnim kroku: `python -m pytest tests/unit` → 56 passed (krok 8; ostrzeżenia `DeprecationWarning` z pluginu `langsmith` - zostawione)
 
 ---
 
@@ -104,6 +104,14 @@ Odpowiedzi użytkownika na pytania inżyniera po lekturze dokumentów (2026-12-0
 - Test użytkownika: import `langchain_openai`, `langchain_core` OK; `python -m pytest tests/unit` → 43 passed, 17 warnings (Python 3.14.10, pytest 9.2.0) - OK.
 - Propozycja commita: „Krok 7: biblioteki modelu - langchain-core, langchain-openai”
 
+### Krok 8. `llm.py` i udawany model - ✅
+- Co zrobione: `decodagents/llm.py` (jedyny import `langchain_openai`) - `make_model(profile)` (`ChatOpenAI` z `base_url`, klucz i adres ze zmiennych środowiskowych - brak → `LlmError` z nazwą zmiennej i profilu; tylko podane `params`), `model_for_agent(config, agent)`, `invoke_text(model, messages, log, target)` (pusta odpowiedź → jedno ponowienie; `finish_reason` `length`/`max_tokens` → `LlmError` z końcówką odpowiedzi i podpowiedzią o `max_tokens`; wyjątek biblioteki → `LlmError` z typem i treścią; linia logu na każdą próbę: cel, próba, znaki promptu, tokeny wej./wyj., `finish_reason`, czas), `LlmError`. `tests/fakes.py` - `FakeChatModel` (`BaseChatModel`: odpowiedzi z listy albo z funkcji `respond`, `calls`, `last_messages`), `FakeResponse(text, finish_reason)`.
+- Warianty przyjęte bez zgody: wyjątek biblioteki zamieniany na `LlmError`; `max_tokens` też jako ucięcie; nazwę agenta w logu dokłada funkcja `log` (etap `RunLog`), nie parametr; własne `_message_text` (treść jako lista fragmentów, zmienne `.text` w langchain); bez własnych ponowień przy błędach sieci (robi to `ChatOpenAI`, `max_retries` w `params`).
+- Odstępstwa od planu: brak. Środowisko inżyniera: czyste pakiety langchain/openai skopiowane z venv użytkownika (`venv/_vendor_tmp.tgz`, ignorowany przez git), natywne biblioteki zastąpione lokalnymi atrapami tylko w kontenerze inżyniera.
+- Testy: `tests/unit/test_llm.py` - 13 testów; inżynier: 56 passed.
+- Test użytkownika: `python -m pytest tests/unit -v` → 56 passed - OK.
+- Propozycja commita: „Krok 8: llm.py - fabryka modeli i invoke_text, udawany model do testów”
+
 ---
 
 ## Decyzje
@@ -136,3 +144,8 @@ Odpowiedzi użytkownika na pytania inżyniera po lekturze dokumentów (2026-12-0
 | 6 | Błędy startu jedną linią na ekranie, bez tracebacku; nieoczekiwany błąd: traceback tylko w logu | traceback na ekranie | tryb mieszany |
 | 6 | `--tylko-skan` i `--od-notatek` zwracają „jeszcze niedostępne” do kroków 29 i 39 | `--tylko-skan` działający jak zwykły przebieg | tryb mieszany |
 | 6 | Test `main.py` przez `main(argv)` | uruchamianie procesu | tryb mieszany |
+| 7 | Plugin `langsmith` w pytest zostaje (ostrzeżenia nieszkodliwe) | `-p no:langsmith` w poleceniu; `pytest.ini` | zgoda |
+| 8 | Wyjątek biblioteki → `LlmError` z celem wywołania | przepuszczenie wyjątku | tryb mieszany |
+| 8 | `finish_reason` `length` i `max_tokens` jako ucięcie | tylko `length` | tryb mieszany |
+| 8 | Agent w logu przez funkcję `log`, nie parametr `invoke_text` | parametr `agent` | tryb mieszany |
+| 8 | Bez własnych ponowień przy błędach sieci (`ChatOpenAI.max_retries`) | pętla ponowień w `invoke_text` | tryb mieszany |
