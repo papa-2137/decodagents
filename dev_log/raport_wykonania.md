@@ -21,7 +21,7 @@ Kamienie milowe: M1 szkielet (krok 6) ✅ · M2 model (10) ✅ · M3 formaty, wi
 
 Otwarte sprawy z `plan.md`, sekcja 11: O1 ⬜ · O2 ⬜ · O3 ⬜ · O4 ⬜ · O5 ✅ (`@dataclass`, decyzja przed krokiem 1) · O6 ⬜
 
-Stan testów po ostatnim kroku: `python -m pytest tests/unit` → 67 passed (krok 10; ostrzeżenia `DeprecationWarning` z pluginu `langsmith` - zostawione)
+Stan testów po ostatnim kroku: `python -m pytest tests/unit` → 94 passed (krok 12; ostrzeżenia `DeprecationWarning` z pluginu `langsmith` - zostawione)
 
 ---
 
@@ -137,6 +137,14 @@ Odpowiedzi użytkownika na pytania inżyniera po lekturze dokumentów (2026-12-0
 - Test użytkownika: przegląd szablonu i notatki wzorcowej - zatwierdzone; commit i push wykonane.
 - Propozycja commita: „Krok 11: format notatki (formaty/notatka.md, README, notatka wzorcowa)”
 
+### Krok 12. `formats.py`, część 1: szablon i kontrola formy - ✅
+- Co zrobione: `decodagents/formats.py` - `load_template(formats_dir, name)` (sekcje w kolejności z pliku: wymagalność, `scalanie`, `linie`, instrukcja, wzory linii, dozwolone wartości; błąd szablonu → `FormatError` z nazwą szablonu i sekcji), `split_sections(text)` (część przed sekcjami i sekcje `## ` z numerem linii; `## ` w bloku kodu pominięte), `check_form(text, template, role)` (brak / nadmiar / powtórzenie sekcji, kolejność, puste sekcje wg roli, `Brak.` w wymaganej, linie według wzorów z numerem linii, linie podrzędne raz na pozycję, wartości spoza listy, składnia list), `is_required(section, role)`, `template_for_prompt(template)`. `model.py` - `TemplateSection`, `Template`, `DocumentSection`, `SplitDocument`. Szablon notatki: składnia linii zapisana jako linie `wzór:`, `wzór podrzędny:`, `wzór elementu listy:`, `wartości <pole>:` w komentarzach sekcji (pola `<x>`, `<x:liczba>`, `<x:lista>`); opis w `formaty/README.md`.
+- Warianty przyjęte bez zgody: wzory linii w szablonie zamiast wyrażeń regularnych w kodzie (reguła 8); `template_for_prompt` z wymagalnością, instrukcją, wzorami i wartościami, bez `scalanie`/`linie` i nagłówka; `check_form` nie sprawdza nagłówka i pomija komentarze; każda linia bez wcięcia w sekcji z wzorami musi pasować do wzoru; `Brak.` i `brak` jako ogólne słowa formatu w kodzie; rola pliku jako parametr `check_form`.
+- Odstępstwa od planu: zmiana szablonu z kroku 11 (składnia z prozy na wzory czytane przez kod) - forma notatki bez zmian, notatka wzorcowa przechodzi kontrolę.
+- Testy: `tests/unit/test_formats.py` - 27 testów (szablon, wymagalność wg roli, 9 zepsutych szablonów, podział na sekcje, notatka wzorcowa, `Funkcje: Brak.` dla config/source, brak sekcji i kolejność, 10 zepsutych kopii notatki, szablon do promptu); inżynier: 94 passed.
+- Test użytkownika: pytest 94 passed; szablon do promptu wyświetlony - OK.
+- Propozycja commita: „Krok 12: formats.py - szablon, podział na sekcje i kontrola formy”
+
 ---
 
 ## Decyzje
@@ -187,3 +195,8 @@ Odpowiedzi użytkownika na pytania inżyniera po lekturze dokumentów (2026-12-0
 | 11 | Atrybuty sekcji w pierwszej linii komentarza (wymagalność, `scalanie`, `linie`) | osobna linia na atrybut; nazwy sekcji w kodzie | zgoda (atrybuty w jednej linii: tryb mieszany) |
 | 11 | Linie czytane przez kod: listy z separatorem ` - `, czytane od obu końców | tabele | zgoda |
 | 11 | `Zakres`: przebieg / transakcja / błąd / brak, wpisywany przez kod z planu | wartości z wiedzy frameworka | tryb mieszany |
+| 12 | Składnia linii jako wzory w komentarzach szablonu (`wzór:`, `wzór podrzędny:`, `wzór elementu listy:`, `wartości`) | wyrażenia regularne w kodzie; proza w szablonie | tryb mieszany |
+| 12 | `template_for_prompt`: wymagalność, instrukcja, wzory, wartości; bez `scalanie`, `linie`, nagłówka | cały szablon; same nazwy sekcji | tryb mieszany |
+| 12 | `check_form` pomija nagłówek i komentarze; rola pliku jako parametr | odczyt `Rola:` z dokumentu | tryb mieszany |
+| 12 | Każda linia bez wcięcia w sekcji z wzorami musi pasować do wzoru | tolerowanie zdań wstępu | tryb mieszany |
+| 12 | `Brak.` i `brak` - ogólne słowa formatu w kodzie | definicja w każdym szablonie | tryb mieszany |

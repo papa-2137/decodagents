@@ -158,3 +158,22 @@ class SplitDocument:
 
     head: str
     sections: list[DocumentSection]
+
+
+@dataclass
+class NoteEntry:
+    """Wpis wyciągnięty z linii notatki czytanej przez kod (np. czynność, błąd, ustawienie).
+
+    Po co: agregaty i indeks pracują na wpisach, a nie na tekście notatki. Rodzaj wpisu
+    i nazwy pól pochodzą z szablonu (atrybut `linie` i pola wzorów), nie z kodu.
+
+    Uwaga: `note_line` to linia w notatce; linia w pliku robota jest polem wpisu
+    (np. `fields["linia"]`), jeśli wzór je ma. Pola o rodzaju `lista` są też w `lists`,
+    już podzielone na elementy (`brak` daje pustą listę).
+    """
+
+    kind: str
+    section: str
+    note_line: int
+    fields: dict[str, str] = field(default_factory=dict)
+    lists: dict[str, list[dict[str, str]]] = field(default_factory=dict)

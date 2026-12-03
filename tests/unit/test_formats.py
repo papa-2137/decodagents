@@ -105,6 +105,7 @@ def test_missing_template_is_reported(
         ("## A\n<!-- czasem | scalanie: dopisz | linie: brak -->\n", "wymagalność"),
         ("## A\n<!-- wymagane | scalanie: dopisz -->\n", "brak atrybutu `linie`"),
         ("## A\n<!-- wymagane | scalanie: dopisz | linie: brak | kolor: zielony -->\n", "nieznany atrybut"),
+        ("## A\n<!-- wymagane | scalanie: sklej | linie: brak -->\n", "nieznany sposób scalania"),
         ("## A\n<!-- wymagane | scalanie: dopisz | linie: brak\nwzór: - <x:data>\n-->\n", "nieznany rodzaj pola"),
         ("## A\n<!-- wymagane | scalanie: dopisz | linie: brak\nwzór: - <x:lista>\n-->\n", "wzór elementu listy"),
         ("## A\n<!-- wymagane | scalanie: dopisz | linie: brak\nwzór: - <x>\nwartości y: a, b\n-->\n", "wartości y"),
@@ -184,6 +185,89 @@ def test_broken_note_is_reported(
     assert note.count(old) == 1
     problems = _formats.check_form(note.replace(old, new), _note_template(), "source")
     assert any(expected in problem for problem in problems), problems
+
+
+# --- Wpisy ---
+
+def _section_body(
+    text: str,
+    name: str,
+) -> str:
+    """Zwraca treść sekcji `## name` bez pustych linii na brzegach."""
+    body = [section.body for section in _formats.split_sections(text).sections if section.name == name][0]
+    stripped = body.strip()
+    return stripped
+
+
+def test_extract_entries_from_example_note() -> None:
+    """Notatka wzorcowa daje wpisy każdego rodzaju z polami i listami według wzorów."""
+    entries = _formats.extract_entries(_example_note(), _note_template())
+    kinds = [entry.kind for entry in entries]
+    first_step = entries[1]
+    error = [entry for entry in entries if entry.kind == "bledy"][1]
+    assert kinds == ["funkcje", "czynnosci", "czynnosci", "czynnosci", "czynnosci", "ustawienia", "bledy", "bledy", "terminy"]
+    assert entries[0].fields == {"nazwa": "main", "od": "13", "do": "71", "opis": entries[0].fields["opis"]}
+    assert first_step.fields["funkcja"] == "main"
+    assert first_step.fields["linia"] == "14"
+    assert first_step.fields["pewnosc"] == "z kodu"
+    assert first_step.lists["czyta"] == [{"nazwa": "dane/wyjscie/wyniki_<RRRRMMDD>.json", "rodzaj": "plik"}]
+    assert first_step.lists["zapisuje"] == []
+    assert first_step.note_line == 19
+    assert error.fields["linia"] == "67"
+    assert error.fields["rodzaj"] == "techniczny"
+    assert error.fields["reakcja"].endswith("kod wyjścia 1")
+
+
+def test_list_item_with_comma_in_name() -> None:
+    """Element listy z przecinkiem w nazwie zostaje jednym elementem."""
+    note = _example_note().replace("- Czyta: `dane/wyjscie/wyniki_<RRRRMMDD>.json` (plik)", "- Czyta: `a, b.csv` (plik), `C` (zmienna środowiskowa)")
+    step = _formats.extract_entries(note, _note_template())[1]
+    assert step.lists["czyta"] == [{"nazwa": "a, b.csv", "rodzaj": "plik"}, {"nazwa": "C", "rodzaj": "zmienna środowiskowa"}]
+
+
+# --- Scalanie ---
+
+def _two_chunks() -> tuple[str, str]:
+    """Dzieli notatkę wzorcową na dwa kawałki: czynności 1-2 i 3-4 (w drugim numerowane od 1)."""
+    note = _example_note()
+    steps = _section_body(note, "Czynności")
+    errors = _section_body(note, "Błędy i wyjątki").split("\n")
+    first_steps, second_steps = steps.split("\n3. ")
+    second_steps = ("3. " + second_steps).replace("3. **", "1. **").replace("4. **", "2. **")
+    first = _replace_body(_replace_body(note, "Czynności", first_steps), "Błędy i wyjątki", errors[0])
+    second = _replace_body(_replace_body(note, "Czynności", second_steps), "Błędy i wyjątki", errors[1])
+    second = _replace_body(_replace_body(second, "Cel", "Zapisuje raport w Excelu."), "Funkcje", "Brak.")
+    chunks = (first, second)
+    return chunks
+
+
+def test_merge_two_chunks() -> None:
+    """Dwa kawałki scalają się w notatkę o dobrej formie: ciągła numeracja, listy dopisane, terminy bez powtórzeń."""
+    template = _note_template()
+    merged = _formats.merge_notes(list(_two_chunks()), template)
+    entries = _formats.extract_entries(merged, template)
+    steps = [entry for entry in entries if entry.kind == "czynnosci"]
+    original_steps = [entry for entry in _formats.extract_entries(_example_note(), template) if entry.kind == "czynnosci"]
+    assert _formats.check_form(merged, template, "source") == []
+    assert merged.startswith("# Notatka: raport.py\n")
+    assert [step.fields["nr"] for step in steps] == ["1", "2", "3", "4"]
+    assert [step.fields["tytul"] for step in steps] == [step.fields["tytul"] for step in original_steps]
+    assert len([entry for entry in entries if entry.kind == "bledy"]) == 2
+    assert len([entry for entry in entries if entry.kind == "terminy"]) == 1
+    assert len([entry for entry in entries if entry.kind == "funkcje"]) == 1
+    assert _section_body(merged, "Cel").endswith("\n\nZapisuje raport w Excelu.")
+    assert _section_body(merged, "Systemy i dostępy") == "Brak."
+    assert _section_body(merged, "Rola w przepływie") == _section_body(_example_note(), "Rola w przepływie")
+
+
+def test_merge_single_note_keeps_entries() -> None:
+    """Scalenie jednej notatki zachowuje formę i wszystkie wpisy."""
+    template = _note_template()
+    merged = _formats.merge_notes([_example_note()], template)
+    assert _formats.check_form(merged, template, "source") == []
+    assert [entry.fields for entry in _formats.extract_entries(merged, template)] == [
+        entry.fields for entry in _formats.extract_entries(_example_note(), template)
+    ]
 
 
 # --- Szablon do promptu ---
