@@ -143,6 +143,21 @@ def test_prompt_has_numbered_code_context_and_only_matching_knowledge(
     assert "## Czynności" in user
 
 
+def test_prompt_has_team_notes_and_form_rules(
+    tmp_path,
+) -> None:
+    """Prompt systemowy analityka: zasady formy i uwagi zespołu z `zespol/uwagi/wszyscy.md` w znaczniku `<uwagi_zespolu>`."""
+    project_map, ctx, model = _setup(tmp_path, [GOOD_NOTE])
+
+    _analyst.analyze_file(project_map, _entry(project_map, "src/pomocnik.py"), _model.Plan(summary="Mini robot."), ctx)
+
+    system = model.last_messages[0].content
+    team_notes = open(os.path.join(_REPO_DIR, "zespol", "uwagi", "wszyscy.md"), encoding="utf-8").read().strip()
+    assert "<uwagi_zespolu>" in system
+    assert team_notes in system
+    assert system.index("Forma odpowiedzi") < system.index("<uwagi_zespolu>")
+
+
 def test_framework_knowledge_for_file_with_hooks_and_extra_knowledge_from_plan(
     tmp_path,
 ) -> None:

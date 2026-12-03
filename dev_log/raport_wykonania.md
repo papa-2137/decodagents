@@ -21,7 +21,7 @@ Kamienie milowe: M1 szkielet (krok 6) ✅ · M2 model (10) ✅ · M3 formaty, wi
 
 Otwarte sprawy z `plan.md`, sekcja 11: O1 ⬜ · O2 ⬜ · O3 ⬜ · O4 ⬜ · O5 ✅ (`@dataclass`, decyzja przed krokiem 1) · O6 ✅ (`roboforge.md` zatwierdzony w kroku 15)
 
-Stan testów po ostatnim kroku: `python -m pytest tests/unit` → 310 passed, 2 skipped (krok 36; ostrzeżenia `DeprecationWarning` z pluginu `langsmith` - zostawione)
+Stan testów po ostatnim kroku: `python -m pytest tests/unit` → 321 passed, 2 skipped (krok 37a; ostrzeżenia `DeprecationWarning` z pluginu `langsmith` - zostawione)
 
 ---
 
@@ -135,6 +135,23 @@ Kroki 18-29 (faza D, zamknięta) wraz z ich decyzjami: `dev_log/raport_wykonania
 - Test użytkownika: pytest - OK.
 - Propozycja commita: „Krok 36: zgodność notatki z kodem”
 
+### Krok 37. Recenzent kompletności - ✅ (zgoda)
+- Co zrobione: osobny etap grafu: `analyst ×N → notes_done → reviewer ×N (Send) → reviews_done → fixer ×N (Send) → notes_done`; węzły-zbieracze `notes_done`/`reviews_done` czekają na koniec etapu; `_to_reviewers` - notatki niezrecenzowane (nowe i poprawione), `_to_fixes` - z uwagami i poniżej limitu; pętla kończy się sama. `RunState.notes` jako słownik plik → `NoteOutcome` (reducer `merge_notes`), `NoteOutcome` + `chunked`, `reviews`, `fixes`, `remarks`, `reviewed`; `state.ReviewTask`. `decodagents/agents/reviewer.py` (`review_note`, `read_remarks`, `review_and_save`, `reviewer_node`), `prompts/reviewer/` (tylko braki i błędy względem kodu, z sekcją i numerem linii, bez stylu i drobiazgów), recenzje w `_robocze/recenzje/<plik>.runda<N>.md`. `analyst.fix_note`/`rewrite_note`/`fixer_node` - cała notatka od nowa z poprzednią notatką i uwagami (blok poprawki w `prompts/analyst/user.md`; uwagę niezgodną z kodem pominąć), kontrola formy i zgodności z kodem. Config: `analysis.review_rounds` (najwięcej poprawek, domyślnie 1, 0 wyłącza; po ostatniej poprawce recenzja sprawdzająca). Log końcowy `recenzje: ..., poprawki: ..., z uwagami po ostatniej recenzji, bez recenzji (po kawałkach)`.
+- Decyzje zatwierdzone przez użytkownika: (1) wariant B - osobny etap grafu, limit w configu, domyślnie jedna poprawka; (2) poprawka - cała notatka od nowa z uwagami; (3) pliki cięte na kawałki na razie bez recenzji - **do koniecznego zaadresowania** (roboty z plikami po ~1200 linii); (4) jeden klucz `review_rounds` z recenzją sprawdzającą po ostatniej poprawce.
+- Warianty przyjęte bez zgody: recenzja w osobnym pliku na rundę; błąd recenzji/poprawki w logu bez przerwania przebiegu.
+- Odstępstwa od planu: `analysis.review` (bool) zastąpione `review_rounds: 0` (decyzja użytkownika).
+- Testy: `tests/unit/test_review.py` - 7 (bez uwag, uwagi → poprawka → recenzja sprawdzająca, limit 1 i 2, `review_rounds: 0`, prompt recenzenta, plik po kawałkach bez recenzji); `test_graph.py` - nowe węzły i krawędzie; `test_config.py` - `review_rounds`; inżynier: 320 passed, 2 skipped.
+- Test użytkownika: przebieg robota 03 - 25 wywołań, 245965/88412 tokenów; 9 uwag recenzenta, z czego 8 fałszywych (recenzent bez kontekstu projektu uznał fakty z mapy za zmyślone: `run.bat:6`, „używany przez `main.py`”, `crm_api.py`), 1 trafna (`KeyError` w `reguly.py` - techniczny z ponowieniem wg `roboforge.md`); analityk przy poprawce słusznie pominął fałszywe uwagi. Dodatkowo fałszywy problem kontroli z kroku 36 (klasa wyjątku bez metod) → krok 37a.
+- Propozycja commita: „Krok 37: recenzent kompletności i poprawki notatek”
+
+### Krok 37a. Recenzent z kontekstem projektu, klasy jako jednostki - ✅ (zgoda, poza planem)
+- Co zrobione: recenzent dostaje ten sam kontekst projektu co analityk (`analyst.prompt_data`, blok `<kontekst_projektu>` w `prompts/reviewer/user.md`) i zasadę, że fakty z kontekstu i z wiedzy nie są uwagą; skaner Pythona zapisuje klasy (także zagnieżdżone i bez metod) jako jednostki - kontrola zgodności rozpoznaje wyjątki, klasy są granicami cięcia; `zasady_formy.md` - przykład zasobu o nazwie z parametru albo konfiguracji.
+- Decyzje zatwierdzone przez użytkownika: trzy poprawki z oceny przebiegu.
+- Odstępstwa od planu: krok dodatkowy.
+- Testy: `test_review.py` - kontekst projektu w prompcie recenzenta; `test_note_check.py` +1 (klasa bez metod); testy jednostek skanera i technologii z klasami; inżynier: 321 passed, 2 skipped.
+- Test użytkownika: przebieg robota 03 - notatki 8/8, 23 wywołania, 235723/81343 tokenów; recenzje: 9, uwagi tylko do `src/omni_page.py` (2), obie trafne (nieobsłużony `ElementNotFoundException` z linii 25-27 w `zaloguj` i 44/47 w `znajdz_klienta` - sprawdzone z kodem); 1 poprawka, recenzja sprawdzająca bez uwag. Recenzja + poprawka ≈ 48% tokenów wejściowych przebiegu. Pozostałe poprawki formy (4 pliki): rodzaj ustawienia „argument funkcji X” spoza listy, terminy bez odwrotnych apostrofów, zdanie zamiast pozycji w „Błędach” - do przejrzenia w kroku 38.
+- Propozycja commita: „Krok 37a: recenzent z kontekstem projektu, klasy jako jednostki”
+
 ---
 
 ## Decyzje
@@ -157,3 +174,5 @@ Kroki 18-29 (faza D, zamknięta) wraz z ich decyzjami: `dev_log/raport_wykonania
 | 35a | Notatki kawałków scala redaktor (model), nie kod | scalanie kodem z kluczami (`unikalne` po pierwszym polu); nagłówek pliku i zasady w promptach kawałków | zgoda |
 | 35b | Kawałek dostaje cel, czynności i błędy poprzednich kawałków; redaktor wie o zakładce; `ENV_PASSWORD` - wyjaśnienie w prompcie zamiast zmiany maskowania | większa zakładka; wzorzec maskowania z wyjątkiem dla nazw zmiennych | zgoda |
 | 36 | Zgodność z kodem: tolerancja 2 linii dla zakresu funkcji, nie-jednostki tylko w granicach pliku; pusty plik bez notatki | ścisła zgodność zakresu; błąd za każdą nieznaną nazwę w odwołaniu; notatka pustego pliku | tryb mieszany |
+| 37 | Recenzja jako osobny etap grafu; `review_rounds` (najwięcej poprawek, domyślnie 1, 0 wyłącza, recenzja sprawdzająca po ostatniej poprawce); poprawka - cała notatka od nowa; pliki po kawałkach bez recenzji (do zaadresowania) | recenzja w tym samym `Send`; `review: bool` + `review_rounds`; poprawka tylko sekcji | zgoda |
+| 37a | Recenzent z kontekstem projektu analityka; klasy jako jednostki skanera | recenzent tylko z kodem; rozpoznawanie klas po metodach | zgoda |
