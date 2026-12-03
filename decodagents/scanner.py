@@ -12,6 +12,7 @@ Warstwa: rdzeń, wołany przez `main.py` (przebieg i `--tylko-skan`).
 import fnmatch
 import os
 
+import decodagents.dependencies as _dependencies
 import decodagents.files as _files
 import decodagents.knowledge as _knowledge
 import decodagents.model as _model
@@ -233,7 +234,7 @@ def build_project_map(
     pasujące do jego `Pliki frameworka:` mają `is_framework` i nie dostają wiedzy, jednostek,
     odwołań ani punktów. Dopasowania wiedzy tylko dla plików z notatką (source, config,
     launch). Bez rozpoznanej technologii mapa ma same pliki z rolami i wiedzę z plików
-    config/launch. Kolejność czytania i zasięgi liczy krok następny (`dependencies.py`).
+    config/launch. Kolejność czytania i zasięgi plików liczy `dependencies.py`.
     """
     root = os.path.abspath(root)
     files = list_files(root, config.scan, output_dir)
@@ -255,4 +256,5 @@ def build_project_map(
         _add_code_facts(root, entries, technology)
         project_map.entrypoints = [point for point in technology.find_entrypoints(root, robot_files) if point.path in robot_files]
         project_map.hooks = _robot_hooks(root, robot_files, technology, framework)
+    _dependencies.apply_to_map(project_map)
     return project_map

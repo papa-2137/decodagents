@@ -21,7 +21,7 @@ Kamienie milowe: M1 szkielet (krok 6) ✅ · M2 model (10) ✅ · M3 formaty, wi
 
 Otwarte sprawy z `plan.md`, sekcja 11: O1 ⬜ · O2 ⬜ · O3 ⬜ · O4 ⬜ · O5 ✅ (`@dataclass`, decyzja przed krokiem 1) · O6 ✅ (`roboforge.md` zatwierdzony w kroku 15)
 
-Stan testów po ostatnim kroku: `python -m pytest tests/unit` → 221 passed, 2 skipped (krok 26; ostrzeżenia `DeprecationWarning` z pluginu `langsmith` - zostawione)
+Stan testów po ostatnim kroku: `python -m pytest tests/unit` → 227 passed, 2 skipped (krok 27; ostrzeżenia `DeprecationWarning` z pluginu `langsmith` - zostawione)
 
 ---
 
@@ -124,6 +124,14 @@ Kroki 1-17 (fazy A-C, zamknięte) wraz z ich decyzjami: `dev_log/raport_wykonani
 - Test użytkownika: pytest 221 passed, 2 skipped - OK.
 - Propozycja commita: „Krok 26: skaner, część 1 - lista plików i role”
 
+### Krok 27. Skaner, część 2: technologia, wiedza, framework - ✅
+- Co zrobione: `scanner.build_project_map(config, root, knowledge, output_dir)` → `ProjectMap`: lista plików i role (krok 26), technologia (`detect_technology`), dopasowania bazy wiedzy z numerami linii (`match_patterns`) dla plików z notatką (source, config, launch; błąd odczytu → brak dopasowań), framework = plik wiedzy `Rodzaj: framework` dopasowany w pliku robota, pliki pasujące do `Pliki frameworka:` oznaczone `is_framework` (bez wiedzy, jednostek, odwołań, punktów; usunięte z odwołań i `uses`), jednostki i odwołania plików kodu, punkty wejścia, punkty frameworka (`find_hooks` z punktami z pliku wiedzy frameworka). Kolejność czytania i zasięgi - krok 28. Sprawdzone na robotach: 01 - roboforge, 5 punktów w `main.py`, wejście `main.py:151`; 02 - bez frameworka, 4 punkty wejścia; 03 - roboforge, OMNI w `main.py`/`omni_page.py`, CRM w `main.py`/`crm_api.py`, `uses`: `reguly.py` tylko w `automation_process`, `raport.py` tylko w `end_process`, `wspolne.py` w obu.
+- Warianty przyjęte bez zgody: wiedza dopasowywana tylko dla ról z notatką; przy kilku frameworkach wygrywa dopasowany w największej liczbie plików robota, potem nazwa; framework rozpoznawany z dopasowań w plikach spoza `Pliki frameworka:`.
+- Odstępstwa od planu: czwarty parametr `output_dir` w `build_project_map` (skaner musi znać katalog wyników do pominięcia, reguła 14).
+- Testy: `test_scanner.py` +6 (mapa mini robota, jednostki/odwołania/wiedza, kopia frameworka w projekcie, robot bez frameworka, nieznana technologia, systemy tylko w plikach robota); inżynier: 227 passed, 2 skipped.
+- Test użytkownika: pytest 227 passed, 2 skipped - OK.
+- Propozycja commita: „Krok 27: skaner, część 2 - technologia, wiedza, framework (build_project_map)”
+
 ---
 
 ## Decyzje
@@ -159,3 +167,5 @@ Kroki 1-17 (fazy A-C, zamknięte) wraz z ich decyzjami: `dev_log/raport_wykonani
 | 25 | Punktami frameworka są tylko metody w klasach robota | także funkcje modułu | tryb mieszany |
 | 26 | `scan.ignore` dotyczy nazw katalogów i plików; katalog z `pyvenv.cfg` i katalog ze znacznikiem wyników pomijane zawsze | tylko katalogi; lista venv w configu | tryb mieszany |
 | 26 | Kolejność ról: secret, source, dependency, launch, config, doc, other; role po wzorcach nazw z configu | rozpoznanie treści pliku | tryb mieszany |
+| 27 | Dopasowania wiedzy tylko dla plików source, config, launch; przy kilku frameworkach wygrywa najczęściej dopasowany | wszystkie pliki tekstowe; pierwszy po nazwie | tryb mieszany |
+| 27 | `build_project_map` z parametrem `output_dir` | sygnatura z planu (bez katalogu wyników) | tryb mieszany |
