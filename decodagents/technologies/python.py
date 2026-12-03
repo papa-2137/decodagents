@@ -2,13 +2,14 @@
 
 Istnieje jako jedyne miejsce, które zna składnię Pythona - tylko ten moduł importuje `ast`
 (reguła 10 w `AGENTS.md`). Daje skanerowi pewne fakty o kodzie bez wywołania modelu.
-Odwołania (krok 24) i punkty frameworka (krok 25) dochodzą w kolejnych krokach.
+Punkty frameworka (krok 25) dochodzą w kolejnym kroku.
 Warstwa: technologia, używana przez skaner.
 """
 
 import ast
 import os
 import re
+import sys
 import warnings
 
 import decodagents.files as _files
@@ -53,6 +54,64 @@ def _collect_units(
             units.append(_model.Unit(name=prefix + node.name, start=node.lineno, end=node.end_lineno))
         elif isinstance(node, ast.ClassDef):
             _collect_units(node.body, prefix + node.name + ".", units)
+
+
+# --- Odwołania ---
+
+def _existing(
+    root: str,
+    parts: list[str],
+) -> str:
+    """Zwraca ścieżkę względną (z `/`) pliku modułu albo pakietu (`x.py`, `x/__init__.py`) w projekcie albo pusty napis."""
+    found = ""
+    relative = os.path.normpath(os.path.join(*parts)) if parts else "."
+    for candidate in (relative + ".py", os.path.join(relative, "__init__.py")):
+        path = os.path.normpath(candidate).replace(os.sep, "/")
+        if not path.startswith("../") and os.path.isfile(os.path.join(root, path)):
+            found = path
+            break
+    return found
+
+
+def _resolve_import(
+    root: str,
+    bases: list[str],
+    module: str,
+    names: list[str],
+) -> list[str]:
+    """Rozwiązuje import do plików projektu, szukając kolejno w katalogach `bases` (pierwszy, który pasuje)."""
+    module_parts = [part for part in module.split(".") if part]
+    for base in bases:
+        base_parts = [part for part in base.split("/") if part]
+        found = [_existing(root, base_parts + module_parts + [name]) for name in names if name != "*"]
+        found = [path for path in found if path]
+        if len(found) < len([name for name in names if name != "*"]) or not names:
+            module_file = _existing(root, base_parts + module_parts)
+            found += [module_file] if module_file else []
+        if found:
+            return found
+    nothing = []
+    return nothing
+
+
+def _import_targets(
+    node: ast.stmt,
+    file_dir: str,
+) -> list[tuple[list[str], str, list[str], bool]]:
+    """Zwraca cele importu jako (katalogi bazowe, moduł, nazwy, czy względny); względny szuka od katalogu pliku w górę."""
+    targets = []
+    if isinstance(node, ast.Import):
+        targets = [([file_dir, ""], alias.name, [], False) for alias in node.names]
+    elif isinstance(node, ast.ImportFrom):
+        names = [alias.name for alias in node.names]
+        if node.level:
+            parts = file_dir.split("/") if file_dir else []
+            up = node.level - 1
+            base = "/".join(parts[:len(parts) - up]) if up <= len(parts) else ".."
+            targets = [([base], node.module or "", names, True)]
+        else:
+            targets = [([file_dir, ""], node.module or "", names, False)]
+    return targets
 
 
 # --- Punkty wejścia ---
@@ -162,6 +221,30 @@ class PythonTechnology(_base.Technology):
             for path, number in _launched_files(root, launcher, files):
                 entrypoints.append(_model.EntryPoint(path=path, line=1, reason=f"uruchamiany z {launcher}:{number}"))
         return entrypoints
+
+    def references(
+        self,
+        root: str,
+        path: str,
+    ) -> _model.References:
+        """Zwraca pliki projektu, które plik importuje (także względnie i z pakietów), i pakiety zewnętrzne.
+
+        Uwaga: import bezwzględny jest szukany od katalogu pliku, potem od katalogu głównego
+        (tak jak Python dla uruchomionego skryptu); nierozwiązany import bezwzględny spoza
+        biblioteki standardowej to pakiet zewnętrzny (nazwa najwyższego poziomu).
+        """
+        references = _model.References()
+        tree = _parse(_read(root, path))
+        file_dir = os.path.dirname(path)
+        for node in ast.walk(tree) if tree else []:
+            for bases, module, names, relative in _import_targets(node, file_dir):
+                found = _resolve_import(root, bases, module, names)
+                top = module.split(".")[0]
+                references.files += [item for item in found if item != path and item not in references.files]
+                external = not found and not relative and top and top not in sys.stdlib_module_names
+                if external and top not in references.packages:
+                    references.packages.append(top)
+        return references
 
     def units(
         self,

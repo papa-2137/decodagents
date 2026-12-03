@@ -21,7 +21,7 @@ Kamienie milowe: M1 szkielet (krok 6) ✅ · M2 model (10) ✅ · M3 formaty, wi
 
 Otwarte sprawy z `plan.md`, sekcja 11: O1 ⬜ · O2 ⬜ · O3 ⬜ · O4 ⬜ · O5 ✅ (`@dataclass`, decyzja przed krokiem 1) · O6 ✅ (`roboforge.md` zatwierdzony w kroku 15)
 
-Stan testów po ostatnim kroku: `python -m pytest tests/unit` → 178 passed, 2 skipped (krok 22; ostrzeżenia `DeprecationWarning` z pluginu `langsmith` - zostawione)
+Stan testów po ostatnim kroku: `python -m pytest tests/unit` → 185 passed, 2 skipped (krok 23; ostrzeżenia `DeprecationWarning` z pluginu `langsmith` - zostawione)
 
 ---
 
@@ -91,6 +91,14 @@ Kroki 1-17 (fazy A-C, zamknięte) wraz z ich decyzjami: `dev_log/raport_wykonani
 - Test użytkownika: pytest 178 passed, 2 skipped - OK.
 - Propozycja commita: „Krok 22: kontrakt technologii”
 
+### Krok 23. `python.py`: wykrycie, źródła, jednostki, punkty wejścia - ✅
+- Co zrobione: `technologies/python.py` - `detect` (jest plik `.py`), `is_source` (`.py`), `units` przez `ast` (funkcje i metody `Klasa.metoda`, klasy zagnieżdżone `A.B.m`, `async def`; ostrzeżenia składni wyciszone; błąd składni → pusta lista), `find_entrypoints` (`if __name__ == "__main__"` z linią warunku; pliki uruchamiane z `.bat`/`.cmd`/`.ps1`: `python plik.py`, opcje przed plikiem, ścieżki z `\`, `py -m pakiet.modul`, ścieżka względem katalogu skryptu i katalogu głównego, pliki spoza projektu pominięte; linia 1 i powód `uruchamiany z run.bat:N`). Test kontraktu dla Pythona aktywny. Sprawdzone na robotach: 01 - `main.py:151`; 02 - `przetwarzanie.py:414`, `raport.py:74` i oba z `run.bat` (`przetwarzanie.py` ma 2 funkcje na 414 linii - przypadek dla kawałków w kroku 35); 03 - `main.py:117` i z `run.bat:6`.
+- Warianty przyjęte bez zgody: klasy nie są jednostkami (przedrostek nazw metod; kontrola w kroku 36 dopuści klasy w notatce); funkcje zagnieżdżone należą do zewnętrznej; początek jednostki = linia `def`; plik uruchamiany ze skryptu z linią 1; rozwiązywanie ścieżek od katalogu skryptu, potem od głównego; w teście kontraktu niepusty `prepare_code` tylko dla niepustych plików.
+- Odstępstwa od planu: brak.
+- Testy: `tests/unit/test_technology_python.py` - 7 (wykrycie i źródła, jednostki workera, klasa zagnieżdżona/async/funkcja wewnętrzna, ścieżka Windows z ostrzeżeniem, błąd składni, punkty wejścia mini robota, skrypty uruchamiające); inżynier: 185 passed, 2 skipped.
+- Test użytkownika: pierwszy przebieg - 1 błąd w teście skryptów (pomocnik testu zapisywał w trybie tekstowym, na Windows `\r\n` w napisie → `\r\r\n` w pliku, `read_text_safe` liczy to jako dwie linie, tak jak VS Code); poprawka `newline=""` w pomocniku; potem 185 passed, 2 skipped - OK.
+- Propozycja commita: „Krok 23: python.py - wykrycie, źródła, jednostki, punkty wejścia”
+
 ---
 
 ## Decyzje
@@ -116,3 +124,6 @@ Kroki 1-17 (fazy A-C, zamknięte) wraz z ich decyzjami: `dev_log/raport_wykonani
 | 22 | `detect_technology` zwraca obiekt technologii albo `None`, pomija technologie bez `detect` | zwracanie nazwy; przepuszczenie `NotImplementedError` | tryb mieszany |
 | 22 | Python w teście kontraktu oczekuje `NotImplementedError` (`_NOT_YET`) do kroku 23 | pominięcie testu | tryb mieszany |
 | 22 | Raport: zamknięte fazy A-C przeniesione do `raport_wykonania_fazy_A-C.md` (reguła 7 `AGENTS.md`) | jeden rosnący plik | tryb mieszany |
+| 23 | Klasy nie są jednostkami (przedrostek `Klasa.metoda`); funkcje zagnieżdżone należą do zewnętrznej; początek = linia `def` | klasa jako jednostka; dekorator jako początek | tryb mieszany |
+| 23 | Pliki uruchamiane ze skryptu: linia 1, powód `uruchamiany z <skrypt>:<linia>`; ścieżka od katalogu skryptu, potem od głównego | linia `__main__`; tylko katalog skryptu | tryb mieszany |
+| 23 | Pomocnicy testów zapisujący `\r\n` piszą z `newline=""` | zapis w trybie tekstowym | tryb mieszany |

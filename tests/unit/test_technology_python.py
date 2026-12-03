@@ -105,3 +105,43 @@ def test_entrypoints_from_launch_scripts(
         ("src/narzedzie.py", "uruchamiany z skrypty/start.bat:2"),
         ("src/zadanie.py", "uruchamiany z skrypty/start.bat:3"),
     ]
+
+
+# --- Odwołania ---
+
+def test_references_of_example() -> None:
+    """Mini robot: importy z pakietu `src`, import względny i pakiet zewnętrzny `roboforge`; biblioteka standardowa pominięta."""
+    technology = _python.PythonTechnology()
+    root = _example_root()
+    main = technology.references(root, "main.py")
+    assert main.files == ["src/pomocnik.py", "src/raport.py"]
+    assert main.packages == ["roboforge"]
+    assert technology.references(root, "src/pomocnik.py").files == ["src/wspolne.py"]
+    assert technology.references(root, "src/pomocnik.py").packages == []
+    assert technology.references(root, "src/raport.py").files == ["src/wspolne.py"]
+
+
+def test_references_relative_sibling_and_packages(
+    tmp_path,
+) -> None:
+    """Import sąsiada z katalogu pliku, `from . import`, `from ..` o dwa poziomy, import w funkcji, pakiety zewnętrzne raz."""
+    root = str(tmp_path)
+    _write(root, "app/__init__.py", "")
+    _write(root, "app/core/__init__.py", "")
+    _write(root, "app/core/a.py", "import b\nfrom . import c, stala\nfrom ..narzedzia import pomoc\nimport os, requests\n\ndef f():\n    import yaml\n    import requests.adapters\n")
+    _write(root, "app/core/b.py", "")
+    _write(root, "app/core/c.py", "")
+    _write(root, "app/narzedzia.py", "")
+    references = _python.PythonTechnology().references(root, "app/core/a.py")
+    assert references.files == ["app/core/b.py", "app/core/c.py", "app/core/__init__.py", "app/narzedzia.py"]
+    assert references.packages == ["requests", "yaml"]
+
+
+def test_references_of_file_with_syntax_error_give_no_data(
+    tmp_path,
+) -> None:
+    """Plik z błędem składni daje puste odwołania."""
+    root = str(tmp_path)
+    _write(root, "a.py", "import os\ndef (:\n")
+    references = _python.PythonTechnology().references(root, "a.py")
+    assert references.files == [] and references.packages == []
