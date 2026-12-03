@@ -11,7 +11,7 @@
 | B - Dostęp do modelu (7-10) | ✅ |
 | C - Formaty, wiedza i prompty (11-17) | ✅ |
 | D - Mapa projektu bez modelu (18-29) | ✅ |
-| E - Notatki (30-40) | ⬜ |
+| E - Notatki (30-40) | 🟡 |
 | F - Mapa i agregaty (41-45) | ⬜ |
 | G - Przebiegi, synteza i pytania (46-51) | ⬜ |
 | H - Rozszerzalność i dokumentacja (52-55) | ⬜ |
@@ -21,7 +21,7 @@ Kamienie milowe: M1 szkielet (krok 6) ✅ · M2 model (10) ✅ · M3 formaty, wi
 
 Otwarte sprawy z `plan.md`, sekcja 11: O1 ⬜ · O2 ⬜ · O3 ⬜ · O4 ⬜ · O5 ✅ (`@dataclass`, decyzja przed krokiem 1) · O6 ✅ (`roboforge.md` zatwierdzony w kroku 15)
 
-Stan testów po ostatnim kroku: `python -m pytest tests/unit` → 250 passed, 2 skipped (krok 29; ostrzeżenia `DeprecationWarning` z pluginu `langsmith` - zostawione)
+Stan testów po ostatnim kroku: `python -m pytest tests/unit` → 253 passed, 2 skipped (krok 30; ostrzeżenia `DeprecationWarning` z pluginu `langsmith` - zostawione)
 
 ---
 
@@ -51,6 +51,14 @@ Odpowiedzi użytkownika na pytania inżyniera po lekturze dokumentów (2026-12-0
 Kroki 1-17 (fazy A-C, zamknięte) wraz z ich decyzjami: `dev_log/raport_wykonania_fazy_A-C.md`.
 Kroki 18-29 (faza D, zamknięta) wraz z ich decyzjami: `dev_log/raport_wykonania_fazy_D.md`.
 
+### Krok 30. Graf: stan, kontekst, pierwszy węzeł - ✅
+- Co zrobione: `langgraph` 1.2.25 zainstalowany przez użytkownika, dopisany do `requirements.txt`. `decodagents/state.py` - `RunState(TypedDict, total=False)`: `project`, `project_map`. `decodagents/context.py` - `RunContext` (`@dataclass`): config, knowledge, output_dir, run_log, usage, only_scan. `decodagents/graph.py` - `scan(project, ctx)` (czysta funkcja przeniesiona z `main.py`: mapa, `_robocze/mapa.md`, linia skanu w logu), `scan_node`, `build_graph()` (`START → scan → END`, `context_schema=RunContext`), `run_graph(project, ctx)`. `main.py` składa kontekst i woła `run_graph`. Wyjaśnione użytkownikowi: stan, węzeł, krawędź, `Runtime[RunContext]`.
+- Warianty przyjęte bez zgody: kontekst bez modeli i promptów - katalogi w `config.paths`, klient modelu tworzony przy wywołaniu (`llm.model_for_agent`, krok 31); `output_dir` w kontekście, `project` w stanie; `RunContext` w `context.py` (nie w `model.py`), bo trzyma log.
+- Odstępstwa od planu: `RunContext` bez pól modele/prompty/formaty (dostępne przez config).
+- Testy: `tests/unit/test_graph.py` - 3 (węzeł i krawędzie, przebieg z mapą w stanie i na dysku, `scan` bez grafu); inżynier (langgraph z venv użytkownika, `ormsgpack`/`orjson`/`websockets` jako atrapy w kontenerze): 253 passed, 2 skipped.
+- Test użytkownika: pytest 253 passed, 2 skipped; przebieg bez `--tylko-skan` na robocie 02 - OK.
+- Propozycja commita: „Krok 30: graf LangGraph - stan, kontekst, węzeł scan”
+
 ---
 
 ## Decyzje
@@ -61,3 +69,4 @@ Kroki 18-29 (faza D, zamknięta) wraz z ich decyzjami: `dev_log/raport_wykonania
 | przed 1 | `model.py` zakładany przy pierwszej potrzebie; O5 zamknięta: `@dataclass` | struktury w modułach, przeniesienie w kroku 21; Pydantic | zgoda |
 | przed 1 | Notatki dla ról `source`, `config`, `launch`; `doc`, `dependency`, `other` tylko w drzewie `index.md` | notatka dla każdego pliku | zgoda (wybór inżyniera na prośbę użytkownika) |
 | przed 1 | Raport kopiowany do plików projektu claude.ai po każdym wpisie | tylko kopia na dysku | zgoda |
+| 30 | `RunContext` bez modeli i promptów (dostęp przez `config.paths` i `llm.model_for_agent`); `project` w stanie, `output_dir` w kontekście | modele tworzone z góry w kontekście | tryb mieszany |

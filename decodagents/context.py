@@ -6,8 +6,12 @@ każdego węzła przez `Runtime[RunContext]`.
 Warstwa: graf.
 """
 
+from collections.abc import Callable
 from dataclasses import dataclass, field
 
+from langchain_core.language_models.chat_models import BaseChatModel
+
+import decodagents.llm as _llm
 import decodagents.model as _model
 import decodagents.progress as _progress
 
@@ -19,9 +23,10 @@ class RunContext:
     Po co: węzeł (i czysta funkcja agenta) dostaje wszystko, czego potrzebuje, jednym
     obiektem - bez zmiennych globalnych i bez przekazywania przez stan.
 
-    Uwaga: katalogi promptów i formatów są w `config.paths`; klienta modelu agent tworzy
-    przez `llm.model_for_agent(config, agent)` w chwili wywołania (krok 31), więc kontekst
-    nie trzyma modeli. `usage` (agent → zużycie) wypełniają wywołania modeli.
+    Uwaga: katalogi promptów i formatów są w `config.paths`. Klienta modelu tworzy
+    `make_model(config, agent)` w chwili wywołania (domyślnie `llm.model_for_agent`; testy
+    podstawiają udawany model), więc kontekst nie trzyma modeli. `usage` (agent → zużycie)
+    wypełniają wywołania modeli.
     """
 
     config: _model.Config
@@ -30,3 +35,4 @@ class RunContext:
     run_log: _progress.RunLog
     usage: dict[str, _model.UsageStats] = field(default_factory=dict)
     only_scan: bool = False
+    make_model: Callable[[_model.Config, str], BaseChatModel] = _llm.model_for_agent

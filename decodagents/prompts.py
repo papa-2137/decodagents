@@ -111,3 +111,20 @@ def build_messages(
         HumanMessage(content=_user_text(template_text, data, agent)),
     ]
     return messages
+
+
+def build_fix_message(
+    prompts_dir: str,
+    problems: list[str],
+) -> BaseMessage:
+    """Składa wiadomość z prośbą o poprawę formy: `prompts/poprawa_formy.md` z listą problemów.
+
+    Po co: wspólne wywołanie z kontrolą formy (`generate`) ponawia prośbę do każdego agenta
+    tak samo, a treść prośby jest w pliku promptu, nie w kodzie (reguła 12).
+
+    Uwaga: problemy pochodzą z kontroli formy kodu, nie z analizowanego projektu - nie są
+    opakowywane w znaczniki danych.
+    """
+    template_text = _read_prompt(os.path.join(prompts_dir, "poprawa_formy.md"), "poprawa formy")
+    message = HumanMessage(content=_user_text(template_text, {"problemy": problems}, "poprawa formy"))
+    return message

@@ -1,0 +1,98 @@
+"""Wspólne wywołanie modelu z kontrolą formy: odpowiedź → kontrola według szablonu → poprawki.
+
+Istnieje jako jedyna implementacja zasady z reguły 7 w `AGENTS.md`: model pisze Markdown
+według szablonu z `formaty/`, kod sprawdza formę i przy problemach prosi o poprawkę
+z listą problemów, do limitu z configu. Każdy agent dostaje tekst w założonej formie
+albo tekst z jasną listą problemów, które zostały - przebieg idzie dalej.
+Warstwa: rdzeń, używany przez agentów.
+"""
+
+from collections.abc import Callable
+
+from langchain_core.messages import AIMessage, BaseMessage
+
+import decodagents.context as _context
+import decodagents.formats as _formats
+import decodagents.llm as _llm
+import decodagents.model as _model
+import decodagents.prompts as _prompts
+
+
+# --- Pomocnicze ---
+
+def _usage_for(
+    ctx: _context.RunContext,
+    agent: str,
+) -> _model.UsageStats:
+    """Zwraca zużycie agenta z kontekstu, zakładając je przy pierwszym wywołaniu (z nazwą modelu z profilu)."""
+    if agent not in ctx.usage:
+        profile = ctx.config.llm.profiles[ctx.config.llm.agents[agent]]
+        ctx.usage[agent] = _model.UsageStats(model=profile.model)
+    usage = ctx.usage[agent]
+    return usage
+
+
+def _problems(
+    text: str,
+    template: _model.Template,
+    role: str,
+    extra_check: Callable[[str], list[str]] | None,
+) -> list[str]:
+    """Zwraca problemy formy według szablonu i - gdy podano - problemy z dodatkowej kontroli."""
+    problems = _formats.check_form(text, template, role)
+    if extra_check is not None:
+        problems += extra_check(text)
+    return problems
+
+
+# --- Wywołanie ---
+
+def generate(
+    ctx: _context.RunContext,
+    agent: str,
+    messages: list[BaseMessage],
+    template: _model.Template,
+    role: str,
+    target: str,
+    extra_check: Callable[[str], list[str]] | None = None,
+) -> _model.GenerateResult:
+    """Wywołuje model agenta, sprawdza formę odpowiedzi i przy problemach prosi o poprawkę.
+
+    Kolejne próby: odpowiedź → `check_form` (+ `extra_check`, np. linie zgodne z kodem) →
+    przy problemach nowe wywołanie z pierwotnymi wiadomościami, poprzednią odpowiedzią
+    i prośbą o poprawkę z listą problemów (`prompts/poprawa_formy.md`), najwyżej
+    `llm.form_fix_attempts` razy.
+
+    Po co: każdy agent ma tę samą, przetestowaną drogę do tekstu w założonej formie,
+    a log i zużycie modeli liczą się w jednym miejscu.
+
+    Uwaga: wynik to wersja z najmniejszą liczbą problemów (przy remisie - późniejsza),
+    więc gorsza poprawka nie psuje lepszej wersji. Błąd modelu (`LlmError`, np. ucięta
+    odpowiedź) przechodzi dalej do wołającego. `target` to krótki opis w logu (np. ścieżka pliku).
+    """
+    model = ctx.make_model(ctx.config, agent)
+    usage = _usage_for(ctx, agent)
+
+    def log(
+        line: str,
+    ) -> None:
+        """Zapisuje linię wywołania w logu przebiegu pod nazwą agenta."""
+        ctx.run_log.write(agent, line)
+
+    attempts = ctx.config.llm.form_fix_attempts
+    request = list(messages)
+    best = None
+    for answer in range(1, attempts + 2):
+        text = _llm.invoke_text(model, request, log, target, usage)
+        problems = _problems(text, template, role, extra_check)
+        if best is None or len(problems) <= len(best.problems):
+            best = _model.GenerateResult(text=text, problems=problems, answers=answer)
+        best.answers = answer
+        if not problems:
+            break
+        if answer <= attempts:
+            log(f"{target}: forma - {len(problems)} problemów, poprawka {answer}/{attempts}")
+            request = list(messages) + [AIMessage(content=text), _prompts.build_fix_message(ctx.config.paths.prompts, problems)]
+    if best.problems:
+        log(f"{target}: forma - po {best.answers} odpowiedziach zostało {len(best.problems)} problemów")
+    return best

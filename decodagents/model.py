@@ -133,6 +133,21 @@ class UsageStats:
     largest_prompt_chars: int = 0
 
 
+@dataclass
+class GenerateResult:
+    """Wynik wspólnego wywołania modelu z kontrolą formy: tekst, problemy, które zostały, i liczba odpowiedzi.
+
+    Po co: agent zawsze dostaje tekst; problemy formy (pusta lista = forma dobra) trafiają
+    do recenzji i do pokrycia w `index.md`, zamiast zatrzymywać przebieg.
+
+    Uwaga: `text` to wersja z najmniejszą liczbą problemów (przy remisie - późniejsza).
+    """
+
+    text: str
+    problems: list[str]
+    answers: int
+
+
 # --- Baza wiedzy ---
 
 @dataclass
