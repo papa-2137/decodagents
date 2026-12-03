@@ -179,6 +179,123 @@ class KnowledgeMatch:
     lines: list[int]
 
 
+# --- Mapa projektu ---
+
+@dataclass
+class Unit:
+    """Jednostka kodu: funkcja, metoda (`Klasa.metoda`) albo workflow, z zakresem linii.
+
+    Po co: podział długich plików na kawałki po granicach jednostek i kontrola, czy notatka
+    podaje funkcje i linie zgodne z kodem.
+    """
+
+    name: str
+    start: int
+    end: int
+
+
+@dataclass
+class References:
+    """Odwołania pliku: pliki projektu i pakiety zewnętrzne, z których korzysta.
+
+    Po co: graf zależności (kolejność czytania, zasięgi) i lista bibliotek w notatkach.
+
+    Uwaga: `files` to ścieżki względne z `/`, jak w `FileEntry.path`.
+    """
+
+    files: list[str] = field(default_factory=list)
+    packages: list[str] = field(default_factory=list)
+
+
+@dataclass
+class FileEntry:
+    """Plik projektu robota ze wszystkim, co skaner o nim wie.
+
+    Po co: jeden obiekt na plik - analityk, mapa i indeks biorą komplet informacji o pliku
+    z jednego miejsca.
+
+    Uwaga: `path` to ścieżka względna od katalogu robota, zawsze z `/` (np. `src/reguly.py`).
+    `role`: source, config, launch, dependency, doc, secret, other. `scope`: przebieg,
+    transakcja, oba, brak. `technology` jest pusta dla plików, które nie są kodem.
+    Plik o roli secret ma tylko metadane (ścieżka, rozmiar) - jego treść nie jest czytana.
+    """
+
+    path: str
+    role: str
+    size: int
+    technology: str = ""
+    is_framework: bool = False
+    units: list[Unit] = field(default_factory=list)
+    references: References = field(default_factory=References)
+    knowledge: list[KnowledgeMatch] = field(default_factory=list)
+    scope: str = "brak"
+
+
+@dataclass
+class EntryPoint:
+    """Punkt wejścia robota: plik, linia i powód (np. `if __name__ == "__main__"`, wywołanie z run.bat).
+
+    Po co: od punktów wejścia liczona jest kolejność czytania, a `index.md` podaje je z linią i opisem.
+    """
+
+    path: str
+    line: int
+    reason: str
+
+
+@dataclass
+class Hook:
+    """Miejsce w kodzie robota, które implementuje punkt rozszerzenia frameworka.
+
+    Po co: rozdział przebiegu frameworka i transakcji - zakres punktu (przebieg, transakcja,
+    błąd) z pliku wiedzy frameworka wyznacza zasięgi plików osiągalnych z tego miejsca.
+    """
+
+    point: str
+    scope: str
+    path: str
+    unit: str
+    line: int
+
+
+@dataclass
+class ProjectMap:
+    """Mapa projektu robota zbudowana bez modelu: pliki, technologia, framework, punkty wejścia i frameworka.
+
+    Po co: wspólna podstawa dla plannera, analityków, agregatów, przebiegów i `index.md`;
+    człowiek widzi ją jako `_robocze/mapa.md` przed wywołaniem modelu.
+
+    Uwaga: `framework` to nazwa pliku wiedzy frameworka (np. `roboforge.md`) albo pusty napis;
+    `reading_order` to ścieżki plików w kolejności czytania.
+    """
+
+    name: str
+    root: str
+    technology: str = ""
+    framework: str = ""
+    files: list[FileEntry] = field(default_factory=list)
+    entrypoints: list[EntryPoint] = field(default_factory=list)
+    hooks: list[Hook] = field(default_factory=list)
+    reading_order: list[str] = field(default_factory=list)
+
+
+@dataclass
+class Plan:
+    """Plan plannera: podsumowanie projektu, wskazówki dla plików i dodatkowa wiedza.
+
+    Po co: podsumowanie trafia do `index.md` (poziom 0), wskazówki i dodatkowa wiedza -
+    do promptów analityków.
+
+    Uwaga: `extra_knowledge` to plik wiedzy → ścieżki plików, do których go dołączyć (linia `dla:`);
+    `text` to cała odpowiedź plannera, zapisywana jako `_robocze/plan.md`.
+    """
+
+    summary: str
+    hints: dict[str, str] = field(default_factory=dict)
+    extra_knowledge: dict[str, list[str]] = field(default_factory=dict)
+    text: str = ""
+
+
 # --- Formaty ---
 
 @dataclass

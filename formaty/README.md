@@ -2,7 +2,7 @@
 
 Szablony opisują formę każdego pliku Markdown, który pisze model albo kod, oraz plików wiedzy pisanych przez zespół. Kod nie zna nazw sekcji ani składni linii: czyta je z szablonu (`decodagents/formats.py`). Zmiana formatu to zmiana pliku w tym katalogu, nie kodu.
 
-Struktury w pamięci (szablon, wpisy wyciągane z notatek, config, zużycie) są w `decodagents/model.py`, jako `@dataclass`.
+Struktury w pamięci (szablon, wpisy wyciągane z notatek, mapa projektu, plan plannera, baza wiedzy, config, zużycie) są w `decodagents/model.py`, jako `@dataclass`. Ścieżki plików robota w strukturach i w wynikach są względne od katalogu robota, zawsze z `/`.
 
 ## Spis szablonów
 

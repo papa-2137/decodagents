@@ -21,7 +21,7 @@ Kamienie milowe: M1 szkielet (krok 6) ✅ · M2 model (10) ✅ · M3 formaty, wi
 
 Otwarte sprawy z `plan.md`, sekcja 11: O1 ⬜ · O2 ⬜ · O3 ⬜ · O4 ⬜ · O5 ✅ (`@dataclass`, decyzja przed krokiem 1) · O6 ✅ (`roboforge.md` zatwierdzony w kroku 15)
 
-Stan testów po ostatnim kroku: `python -m pytest tests/unit` → 157 passed (krok 19; ostrzeżenia `DeprecationWarning` z pluginu `langsmith` - zostawione)
+Stan testów po ostatnim kroku: `python -m pytest tests/unit` → 170 passed (krok 20; ostrzeżenia `DeprecationWarning` z pluginu `langsmith` - zostawione)
 
 ---
 
@@ -203,6 +203,14 @@ Odpowiedzi użytkownika na pytania inżyniera po lekturze dokumentów (2026-12-0
 - Test użytkownika: pytest 157 passed - OK.
 - Propozycja commita: „Krok 19: files.py - odczyt obcych plików i numerowanie linii”
 
+### Krok 20. Maskowanie sekretów - ✅
+- Co zrobione: `config.yaml` - sekcja `scan`: `secret_files` (`*.pfx`, `*.p12`, `*.pem`, `*.key`, `*.crt`, `.env*`) i `secret_values` (klucze password/passwd/pwd/haslo/token/secret/api_key, także z przedrostkiem jak `DB_PASSWORD`; hasło w adresie URL). `config.py` - `_build_scan` (lista napisów; każdy wzorzec kompiluje się i ma grupę `(?P<wartosc>...)`, inaczej `ConfigError` z miejscem, np. `scan.secret_values[1]`); `model.py` - `ScanConfig`. `files.mask_secrets(text, patterns)` - zamiana grupy `wartosc` na `***` linia po linii (numery linii bez zmian), cudzysłowy zostają. Wzorzec sprawdzony na 29 plikach robotów 01-03: poprawione fałszywe trafienia (porównanie `haslo == ""`, adnotacja `password: str`); `ENV_PASSWORD = "ROBOT02_PASS"` (nazwa zmiennej środowiskowej) świadomie maskowane.
+- Warianty przyjęte bez zgody: maskowana tylko grupa `wartosc` (nazwa klucza zostaje); cudzysłowy zostają; odczyty zmiennych środowiskowych nie są maskowane; wyjątek dla adnotacji typów; `scan` na razie z dwoma kluczami (`ignore`, `roles` w kroku 26); `mask_secrets` zwraca sam tekst.
+- Odstępstwa od planu: wzorzec z planu (`...[=:]\s*\S+`) zamieniony na wzorce z grupą `wartosc` - plan maskowałby też nazwę klucza.
+- Testy: `test_files.py` +9 (7 rodzajów sekretów, tekst bez sekretów z env/porównaniem/adnotacją, numery linii; wzorce z `config.yaml` repo), `test_config.py` +4 (zła składnia, brak grupy, nie lista, nieznany klucz w `scan`); inżynier: 170 passed.
+- Test użytkownika: pytest 170 passed; polecenie ręczne - przy `python -c` z zagnieżdżonymi cudzysłowami PowerShell 5 rozcina napis, od teraz polecenia z cudzysłowami jako here-string `@' ... '@ | python -`.
+- Propozycja commita: „Krok 20: maskowanie sekretów”
+
 ---
 
 ## Decyzje
@@ -284,4 +292,7 @@ Odpowiedzi użytkownika na pytania inżyniera po lekturze dokumentów (2026-12-0
 | 18 | Robot 03 ma `on_error` i `end_process` | sam `on_error` | tryb mieszany |
 | 18 | `KlientNieIstniejeWCrm` → `BusinessRuleException` | osobny błąd techniczny | tryb mieszany |
 | 19 | `read_text_safe` zwraca sam tekst; `OSError` przepuszczany do wołającego | tekst z kodowaniem; pusty tekst przy błędzie | tryb mieszany |
-| 19 | Numerowanie `NN | kod`, wyrównane, bez pustej linii na końcu | sam numer ze spacją | tryb mieszany |
+| 19 | Numerowanie: numer, separator ` ¦ ` (pionowa kreska), kod; wyrównane, bez pustej linii na końcu | sam numer ze spacją | tryb mieszany |
+| 20 | Wzorce `secret_values` z grupą `(?P<wartosc>...)`, maskowana tylko ona; cudzysłowy zostają | maskowanie całego dopasowania (wzorzec z planu) | tryb mieszany |
+| 20 | Odczyty zmiennych środowiskowych i adnotacje typów nie są maskowane; nazwa zmiennej w napisie (`ENV_PASSWORD = "..."`) maskowana | maskowanie każdej wartości po kluczu | tryb mieszany |
+| 20 | Polecenia Pythona z cudzysłowami dla użytkownika jako here-string PowerShell | `python -c` | tryb mieszany |
