@@ -72,7 +72,6 @@ def test_note_template_sections() -> None:
         "Cel", "Rola w przepływie", "Funkcje", "Czynności", "Ustawienia", "Błędy i wyjątki",
         "Systemy i dostępy", "Wymagania środowiska", "Terminy", "Uwagi utrzymaniowe", "Niepewne",
     ]
-    assert steps.merge == "dopisz-numeruj"
     assert steps.lines == "czynnosci"
     assert len(steps.patterns) == 1
     assert len(steps.sub_patterns) == 4
@@ -87,6 +86,8 @@ def test_requirement_depends_on_role() -> None:
     assert not _formats.is_required(sections["Funkcje"], "config")
     assert _formats.is_required(sections["Cel"], "launch")
     assert not _formats.is_required(sections["Ustawienia"], "source")
+    assert _formats.is_required(sections["Czynności"], "launch")
+    assert not _formats.is_required(sections["Czynności"], "config")
 
 
 def test_missing_template_is_reported(
@@ -102,18 +103,18 @@ def test_missing_template_is_reported(
     [
         ("<!-- sam komentarz -->\n", "ani nagłówka, ani sekcji"),
         ("## A\nbez komentarza\n", "bez komentarza"),
-        ("## A\n<!-- czasem | scalanie: dopisz | linie: brak -->\n", "wymagalność"),
-        ("## A\n<!-- wymagane | scalanie: dopisz -->\n", "brak atrybutu `linie`"),
-        ("## A\n<!-- wymagane | scalanie: dopisz | linie: brak | kolor: zielony -->\n", "nieznany atrybut"),
-        ("## A\n<!-- wymagane | scalanie: sklej | linie: brak -->\n", "nieznany sposób scalania"),
+        ("## A\n<!-- czasem | linie: brak -->\n", "wymagalność"),
+        ("## A\n<!-- wymagane | pisze: kod -->\n", "brak atrybutu `linie`"),
+        ("## A\n<!-- wymagane | linie: brak | kolor: zielony -->\n", "nieznany atrybut"),
+        ("## A\n<!-- wymagane | scalanie: dopisz | linie: brak -->\n", "nieznany atrybut"),
         ("## A\n<!-- wymagane | linie: brak | pisze: człowiek -->\n", "nieznana wartość `pisze: człowiek`"),
         ("## A\n<!-- wymagane | linie: x -->\n## B\n<!-- wymagane | linie: x -->\n", "klucz `linie: x`"),
         ("# <tytul>\n<!-- wartości rola: a, b -->\n", "`rola` dotyczy pola"),
         ("Lista: <lista:lista>\n", "wzór elementu listy"),
-        ("## A\n<!-- wymagane | scalanie: dopisz | linie: brak\nwzór: - <x:data>\n-->\n", "nieznany rodzaj pola"),
-        ("## A\n<!-- wymagane | scalanie: dopisz | linie: brak\nwzór: - <x:lista>\n-->\n", "wzór elementu listy"),
-        ("## A\n<!-- wymagane | scalanie: dopisz | linie: brak\nwzór: - <x>\nwartości y: a, b\n-->\n", "wartości y"),
-        ("## A\n<!-- wymagane | scalanie: dopisz | linie: brak -->\n## A\n<!-- wymagane | scalanie: dopisz | linie: brak -->\n", "dwa razy"),
+        ("## A\n<!-- wymagane | linie: brak\nwzór: - <x:data>\n-->\n", "nieznany rodzaj pola"),
+        ("## A\n<!-- wymagane | linie: brak\nwzór: - <x:lista>\n-->\n", "wzór elementu listy"),
+        ("## A\n<!-- wymagane | linie: brak\nwzór: - <x>\nwartości y: a, b\n-->\n", "wartości y"),
+        ("## A\n<!-- wymagane | linie: brak -->\n## A\n<!-- wymagane | linie: brak -->\n", "dwa razy"),
     ],
 )
 def test_bad_template_is_reported(
@@ -189,11 +190,10 @@ def test_read_head_reports_missing_line_and_bad_value() -> None:
 def test_attribute_defaults_and_writer(
     tmp_path,
 ) -> None:
-    """Bez `scalanie` i `pisze` sekcja dostaje `dopisz` i `model`; `pisze: kod` jest zapamiętane."""
+    """Bez `pisze` sekcja dostaje `model`; `pisze: kod` jest zapamiętane."""
     formats_dir = _write_template(tmp_path, "## A\n<!-- wymagane | linie: a -->\n## B\n<!-- opcjonalne | linie: b | pisze: kod -->\n")
     first, second = _formats.load_template(formats_dir, "proba").sections
-    assert (first.merge, first.writer) == ("dopisz", "model")
-    assert (second.merge, second.writer) == ("dopisz", "kod")
+    assert (first.writer, second.writer) == ("model", "kod")
 
 
 def test_example_framework_knowledge_has_correct_form() -> None:
@@ -235,6 +235,23 @@ def test_functions_may_be_empty_only_for_config() -> None:
     assert any("[Funkcje] Wymagana sekcja" in problem for problem in _formats.check_form(text, template, "source"))
 
 
+def test_steps_may_be_empty_only_for_config() -> None:
+    """Sekcja czynności z samym `Brak.` jest dobra dla pliku `config` (plik danych nic nie robi), a błędna dla `source`."""
+    text = _replace_body(_example_note(), "Czynności", "Brak.")
+    template = _note_template()
+    assert _formats.check_form(text, template, "config") == []
+    assert any("[Czynności] Wymagana sekcja" in problem for problem in _formats.check_form(text, template, "source"))
+
+
+def test_term_without_backticks_is_good() -> None:
+    """Termin z domeny bez odwrotnych apostrofów pasuje do wzoru; termin z kodu w apostrofach też."""
+    body = "- Pusty słownik zmian - nic nie trzeba zmieniać\n- `wyniki_<data>.json` - plik z sumami"
+    text = _replace_body(_example_note(), "Terminy", body)
+    terms = [entry.fields["termin"] for entry in _formats.extract_entries(text, _note_template()) if entry.kind == "terminy"]
+    assert _formats.check_form(text, _note_template(), "source") == []
+    assert terms == ["Pusty słownik zmian", "`wyniki_<data>.json`"]
+
+
 def test_missing_and_misplaced_sections_are_reported() -> None:
     """Brak wymaganej sekcji i zła kolejność sekcji są zgłaszane."""
     template = _note_template()
@@ -273,16 +290,6 @@ def test_broken_note_is_reported(
 
 # --- Wpisy ---
 
-def _section_body(
-    text: str,
-    name: str,
-) -> str:
-    """Zwraca treść sekcji `## name` bez pustych linii na brzegach."""
-    body = [section.body for section in _formats.split_sections(text).sections if section.name == name][0]
-    stripped = body.strip()
-    return stripped
-
-
 def test_extract_entries_from_example_note() -> None:
     """Notatka wzorcowa daje wpisy każdego rodzaju z polami i listami według wzorów."""
     entries = _formats.extract_entries(_example_note(), _note_template())
@@ -307,51 +314,6 @@ def test_list_item_with_comma_in_name() -> None:
     note = _example_note().replace("- Czyta: `dane/wyjscie/wyniki_<RRRRMMDD>.json` (plik)", "- Czyta: `a, b.csv` (plik), `C` (zmienna środowiskowa)")
     step = _formats.extract_entries(note, _note_template())[1]
     assert step.lists["czyta"] == [{"nazwa": "a, b.csv", "rodzaj": "plik"}, {"nazwa": "C", "rodzaj": "zmienna środowiskowa"}]
-
-
-# --- Scalanie ---
-
-def _two_chunks() -> tuple[str, str]:
-    """Dzieli notatkę wzorcową na dwa kawałki: czynności 1-2 i 3-4 (w drugim numerowane od 1)."""
-    note = _example_note()
-    steps = _section_body(note, "Czynności")
-    errors = _section_body(note, "Błędy i wyjątki").split("\n")
-    first_steps, second_steps = steps.split("\n3. ")
-    second_steps = ("3. " + second_steps).replace("3. **", "1. **").replace("4. **", "2. **")
-    first = _replace_body(_replace_body(note, "Czynności", first_steps), "Błędy i wyjątki", errors[0])
-    second = _replace_body(_replace_body(note, "Czynności", second_steps), "Błędy i wyjątki", errors[1])
-    second = _replace_body(_replace_body(second, "Cel", "Zapisuje raport w Excelu."), "Funkcje", "Brak.")
-    chunks = (first, second)
-    return chunks
-
-
-def test_merge_two_chunks() -> None:
-    """Dwa kawałki scalają się w notatkę o dobrej formie: ciągła numeracja, listy dopisane, terminy bez powtórzeń."""
-    template = _note_template()
-    merged = _formats.merge_notes(list(_two_chunks()), template)
-    entries = _formats.extract_entries(merged, template)
-    steps = [entry for entry in entries if entry.kind == "czynnosci"]
-    original_steps = [entry for entry in _formats.extract_entries(_example_note(), template) if entry.kind == "czynnosci"]
-    assert _formats.check_form(merged, template, "source") == []
-    assert merged.startswith("# Notatka: raport.py\n")
-    assert [step.fields["nr"] for step in steps] == ["1", "2", "3", "4"]
-    assert [step.fields["tytul"] for step in steps] == [step.fields["tytul"] for step in original_steps]
-    assert len([entry for entry in entries if entry.kind == "bledy"]) == 2
-    assert len([entry for entry in entries if entry.kind == "terminy"]) == 1
-    assert len([entry for entry in entries if entry.kind == "funkcje"]) == 1
-    assert _section_body(merged, "Cel").endswith("\n\nZapisuje raport w Excelu.")
-    assert _section_body(merged, "Systemy i dostępy") == "Brak."
-    assert _section_body(merged, "Rola w przepływie") == _section_body(_example_note(), "Rola w przepływie")
-
-
-def test_merge_single_note_keeps_entries() -> None:
-    """Scalenie jednej notatki zachowuje formę i wszystkie wpisy."""
-    template = _note_template()
-    merged = _formats.merge_notes([_example_note()], template)
-    assert _formats.check_form(merged, template, "source") == []
-    assert [entry.fields for entry in _formats.extract_entries(merged, template)] == [
-        entry.fields for entry in _formats.extract_entries(_example_note(), template)
-    ]
 
 
 # --- Pliki pisane przez kod ---
@@ -422,7 +384,7 @@ def test_template_for_prompt() -> None:
     assert prompt_text.startswith("## Cel\n<!-- wymagane\n")
     assert "wzór podrzędny: - Pewność: <pewnosc>" in prompt_text
     assert "wymagane (source), opcjonalne (config, launch)" in prompt_text
-    assert "scalanie:" not in prompt_text
+    assert "linie: cel" not in prompt_text and "pisze:" not in prompt_text
     assert "Plik:" not in prompt_text
 
 

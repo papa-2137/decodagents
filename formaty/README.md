@@ -54,7 +54,6 @@ Części oddzielone znakiem `|`: najpierw wymagalność, potem atrybuty `klucz: 
 |---|---|---|
 | wymagalność | `wymagane`, `opcjonalne`, albo np. `wymagane (source), opcjonalne (config, launch)` | może zależeć od roli pliku; pusta sekcja wymagana to błąd formy, opcjonalna ma mieć `Brak.` |
 | `linie` (obowiązkowy) | klucz treści, np. `czynnosci`, `zasoby`, `pytania_dane`, albo `brak` | po tym kluczu kod znajduje sekcję (nie po nazwie): wyciąga z niej wpisy (`formats.extract_entries`, `NoteEntry.kind`) albo ją pisze. Klucz jest unikalny w szablonie; `brak` - sekcji nie czyta ani nie pisze kod |
-| `scalanie` (domyślnie `dopisz`) | `cel`, `dopisz`, `dopisz-numeruj`, `unikalne` | jak scalić dokumenty kawałków (`formats.merge_notes`): `cel` - treści jako kolejne akapity; `dopisz` - treści jedna pod drugą; `dopisz-numeruj` - pozycje z ciągłą numeracją (numer to pierwsze pole `<x:liczba>` wzoru pozycji); `unikalne` - pozycje bez powtórzeń. Treść identyczna z wcześniejszym kawałkiem jest pomijana; gdy wszystkie kawałki mają `Brak.`, zostaje `Brak.` |
 | `pisze` (domyślnie `model`) | `model`, `kod` | sekcje `kod` nie trafiają do promptu (`formats.template_for_prompt`); w plikach mieszanych kod pilnuje, żeby model ich nie zmienił |
 
 ## Wzory linii (dalsze linie komentarza sekcji)

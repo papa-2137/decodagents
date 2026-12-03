@@ -8,7 +8,7 @@ Wygenerowano: <data>
 Zadaj pytania przyszłemu modelowi i porównaj odpowiedzi z kodem we wskazanym miejscu.
 
 ## Przebieg
-<!-- opcjonalne | scalanie: dopisz-numeruj | linie: pytania_przebieg
+<!-- opcjonalne | linie: pytania_przebieg
 Pytania o: uruchomienie robota, punkty wejścia, etapy frameworka. Każde pytanie ma odpowiedź w kodzie we wskazanym miejscu.
 wzór: <nr:liczba>. <pytanie>
 wzór podrzędny: - Gdzie w kodzie: <gdzie:lista>
@@ -18,7 +18,7 @@ wartości zrodlo: kod, egzaminator
 -->
 
 ## Transakcja
-<!-- opcjonalne | scalanie: dopisz-numeruj | linie: pytania_transakcja
+<!-- opcjonalne | linie: pytania_transakcja
 Pytania o: droga jednej transakcji. Każde pytanie ma odpowiedź w kodzie we wskazanym miejscu.
 wzór: <nr:liczba>. <pytanie>
 wzór podrzędny: - Gdzie w kodzie: <gdzie:lista>
@@ -28,7 +28,7 @@ wartości zrodlo: kod, egzaminator
 -->
 
 ## Dane
-<!-- opcjonalne | scalanie: dopisz-numeruj | linie: pytania_dane
+<!-- opcjonalne | linie: pytania_dane
 Pytania o: dane czytane i zapisywane. Każde pytanie ma odpowiedź w kodzie we wskazanym miejscu.
 wzór: <nr:liczba>. <pytanie>
 wzór podrzędny: - Gdzie w kodzie: <gdzie:lista>
@@ -38,7 +38,7 @@ wartości zrodlo: kod, egzaminator
 -->
 
 ## Błędy
-<!-- opcjonalne | scalanie: dopisz-numeruj | linie: pytania_bledy
+<!-- opcjonalne | linie: pytania_bledy
 Pytania o: błędy i reakcje. Każde pytanie ma odpowiedź w kodzie we wskazanym miejscu.
 wzór: <nr:liczba>. <pytanie>
 wzór podrzędny: - Gdzie w kodzie: <gdzie:lista>
@@ -48,7 +48,7 @@ wartości zrodlo: kod, egzaminator
 -->
 
 ## Ustawienia
-<!-- opcjonalne | scalanie: dopisz-numeruj | linie: pytania_ustawienia
+<!-- opcjonalne | linie: pytania_ustawienia
 Pytania o: ustawienia i konfiguracja. Każde pytanie ma odpowiedź w kodzie we wskazanym miejscu.
 wzór: <nr:liczba>. <pytanie>
 wzór podrzędny: - Gdzie w kodzie: <gdzie:lista>
@@ -58,7 +58,7 @@ wartości zrodlo: kod, egzaminator
 -->
 
 ## Systemy
-<!-- opcjonalne | scalanie: dopisz-numeruj | linie: pytania_systemy
+<!-- opcjonalne | linie: pytania_systemy
 Pytania o: systemy zewnętrzne i dostępy. Każde pytanie ma odpowiedź w kodzie we wskazanym miejscu.
 wzór: <nr:liczba>. <pytanie>
 wzór podrzędny: - Gdzie w kodzie: <gdzie:lista>
@@ -68,7 +68,7 @@ wartości zrodlo: kod, egzaminator
 -->
 
 ## Pliki
-<!-- opcjonalne | scalanie: dopisz-numeruj | linie: pytania_pliki
+<!-- opcjonalne | linie: pytania_pliki
 Pytania o: rola poszczególnych plików. Każde pytanie ma odpowiedź w kodzie we wskazanym miejscu.
 wzór: <nr:liczba>. <pytanie>
 wzór podrzędny: - Gdzie w kodzie: <gdzie:lista>

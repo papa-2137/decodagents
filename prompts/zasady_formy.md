@@ -6,5 +6,5 @@ Forma odpowiedzi - zasady, które program sprawdza w każdej odpowiedzi:
 - Części linii oddziela ciąg spacja-myślnik-spacja ` - `; wewnątrz opisu go nie używaj (użyj przecinka albo dwukropka). Liczba części musi się zgadzać ze wzorem.
 - Linie z wcięciem pod pozycją to tylko linie według wzorów podrzędnych (jeśli szablon je ma) albo zwykły tekst opisu bez myślnika na początku. Nie twórz list zagnieżdżonych - wyliczenie wpisz w tekst opisu (np. po średnikach).
 - Pole z listą dozwolonych wartości (`wartości <pole>:`) zawiera dokładnie jedną z nich, bez dopisków: `argument`, nie `argument funkcji zapisz`. Szczegół wpisz w opis.
-- Pole, które wzór pokazuje w odwrotnych apostrofach (np. `` `<termin>` ``, `` `<nazwa>` ``), wpisuj w odwrotnych apostrofach także wtedy, gdy to zwykłe słowa: `` - `Typ zgłoszenia` - wartość pola typ ``. Po nazwie od razu następuje to, co we wzorze - bez wtrąceń przed nawiasem.
+- Pole, które wzór pokazuje w odwrotnych apostrofach (np. `` `<nazwa>` ``), wpisuj w odwrotnych apostrofach także wtedy, gdy to zwykłe słowa: `` - `limit czasu` (stała w kodzie, linia 12) - … ``. Po nazwie od razu następuje to, co we wzorze - bez wtrąceń przed nawiasem.
 - Uwaga ogólna, która nie jest pozycją według wzoru (np. „plik nie ma własnych bloków try/except”), nie trafia do sekcji ze wzorem - wpisz ją do sekcji bez wzoru, która do niej pasuje.

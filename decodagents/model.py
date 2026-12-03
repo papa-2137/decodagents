@@ -381,7 +381,6 @@ class TemplateSection:
 
     name: str
     requirement: str
-    merge: str
     lines: str
     instruction: str
     writer: str = "model"

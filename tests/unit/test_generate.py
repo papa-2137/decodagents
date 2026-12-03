@@ -29,7 +29,7 @@ def _template(
 ) -> _model.Template:
     """Zapisuje i wczytuje mały szablon: wymagany cel i lista plików według wzoru."""
     text = (
-        "## Cel\n<!-- wymagane | linie: cel | scalanie: cel\nJedno zdanie. -->\n\n"
+        "## Cel\n<!-- wymagane | linie: cel\nJedno zdanie. -->\n\n"
         "## Pliki\n<!-- opcjonalne | linie: pliki\nwzór: - `<plik>` - <opis>\n-->\n"
     )
     with open(os.path.join(str(tmp_path), "maly.md"), "w", encoding="utf-8") as file:

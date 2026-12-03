@@ -1,4 +1,4 @@
-"""Szablony z `formaty/`: wczytanie, podział na sekcje, kontrola formy, wpisy i scalanie.
+"""Szablony z `formaty/`: wczytanie, podział na sekcje, kontrola formy, wpisy i pliki pisane przez kod.
 
 Istnieje, bo forma każdego pliku Markdown (sekcje, wymagalność, składnia linii czytanych
 przez kod) jest opisana wyłącznie w szablonach (reguła 8 w `AGENTS.md`). Ten moduł jest
@@ -16,8 +16,6 @@ import decodagents.model as _model
 # Słowa formatu wspólne dla wszystkich szablonów: pusta sekcja i pusta lista.
 _EMPTY_SECTION = "Brak."
 _EMPTY_LIST = "brak"
-# Sposoby scalania kawałków - każdy ma implementację w `_merge_bodies`.
-_MERGE_MODES = ["cel", "dopisz", "dopisz-numeruj", "unikalne"]
 # Kto pisze sekcję: kod (pliki zbiorcze, szkielety) albo model (to trafia do promptu).
 _WRITERS = ["kod", "model"]
 
@@ -219,26 +217,22 @@ def _check_pattern(
 def _parse_attributes(
     first_line: str,
     where: str,
-) -> tuple[str, str, str, str]:
-    """Czyta pierwszą linię komentarza: wymagalność, `linie`, `scalanie` (domyślnie dopisz) i `pisze` (domyślnie model)."""
+) -> tuple[str, str, str]:
+    """Czyta pierwszą linię komentarza: wymagalność, `linie` i `pisze` (domyślnie model)."""
     parts = [part.strip() for part in first_line.split("|")]
     requirement = parts[0]
     _check_requirement(requirement, where)
-    attributes = {"scalanie": "dopisz", "pisze": "model"}
+    attributes = {"pisze": "model"}
     for part in parts[1:]:
         key, separator, value = part.partition(":")
-        if not separator or key.strip() not in ("scalanie", "linie", "pisze"):
-            raise FormatError(f"{where}: nieznany atrybut `{part}` (dozwolone: linie, scalanie, pisze)")
+        if not separator or key.strip() not in ("linie", "pisze"):
+            raise FormatError(f"{where}: nieznany atrybut `{part}` (dozwolone: linie, pisze)")
         attributes[key.strip()] = value.strip()
     if not attributes.get("linie"):
         raise FormatError(f"{where}: brak atrybutu `linie` w pierwszej linii komentarza")
-    if attributes["scalanie"] not in _MERGE_MODES:
-        raise FormatError(
-            f"{where}: nieznany sposób scalania `{attributes['scalanie']}` (dozwolone: {', '.join(_MERGE_MODES)})"
-        )
     if attributes["pisze"] not in _WRITERS:
         raise FormatError(f"{where}: nieznana wartość `pisze: {attributes['pisze']}` (dozwolone: {', '.join(_WRITERS)})")
-    result = (requirement, attributes["scalanie"], attributes["linie"], attributes["pisze"])
+    result = (requirement, attributes["linie"], attributes["pisze"])
     return result
 
 
@@ -252,9 +246,9 @@ def _parse_section(
     if match is None:
         raise FormatError(f"{where}: sekcja bez komentarza z atrybutami")
     lines = match.group(1).strip().split("\n")
-    requirement, merge, kind, writer = _parse_attributes(lines[0], where)
+    requirement, kind, writer = _parse_attributes(lines[0], where)
     result = _model.TemplateSection(
-        name=section.name, requirement=requirement, merge=merge, lines=kind, instruction="", writer=writer,
+        name=section.name, requirement=requirement, lines=kind, instruction="", writer=writer,
     )
     instruction_lines = []
     for line in lines[1:]:
@@ -639,22 +633,7 @@ def read_head(
     return result
 
 
-# --- Scalanie ---
-
-def _blocks(
-    body: str,
-) -> list[str]:
-    """Dzieli treść sekcji na pozycje: linia bez wcięcia razem z wciętymi liniami pod nią."""
-    blocks = []
-    for line in body.split("\n"):
-        if line.strip() == "":
-            continue
-        if line[0] in " \t" and blocks:
-            blocks[-1] += "\n" + line
-        else:
-            blocks.append(line)
-    return blocks
-
+# --- Pliki pisane przez kod ---
 
 def _fill_pattern(
     pattern: str,
@@ -664,85 +643,6 @@ def _fill_pattern(
     line = re.sub(r"<([^<>]+)>", lambda match: groups[match.group(1).partition(":")[0]], pattern)
     return line
 
-
-def _renumber(
-    block: str,
-    section: _model.TemplateSection,
-    number: int,
-) -> tuple[str, bool]:
-    """Wpisuje numer w pierwsze pole liczbowe wzoru pozycji; zwraca pozycję i to, czy pasowała do wzoru."""
-    first_line, separator, rest = block.partition("\n")
-    pattern, groups = _match_any(first_line, section.patterns)
-    numeric = [] if pattern is None else [name for name, kind in _placeholders(pattern) if kind == "liczba"]
-    if not numeric:
-        unchanged = (block, False)
-        return unchanged
-    groups[numeric[0]] = str(number)
-    renumbered = (_fill_pattern(pattern, groups) + separator + rest, True)
-    return renumbered
-
-
-def _merge_bodies(
-    bodies: list[str],
-    section: _model.TemplateSection,
-) -> str:
-    """Scala treści jednej sekcji z kolejnych kawałków według atrybutu `scalanie`."""
-    if not bodies:
-        return _EMPTY_SECTION
-    if section.merge == "cel":
-        merged = "\n\n".join(bodies)
-    elif section.merge == "dopisz":
-        merged = "\n".join(bodies)
-    elif section.merge == "dopisz-numeruj":
-        blocks = []
-        number = 1
-        for block in [block for body in bodies for block in _blocks(body)]:
-            block, numbered = _renumber(block, section, number)
-            number += 1 if numbered else 0
-            blocks.append(block)
-        merged = "\n".join(blocks)
-    else:
-        blocks = []
-        for block in [block for body in bodies for block in _blocks(body)]:
-            if block.strip() not in [known.strip() for known in blocks]:
-                blocks.append(block)
-        merged = "\n".join(blocks)
-    return merged
-
-
-def merge_notes(
-    notes: list[str],
-    template: _model.Template,
-) -> str:
-    """Scala dokumenty kawałków tego samego pliku w jeden dokument, sekcja po sekcji.
-
-    Część przed sekcjami bierze z pierwszego kawałka. Sekcje układa w kolejności szablonu,
-    pomija treści identyczne z wcześniejszym kawałkiem i scala według atrybutu `scalanie`:
-    `cel` - treści jako kolejne akapity,
-    `dopisz` - treści jedna pod drugą, `dopisz-numeruj` - pozycje z ciągłą numeracją
-    (pierwsze pole liczbowe wzoru), `unikalne` - pozycje bez powtórzeń. Sekcja, która
-    we wszystkich kawałkach jest pusta albo ma `Brak.`, dostaje `Brak.`.
-
-    Po co: długi plik analizuje kilku analityków po kawałku, a notatka ma być jedna -
-    scala ją kod, bez dodatkowego wywołania modelu.
-
-    Uwaga: komentarze `<!-- -->` z kawałków są usuwane; sekcje spoza szablonu giną.
-    """
-    documents = [split_sections(note) for note in notes]
-    parts = [documents[0].head.strip("\n")] if documents and documents[0].head.strip() else []
-    for template_section in template.sections:
-        bodies = []
-        for document in documents:
-            for section in document.sections:
-                body = _without_comments(section.body).strip()
-                if section.name == template_section.name and body not in ("", _EMPTY_SECTION, *bodies):
-                    bodies.append(body)
-        parts.append(f"## {template_section.name}\n{_merge_bodies(bodies, template_section)}")
-    merged_text = "\n\n".join(parts) + "\n"
-    return merged_text
-
-
-# --- Pliki pisane przez kod ---
 
 def section_by_lines(
     template: _model.Template,
@@ -866,7 +766,7 @@ def template_for_prompt(
     """Zwraca szablon do wklejenia w prompt: sekcje modelu z wymagalnością, instrukcją, wzorami i wartościami.
 
     Po co: model dostaje dokładnie tę formę, którą potem sprawdza `check_form`, bez
-    atrybutów technicznych (`scalanie`, `linie`, `pisze`), bez nagłówka i bez sekcji
+    atrybutów technicznych (`linie`, `pisze`), bez nagłówka i bez sekcji
     pisanych przez kod.
     """
     blocks = []

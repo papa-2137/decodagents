@@ -12,21 +12,21 @@ Punkty frameworka: <punkty_frameworka>
 Wygenerowano: <data>
 
 ## Cel
-<!-- wymagane | scalanie: cel | linie: cel
+<!-- wymagane | linie: cel
 Jedno do trzech zdań: po co ten plik istnieje i co robi robot dzięki niemu. Pisz o roli pliku, nie o jego budowie. -->
 
 ## Rola w przepływie
-<!-- wymagane | scalanie: dopisz | linie: brak
+<!-- wymagane | linie: brak
 Kiedy i przez co ten plik jest uruchamiany lub używany (kto go wywołuje, co dzieje się przed nim i po nim). Dla robota z frameworkiem wskaż punkt frameworka, w który plik się wpina. -->
 
 ## Funkcje
-<!-- wymagane (source), opcjonalne (config, launch) | scalanie: dopisz | linie: funkcje
+<!-- wymagane (source), opcjonalne (config, launch) | linie: funkcje
 Każda funkcja, metoda i klasa w osobnej linii, w kolejności z pliku. Numery linii dotyczą całego pliku (nawet gdy analizujesz tylko jego fragment). Opis nie zawiera ciągu spacja-myślnik-spacja.
 wzór: - `<nazwa>` (<od:liczba>-<do:liczba>) - <opis>
 -->
 
 ## Czynności
-<!-- wymagane | scalanie: dopisz-numeruj | linie: czynnosci
+<!-- wymagane (source, launch), opcjonalne (config) | linie: czynnosci
 Kroki, które plik wykonuje, w kolejności wykonania. Każdy krok to linia z numerem, pod nią wcięte (trzy spacje) jedno do trzech zdań opisu i cztery wcięte linie: Czyta, Zapisuje, System, Pewność. Numer linii po dwukropku to linia kroku w pliku; dla pliku bez funkcji w miejscu funkcji wpisz nazwę pliku albo etykiety. Czyta i Zapisuje to lista zasobów oddzielona przecinkami albo słowo brak; rodzaj zasobu w nawiasie (plik, zmienna środowiskowa, kolejka, baza, strona WWW, schowek itp.). System to nazwa systemu zewnętrznego albo brak. Nigdy nie wpisuj wartości sekretów (haseł, kluczy, zawartości certyfikatów), tylko ich nazwy i rodzaj.
 Przykład:
 1. **Zaloguj do OMNI** (`OmniPage.login`:15)
@@ -45,39 +45,39 @@ wartości pewnosc: z kodu, z bazy wiedzy, domysł
 -->
 
 ## Ustawienia
-<!-- opcjonalne | scalanie: dopisz | linie: ustawienia
+<!-- opcjonalne | linie: ustawienia
 Każde ustawienie, od którego zależy działanie pliku: co oznacza i jaką ma wartość domyślną. Bez wartości sekretów.
 wzór: - `<nazwa>` (<rodzaj>, linia <linia:liczba>) - <opis>
 wartości rodzaj: stała w kodzie, zmienna środowiskowa, plik konfiguracyjny, argument
 -->
 
 ## Błędy i wyjątki
-<!-- opcjonalne | scalanie: dopisz | linie: bledy
+<!-- opcjonalne | linie: bledy
 Każde miejsce, w którym plik obsługuje awarię lub ją zgłasza: sytuacja i reakcja robota. W opisach nie używaj ciągu spacja-myślnik-spacja (użyj przecinka lub dwukropka).
 wzór: - `<funkcja>`:<linia:liczba> - <sytuacja> - <reakcja> - rodzaj: <rodzaj>
 wartości rodzaj: techniczny, biznesowy, nieokreślony
 -->
 
 ## Systemy i dostępy
-<!-- opcjonalne | scalanie: unikalne | linie: systemy
+<!-- opcjonalne | linie: systemy
 Każdy system zewnętrzny, z którym plik rozmawia: jak robot się łączy i czego wymaga. Źródło to: kod albo baza wiedzy, <nazwa pliku wiedzy>. Dostęp z bazy wiedzy wpisz tylko wtedy, gdy dotyczy aspektu, którego plik faktycznie dotyka.
 wzór: - `<system>` - <polaczenie> - dostęp: <dostep> - źródło: <zrodlo>
 -->
 
 ## Wymagania środowiska
-<!-- opcjonalne | scalanie: unikalne | linie: brak
+<!-- opcjonalne | linie: brak
 Lista punktowana: wersje, biblioteki, programy, uprawnienia do katalogów i inne warunki uruchomienia widoczne w tym pliku. -->
 
 ## Terminy
-<!-- opcjonalne | scalanie: unikalne | linie: terminy
-Pojęcia z domeny lub z kodu, które przyszły czytelnik musi znać, każde wyjaśnione jednym zdaniem.
-wzór: - `<termin>` - <opis>
+<!-- opcjonalne | linie: terminy
+Pojęcia z domeny lub z kodu, które przyszły czytelnik musi znać, każde wyjaśnione jednym zdaniem. Nazwę z kodu wpisz w odwrotnych apostrofach, pojęcie z domeny - zwykłym tekstem.
+wzór: - <termin> - <opis>
 -->
 
 ## Uwagi utrzymaniowe
-<!-- opcjonalne | scalanie: dopisz | linie: brak
+<!-- opcjonalne | linie: brak
 Lista punktowana: co trzeba wiedzieć, zmieniając ten plik (powiązania z innymi plikami, pułapki, rzeczy łatwe do zepsucia). -->
 
 ## Niepewne
-<!-- opcjonalne | scalanie: dopisz | linie: brak
+<!-- opcjonalne | linie: brak
 Lista punktowana: czego nie dało się ustalić z samego kodu i co warto sprawdzić. Nie zgaduj - wpisz tu. -->
