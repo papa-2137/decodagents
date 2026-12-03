@@ -89,10 +89,18 @@ def test_framework_flow_stages_code_and_systems(
     assert "1. **Inicjalizacja** - punkt: `initialization`\n   - Kod: [main.py:13](notatki/main.py.md)\n   - Systemy: brak\n" in text
     entries = _formats.extract_entries(text, _template("przebieg_frameworku"))
     assert [entry.fields["nr"] for entry in entries if entry.kind == "etapy"] == ["1", "2", "3", "4", "5"]
+    assert "## Przejścia\n- start -> 1 - zwykłe - uruchomienie robota\n- 1 -> 2 - zwykłe - kolejny etap\n" in text
+    assert "- 3 -> 4 - wyjątek - wyjątek w transakcji\n" in text
+    assert "- 5 -> koniec - zwykłe - koniec uruchomienia\n" in text
+    assert _formats.check_form(text, _template("przebieg_frameworku"), "") == [
+        "[Opis etapów] Wymagana sekcja nie może zawierać tylko: Brak.",
+        "[Ponowienia i błędy] Wymagana sekcja nie może zawierać tylko: Brak.",
+    ]
+    assert "mermaid" not in text
 
 
-def test_framework_diagram_loop_error_branch_and_missing_code() -> None:
-    """Diagram: główna ścieżka bez etapu błędu, pętla transakcji, gałąź błędu z powrotem, dopisek przy etapie bez kodu."""
+def test_framework_transitions_loop_and_error_branch() -> None:
+    """Przejścia: start i koniec, główna ścieżka bez etapu błędu, pętla transakcji, wejście do etapu błędu i powrót, rodzaj każdej krawędzi."""
     stages = [
         {"nr": "1", "etap": "Start", "punkt": "init"},
         {"nr": "2", "etap": "Transakcja", "punkt": "process"},
@@ -100,14 +108,18 @@ def test_framework_diagram_loop_error_branch_and_missing_code() -> None:
         {"nr": "4", "etap": "Koniec", "punkt": "end"},
     ]
 
-    lines = _flows.framework_diagram(stages, {"process": "transakcja", "error": "błąd"}, {"init", "process", "error"})
+    transitions = _flows.framework_transitions(stages, {"process": "transakcja", "error": "błąd"})
 
-    assert lines[0] == "```mermaid" and lines[-1] == "```"
-    assert "    E1 --> E2" in lines and "    E2 --> E4" in lines
-    assert "    E2 --> E3" not in lines
-    assert "    E2 -->|następna transakcja| E2" in lines
-    assert "    E2 -.->|wyjątek| E3" in lines
-    assert '    E4["4. Koniec<br/>end<br/>(brak kodu robota)"]' in lines
+    assert [(item["z"], item["do"], item["rodzaj"], item["warunek"]) for item in transitions] == [
+        ("start", "1", "zwykłe", "uruchomienie robota"),
+        ("1", "2", "zwykłe", "kolejny etap"),
+        ("2", "4", "zwykłe", "po ostatniej transakcji"),
+        ("2", "2", "pętla", "następna transakcja"),
+        ("2", "3", "wyjątek", "wyjątek w transakcji"),
+        ("3", "2", "ponowienie", "ponowienie albo następna transakcja"),
+        ("4", "koniec", "zwykłe", "koniec uruchomienia"),
+    ]
+    assert _flows.framework_transitions([], {}) == []
 
 
 # --- Przebieg transakcji ---
@@ -161,3 +173,27 @@ def test_skeletons_written_by_node_for_framework_robot(
     assert [os.path.basename(path) for path in paths] == ["przebieg_frameworku.md", "przebieg_transakcji.md"]
     with open(ctx.run_log.path, encoding="utf-8") as file:
         assert "flows: szkielety przebiegów: przebieg_frameworku.md, przebieg_transakcji.md" in file.read()
+
+
+def test_transaction_transitions_format_allows_branches_and_checks_kind(
+    tmp_path,
+) -> None:
+    """Wzór przejść transakcji: rozgałęzienia i złączenia jako kilka krawędzi, `start` i `koniec`; rodzaj spoza listy to problem formy."""
+    project_map, _ctx, notes = _setup(tmp_path)
+    skeleton = _flows.transaction_flow_markdown(project_map, notes, [], _template("przebieg_transakcji"), "2026-12-03 21:30")
+    edges = (
+        "- start -> 1 - zwykłe - nowa transakcja\n"
+        "- 1 -> 2 - warunek - klient istnieje\n"
+        "- 1 -> 3 - warunek - brak klienta\n"
+        "- 2 -> 3 - wyjątek - awaria CRM\n"
+        "- 3 -> 1 - ponowienie - do limitu prób\n"
+        "- 2 -> koniec - zwykłe - zapisano wynik\n"
+    )
+    text = skeleton.replace("## Przejścia\nBrak.", "## Przejścia\n" + edges)
+
+    entries = [entry for entry in _formats.extract_entries(text, _template("przebieg_transakcji")) if entry.kind == "przejscia"]
+    problems = _formats.check_form(text.replace("- warunek - brak", "- decyzja - brak"), _template("przebieg_transakcji"), "")
+
+    assert [(entry.fields["z"], entry.fields["do"], entry.fields["rodzaj"]) for entry in entries][:3] == [("start", "1", "zwykłe"), ("1", "2", "warunek"), ("1", "3", "warunek")]
+    assert len(entries) == 6
+    assert any("[Przejścia]" in problem and "decyzja" in problem for problem in problems)

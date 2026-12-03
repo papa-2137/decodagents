@@ -94,7 +94,7 @@ llm:
 4. **Ścieżki tylko przez `os.path`**, trzymane jako `str`. **Nie używamy `pathlib`.**
 5. **Zmienne środowiskowe tylko przez `os`** (`os.environ[...]` / `os.getenv(...)`). Na Kwadracie: `LLM_API_KEY`, `LLM_BASE_URL`; na mieście: `BAZOOKA_KEY`, `BAZOOKA_URL`.
 6. **Modele wyłącznie przez bibliotekę OpenAI:** `langchain_openai.ChatOpenAI` z `base_url`. **Tylko `decodagents/llm.py` importuje `langchain_openai`.** Wszyscy agenci wołają model przez jedną wspólną funkcję, która zwraca tekst albo czytelny błąd (`finish_reason`, tokeny, końcówka uciętej odpowiedzi).
-7. **Model pisze Markdown według szablonu z `formaty/`; kod sprawdza formę.** Nie używamy structured output ani schematów JSON odpowiedzi. Każda odpowiedź modelu przechodzi przez jedną wspólną funkcję: wywołanie → kontrola formy według szablonu → przy problemach ponowienie z listą problemów (limit z configu) → wynik z listą problemów, które zostały. Pliki zbiorcze (index, agregaty, szkielety przebiegów, diagram frameworka) składa kod, nie model.
+7. **Model pisze Markdown według szablonu z `formaty/`; kod sprawdza formę.** Nie używamy structured output ani schematów JSON odpowiedzi. Każda odpowiedź modelu przechodzi przez jedną wspólną funkcję: wywołanie → kontrola formy według szablonu → przy problemach ponowienie z listą problemów (limit z configu) → wynik z listą problemów, które zostały. Pliki zbiorcze (index, agregaty, szkielety przebiegów z przejściami między etapami) składa kod, nie model. Diagramów (np. Mermaid) nie generujemy - wyniki mają tylko dane do nich: sekcje `Przejścia` w przebiegach, graf jako lista krawędzi `- <z> -> <do> - <rodzaj> - <warunek>` z węzłami `start` i `koniec`.
 8. **Formaty w jednym miejscu.** Nagłówki sekcji, wymagalność sekcji i składnia linii (np. `- Czyta:`) są zdefiniowane wyłącznie w szablonach w `formaty/`. Kod czyta je z szablonów przez `decodagents/formats.py` - nie wpisuje nazw sekcji w logikę. Zmiana formatu to edycja szablonu, a kod, prompty i kontrola formy idą za nim.
 9. **Brak JSON w przepływie i w wynikach.** Artefakty pośrednie zapisujemy jako Markdown (do podglądu dla człowieka). Stan między etapami żyje w stanie grafu.
 10. **Rdzeń nie zna żadnego języka, frameworka ani systemu.**
@@ -167,7 +167,7 @@ llm:
 - Podgrafów, pętli ReAct i tool callingu agentów.
 - Wektorowej bazy danych ani embeddingów dla bazy wiedzy.
 - Analizowania plików frameworka w każdym robocie - framework jest opisany raz w bazie wiedzy.
-- Generowania przez model plików, które składa kod (index, agregaty, szkielety przebiegów, diagram frameworka), ani promptu zespołu dla przyszłego modelu.
+- Generowania przez model plików, które składa kod (index, agregaty, szkielety przebiegów z przejściami), ani promptu zespołu dla przyszłego modelu.
 - Wyznaczania transakcji w robocie bez frameworka.
 - Implementacji UiPath i NICE - zostają pustymi klasami z opisem kontraktu; implementacje dopiszą osoby z tych zespołów według `technologies/README.md`.
 - Instalowania bibliotek „na zapas”.

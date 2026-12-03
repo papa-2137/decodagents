@@ -41,6 +41,9 @@ wzór: - <rodzaj> - [<plik>:<linia:liczba>](<notatka>) - <sytuacja> - <reakcja>
 <!-- wymagane | linie: stany
 Lista punktowana: w jakich stanach może zakończyć się transakcja i co robot wtedy zapisuje lub zgłasza. -->
 
-## Diagram
-<!-- opcjonalne | linie: diagram
-Diagram Mermaid kroków transakcji w bloku mermaid (decyzja o diagramie: krok 47, O3). -->
+## Przejścia
+<!-- opcjonalne | linie: przejscia
+Graf jednej transakcji jako lista krawędzi - dane do narysowania diagramu innym narzędziem (diagramów nie generujemy). Węzły to numery kroków z sekcji Kroki oraz `start` (dokładnie jeden wychodzący) i `koniec` (może być kilka wchodzących). Rozgałęzienie (z sekcji Decyzje) to kilka linii z tego samego kroku, każda z warunkiem; złączenie - kilka linii do tego samego kroku. Rodzaj: zwykłe - następny krok bez warunku; warunek - jedna z dróg decyzji; wyjątek - przejście po błędzie; ponowienie - powrót do kroku po błędzie technicznym; pętla - powrót do wcześniejszego kroku bez błędu. Każdy krok ma co najmniej jedno wyjście.
+wzór: - <z> -> <do> - <rodzaj> - <warunek>
+wartości rodzaj: zwykłe, warunek, wyjątek, ponowienie, pętla
+-->

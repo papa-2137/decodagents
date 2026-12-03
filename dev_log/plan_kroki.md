@@ -250,21 +250,21 @@ Fazy: A Fundament (1-6) · B Dostęp do modelu (7-10) · C Formaty, wiedza i pro
 - **Robimy:** sprawdzenie O2 (który plik kilocode wczytuje automatycznie) i ustawienie `team.prompt_output_name`; kopiowanie `zespol/prompt_kilocode.md` do wyników z podstawieniem `{nazwa_robota}`, `{data}` (nieznany znacznik → ostrzeżenie w logu, tekst bez zmian); brak pliku → ostrzeżenie, przebieg idzie dalej; testy.
 - **Sprawdzamy:** `python -m pytest tests/unit`; plik w wynikach robota 03.
 
-**Krok 45. Szkielety przebiegów i diagram frameworka: `flows.py`**
-- **Funkcja:** część przebiegów, którą zna kod (U12, W4): etapy, podpięty kod, zasięgi i diagram frameworka - zawsze poprawne i powtarzalne.
-- **Robimy:** `przebieg_frameworku.md` - etapy z `Cykl życia`, przy każdym punkt rozszerzenia, plik i jednostka robota, systemy z notatek tych plików, diagram Mermaid składany kodem; transakcja jako jeden klocek z odsyłaczem; szkielet `przebieg_transakcji.md` (struktura sekcji, pliki z zasięgiem transakcja/oba, błędy z `bledy.md` w zasięgu transakcji); szkielet `przebieg.md` dla robota bez frameworka (punkty wejścia, kolejność uruchamiania z `.bat` i odwołań); miejsca na opisy modelu oznaczone w szablonie; testy (robot z frameworkiem i bez).
-- **Sprawdzamy:** `python -m pytest tests/unit`; `--od-notatek` na robotach 02 i 03; diagram robota 03 otwiera się w podglądzie Mermaid. Ręczny test poziomów 0-1: użytkownik otwiera wyniki robota 03 w kilocode i zadaje kilka pytań przekrojowych. ✅ **M6**
+**Krok 45. Szkielety przebiegów i przejścia frameworka: `flows.py`**
+- **Funkcja:** część przebiegów, którą zna kod (U12, W4): etapy, podpięty kod, zasięgi i przejścia między etapami frameworka (dane do diagramu) - zawsze poprawne i powtarzalne.
+- **Robimy:** `przebieg_frameworku.md` - etapy z `Cykl życia`, przy każdym punkt rozszerzenia, plik i jednostka robota, systemy z notatek tych plików, przejścia między etapami jako lista krawędzi `- <z> -> <do> - <rodzaj> - <warunek>` ze `start` i `koniec` (bez rysowania diagramu - decyzja użytkownika); transakcja jako jeden etap z pętlą; szkielet `przebieg_transakcji.md` (struktura sekcji, pliki z zasięgiem transakcja/oba, błędy z `bledy.md` w zasięgu transakcji); szkielet `przebieg.md` dla robota bez frameworka (punkty wejścia, kolejność uruchamiania z `.bat` i odwołań); miejsca na opisy modelu oznaczone w szablonie; testy (robot z frameworkiem i bez).
+- **Sprawdzamy:** `python -m pytest tests/unit`; `--od-notatek` na robotach 02 i 03; przejścia robota 03 zgodne z cyklem życia frameworka. Ręczny test poziomów 0-1: użytkownik otwiera wyniki robota 03 w kilocode i zadaje kilka pytań przekrojowych. ✅ **M6**
 
 ### Faza G - Przebiegi, synteza i pytania
 
 **Krok 46. Opis przebiegu frameworka** `[zgoda]`
 - **Funkcja:** życie jednego uruchomienia opisane słowami: co robot robi w każdym etapie, jakie systemy, jakie ponowienia.
-- **Robimy:** `prompts/flow_writer/` (wejście: szkielet z kroku 45, notatki plików z zasięgiem przebieg/oba, plik wiedzy frameworka, `bledy.md` i `dane.md` przefiltrowane do zasięgu); `agents/flow_writer.py` uzupełnia opisy etapów w szkielecie przez `generate` (kod pilnuje, że szkielet i diagram zostały nietknięte); testy na udawanym modelu.
+- **Robimy:** `prompts/flow_writer/` (wejście: szkielet z kroku 45, notatki plików z zasięgiem przebieg/oba, plik wiedzy frameworka, `bledy.md` i `dane.md` przefiltrowane do zasięgu); `agents/flow_writer.py` uzupełnia opisy etapów w szkielecie przez `generate` (kod pilnuje, że szkielet i przejścia zostały nietknięte); testy na udawanym modelu.
 - **Sprawdzamy:** `python -m pytest tests/unit`; `--od-notatek` na robotach 01 i 03 - użytkownik ocenia.
 
 **Krok 47. Przebieg transakcji** `[zgoda]`
 - **Funkcja:** droga jednej transakcji: czym jest, kroki, decyzje, systemy, błąd biznesowy a techniczny, stany końcowe.
-- **Robimy:** flow_writer dla `przebieg_transakcji.md` (wejście: szkielet, notatki z zasięgiem transakcja/oba, plik wiedzy frameworka, agregaty przefiltrowane); decyzja O3 - diagram Mermaid pisany przez model z kontrolą składni kodem (jeden start, każdy klocek zdefiniowany, każda strzałka do istniejącego klocka) albo bez diagramu; testy kontroli składni (`parametrize`) i agenta na udawanym modelu.
+- **Robimy:** flow_writer dla `przebieg_transakcji.md` (wejście: szkielet, notatki z zasięgiem transakcja/oba, plik wiedzy frameworka, agregaty przefiltrowane); przejścia między krokami pisane przez model jako lista krawędzi `- <z> -> <do> - <rodzaj> - <warunek>` (O3 zamknięta w kroku 45: bez diagramów, tylko dane) z kontrolą kodem (numery kroków istnieją, dokładnie jedno wyjście ze `start`, każdy krok ma wyjście, do `koniec` prowadzi co najmniej jedna krawędź); testy kontroli (`parametrize`) i agenta na udawanym modelu.
 - **Sprawdzamy:** `python -m pytest tests/unit`; `--od-notatek` na robotach 01 i 03.
 
 **Krok 48. Przebieg robota bez frameworka**

@@ -394,7 +394,7 @@ def test_template_for_prompt_skips_code_sections() -> None:
     prompt_text = _formats.template_for_prompt(template)
     assert "## Opis etapów" in prompt_text
     assert "## Ponowienia i błędy" in prompt_text
-    assert "## Diagram" not in prompt_text
+    assert "## Przejścia" not in prompt_text
     assert "## Etapy" not in prompt_text
 
 

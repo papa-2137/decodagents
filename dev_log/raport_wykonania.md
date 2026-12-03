@@ -19,9 +19,9 @@
 
 Kamienie milowe: M1 szkielet (krok 6) ✅ · M2 model (10) ✅ · M3 formaty, wiedza, prompty (17) ✅ · M4 mapa robotów 01-03 (29) ✅ · M5 notatki (40) ✅ · M6 poziomy 0-1 (45) ⬜ · M7 komplet wyników i decyzja o poziomie 2 (51) ⬜ · M8 rozszerzalność i dokumentacja (55) ⬜ · M9 miasto i ocena zespołu (60) ⬜
 
-Otwarte sprawy z `plan.md`, sekcja 11: O1 ⬜ · O2 ⬜ · O3 ⬜ · O4 ⬜ · O5 ✅ (`@dataclass`, decyzja przed krokiem 1) · O6 ✅ (`roboforge.md` zatwierdzony w kroku 15)
+Otwarte sprawy z `plan.md`, sekcja 11: O1 ⬜ · O2 ✅ (`AGENTS.md`, krok 44) · O3 ✅ (bez diagramów, dane przejść, krok 45) · O4 ⬜ · O5 ✅ (`@dataclass`, decyzja przed krokiem 1) · O6 ✅ (`roboforge.md` zatwierdzony w kroku 15)
 
-Stan testów po ostatnim kroku: `python -m pytest tests/unit` → 340 passed, 2 skipped (krok 43; ostrzeżenia `DeprecationWarning` z pluginu `langsmith` - zostawione)
+Stan testów po ostatnim kroku: `python -m pytest tests/unit` → 355 passed, 2 skipped (krok 45; ostrzeżenia `DeprecationWarning` z pluginu `langsmith` - zostawione)
 
 ---
 
@@ -76,6 +76,23 @@ Kroki 30-40 z krokami dodatkowymi 34a, 35a, 35b, 37a, 40a (faza E, zamknięta) w
 - Test użytkownika: pytest 340 passed, 2 skipped; `--od-notatek` na robocie 03 - `index.md`: podsumowanie z planu, 2 punkty wejścia, 5 punktów frameworka, kolejność czytania od `main.py` (8 notatek), cztery agregaty z opisem, drzewo z rolami i zasięgami, w pokryciu `src/__init__.py` (pusty). Uwaga na później: pierwsze zdania „Celu” często zaczynają się od „Plik jest/zawiera…” - spis czytelny, ale mało treściwy przy `main.py`.
 - Propozycja commita: „Krok 43: index.md”
 
+### Krok 44. Prompt zespołu w wynikach - ✅
+- Co zrobione: O2 zamknięta - kilocode wczytuje sam `AGENTS.md` (z katalogu głównego projektu i katalogów nadrzędnych od razu; z podkatalogu - gdy agent czyta pliki z tego katalogu; `.kilocode/rules/` tylko wstecznie). Config: `team.prompt_output_name` (opcjonalny, domyślnie `AGENTS.md`, sama nazwa `.md`), `model.TeamConfig.prompt_output_name`. `decodagents/team_prompt.py` - `fill_placeholders` (`{nazwa_robota}`, `{data}`; nieznany znacznik zostaje bez zmian), `write_team_prompt` (kopia `zespol/prompt_kilocode.md` do wyników; brak pliku i nieznany znacznik - ostrzeżenie w logu, przebieg idzie dalej), `team_prompt_node`. Graf: `aggregates → team_prompt → index`. `index.md`: `AGENTS.md` w spisie plików wyniku ze stałym opisem.
+- Warianty przyjęte bez zgody: nazwa `AGENTS.md`; prompt zapisywany przed indeksem (żeby był w spisie); do testu w kilocode otwierać sam katalog wyników.
+- Odstępstwa od planu: brak.
+- Testy: `tests/unit/test_team_prompt.py` - 4 (znaczniki, zapis z ostrzeżeniem, brak promptu, prompt z repo tylko ze znanymi znacznikami); `test_config.py` +1 parametryzowany (3 złe nazwy) i wartość domyślna; `test_index.py` +1 (opis promptu w spisie); `test_graph.py` - węzeł `team_prompt`, `AGENTS.md` po przebiegu; inżynier: 348 passed, 2 skipped.
+- Test użytkownika: pytest 348 passed, 2 skipped; `--od-notatek` na robocie 03 - `AGENTS.md` z nazwą robota i datą, bez ostrzeżeń; w `index.md` pozycja `[AGENTS.md](AGENTS.md)` z opisem; plików wyniku 5.
+- Propozycja commita: „Krok 44: prompt zespołu w wynikach (AGENTS.md)”
+
+### Krok 45. Szkielety przebiegów i przejścia frameworka: `flows.py` - ✅ (M6 po teście w kilocode)
+- Co zrobione: `decodagents/flows.py` - `life_cycle` (etapy „Cyklu życia” z pliku wiedzy frameworka), `framework_transitions` (graf przebiegu frameworka jako lista krawędzi: `start` → pierwszy etap, kolejne etapy, pętla „następna transakcja”, wejście do etapu błędu i powrót, ostatni etap → `koniec`), `framework_flow_markdown` (szkielet `przebieg_frameworku.md`: etapy z kodem robota `[plik:linia](notatka)` i systemami z notatek plików używanych przez punkt - `Hook.uses`, sekcja `Przejścia`), `transaction_flow_markdown` (szkielet `przebieg_transakcji.md`: pliki w zasięgu transakcja/oba i ich błędy), `plain_flow_markdown` (szkielet `przebieg.md` robota bez frameworka: kolejność uruchamiania - skrypty `.bat`, punkty wejścia, kolejność czytania - z powodem i pierwszym zdaniem „Celu”, wszystkie błędy), `write_flow_skeletons`, `flows_node`. Szkielety w `_robocze/szkielety/` (sekcje modelu puste do kroków 46-47). `aggregates.collect_errors` - wspólne zbieranie błędów dla `bledy.md` i szkieletów. Graf: `aggregates → flows → team_prompt → index`.
+- Decyzje zatwierdzone przez użytkownika: **bez diagramów** (Mermaid usunięty z kodu, szablonów i planu) - wyniki mają tylko dane do diagramów: sekcja `Przejścia` w `przebieg_frameworku.md` (kod) i `przebieg_transakcji.md` (model, krok 47), graf jako lista krawędzi `- <z> -> <do> - <rodzaj> - <warunek>`; węzły - numery etapów/kroków oraz `start` i `koniec`; rodzaj: zwykłe, warunek, wyjątek, ponowienie, pętla; rozgałęzienia i złączenia jako kilka krawędzi z jednego/do jednego węzła. Rozważone i odrzucone: DOT (parser do kontroli), JSON (reguła 7), BPMN XML (rozwlekły). O3 zamknięta. Zmiany zanotowane w `plan.md` (W4, opis `flows.py`, tabela plików wyniku, O3), `plan_kroki.md` (kroki 45-47), `AGENTS.md` (reguła 7, lista „nie robimy”), `formaty/README.md` (sekcja „Przejścia”).
+- Warianty przyjęte bez zgody: szkielety w `_robocze/szkielety/` zamiast w katalogu głównym wyników (niepełny plik myliłby model w kilocode); systemy etapu z notatek plików używanych przez metodę punktu, nie z pliku punktu.
+- Odstępstwa od planu: diagram frameworka zastąpiony danymi przejść (decyzja użytkownika).
+- Testy: `tests/unit/test_flows.py` - 8 (etapy z wiedzy, kod i systemy etapów, przejścia z `start`/`koniec`/rodzajem, szkielet transakcji po zasięgu, kolejność uruchamiania bez frameworka, zapis przez węzeł, wzór przejść transakcji z rozgałęzieniami i kontrolą rodzaju); `test_graph.py` - węzeł `flows`, szkielety po przebiegu; `test_formats.py` - `Przejścia` (kod) poza promptem; inżynier: 355 passed, 2 skipped. Przed wysłaniem szkielety uruchomione na kopii kodu i notatek robota 03.
+- Test użytkownika: pytest 354 passed, 2 skipped (przed rozszerzeniem przejść); `--od-notatek` na robotach 03 i 02 - szkielety `przebieg_frameworku.md` i `przebieg_transakcji.md` (robot 03: 5 etapów, systemy CRM/OMNI, 5 plików i 37 błędów w zasięgu transakcji) oraz `przebieg.md` (robot 02: `przygotuj_dane.bat` → `run.bat` → `przetwarzanie.py` → `raport.py`, 27 błędów). Test ręczny poziomów 0-1 w kilocode (M6) - w toku.
+- Propozycja commita: „Krok 45: szkielety przebiegów i przejścia frameworka (flows.py)”
+
 ---
 
 ## Decyzje
@@ -89,3 +106,5 @@ Kroki 30-40 z krokami dodatkowymi 34a, 35a, 35b, 37a, 40a (faza E, zamknięta) w
 | 41 | Jednolite nazwy zasobów przez zasadę w prompcie analityka (ścieżka względem robota, część zmienna w `<>`), w kodzie tylko proste ujednolicenie; węzeł `aggregates` po notatkach i po `load_notes` | heurystyka łącząca opisy („X w Y”) w kodzie; agent ujednolicający nazwy | tryb mieszany |
 | 42 | Kolejność rodzajów błędów z szablonu; ustawienia łączone po dokładnej nazwie; terminy porównywane bez apostrofów, różne definicje obok siebie | kolejność rodzajów w kodzie; łączenie ustawień po nazwie bez prefiksu sekcji; scalanie definicji terminu | tryb mieszany |
 | 43 | `index.md` jako osobny węzeł po agregatach; zdanie zastępcze przy braku planu; kolejność czytania tylko z plikami z notatką | indeks w węźle agregatów; `Brak.` w wymaganej sekcji | tryb mieszany |
+| 44 | O2: prompt zespołu w wynikach jako `AGENTS.md` (wczytywany przez kilocode); `team.prompt_output_name` opcjonalny; brak promptu i nieznany znacznik - ostrzeżenia | `.kilocode/rules/` w wynikach; błąd przebiegu przy braku promptu | tryb mieszany |
+| 45 | Bez diagramów: sekcja `Przejścia` - graf jako lista krawędzi `- <z> -> <do> - <rodzaj> - <warunek>` ze `start` i `koniec` (O3 zamknięta); szkielety przebiegów w `_robocze/szkielety/` | diagram Mermaid składany kodem / pisany przez model; DOT; JSON; BPMN XML; szkielety w katalogu głównym | zgoda (bez diagramów, format przejść); tryb mieszany (miejsce szkieletów) |

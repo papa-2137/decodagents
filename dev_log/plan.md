@@ -21,7 +21,7 @@ Wnioski:
 | W1 | Na podstawie kodu robota narzędzie tworzy notatkę Markdown dla każdego pliku procesu (kod, konfiguracja, skrypty uruchamiające) w jednym, stałym formacie dla wszystkich technologii. |
 | W2 | Powstaje `index.md` - mapa dla przyszłego modelu: o projekcie, drzewo plików z rolami, punkty wejścia, framework, kolejność czytania, spis notatek z celem każdej, spis plików wyniku, pokrycie (czego brakuje), data wygenerowania. |
 | W3 | Powstają agregaty liczone kodem z notatek: `dane.md`, `bledy.md`, `ustawienia.md`, `slowniczek.md`. |
-| W4 | Dla robota z frameworkiem powstają osobno `przebieg_frameworku.md` (życie jednego uruchomienia) i `przebieg_transakcji.md` (droga jednej transakcji), każdy z diagramem Mermaid. Dla robota bez frameworka powstaje jeden `przebieg.md`, bez wyznaczania transakcji. |
+| W4 | Dla robota z frameworkiem powstają osobno `przebieg_frameworku.md` (życie jednego uruchomienia) i `przebieg_transakcji.md` (droga jednej transakcji), każdy z danymi do diagramu: sekcja `Przejścia` - graf jako lista krawędzi `- <z> -> <do> - <rodzaj> - <warunek>` (węzły: numery etapów albo kroków oraz `start` i `koniec`; rodzaj: zwykłe, warunek, wyjątek, ponowienie, pętla; rozgałęzienia i złączenia jako kilka krawędzi z jednego albo do jednego węzła). Samych diagramów (np. Mermaid) nie generujemy - z listy krawędzi kod albo inne narzędzie zrobi później dowolny diagram (decyzja użytkownika w kroku 45). Dla robota bez frameworka powstaje jeden `przebieg.md`, bez wyznaczania transakcji. |
 | W5 | Powstaje `przeglad.md` - krótka synteza (co robot robi, przepływ od początku do końca, najważniejsze ryzyka) z odsyłaczami do notatek. Czy zostaje na stałe, rozstrzyga test zestawów w kroku 51. |
 | W6 | Powstaje `pytania_kontrolne.md` - pytania do zadania przyszłemu modelowi, wygenerowane **z kodu, nie z notatek**, każde z podpowiedzią dla człowieka, gdzie w kodzie jest odpowiedź (plik:linia). Człowiek sprawdza odpowiedzi kilocode i ocenia, czy wiedza w notatkach wystarcza. |
 | W7 | Prompt zespołu dla przyszłego modelu jest utrzymywany przez zespół w warstwie zespołu i kopiowany do wyników. Mówi modelowi, że opisuje robota i odpowiada na pytania wyłącznie na podstawie notatek i mapy, cytuje plik i linię z notatek, a czego w nich nie ma - tego nie wie. |
@@ -126,7 +126,7 @@ decodagents/                     repo
     dependencies.py  graf zależności, kolejność czytania, zasięgi
     chunks.py        podział długich plików i scalanie notatek kawałków
     aggregates.py    dane, bledy, ustawienia, slowniczek
-    flows.py         szkielety przebiegów i diagram frameworka (kod)
+    flows.py         szkielety przebiegów i przejścia między etapami frameworka (kod)
     index.py         index.md
     state.py  context.py  graph.py
     agents/
@@ -200,8 +200,8 @@ Składnia linii czytanych przez kod (`- Czyta:`, `- Zapisuje:`, `- System:`, ust
 | `recenzja.md` | reviewer | lista uwag `- [sekcja] opis` albo `Brak uwag.` |
 | `index.md` | kod | sekcje z W2 |
 | `dane.md`, `bledy.md`, `ustawienia.md`, `slowniczek.md` | kod | tabele z odsyłaczami do notatek |
-| `przebieg_frameworku.md` | kod (szkielet, diagram) + flow_writer (opisy etapów) | etapy z cyklu życia, kod podpięty w każdym etapie, systemy, zasady ponawiania |
-| `przebieg_transakcji.md` | kod (szkielet) + flow_writer (kroki, diagram) | struktura transakcji, kroki, decyzje, błąd biznesowy a techniczny, stany końcowe |
+| `przebieg_frameworku.md` | kod (szkielet, przejścia) + flow_writer (opisy etapów) | etapy z cyklu życia, kod podpięty w każdym etapie, systemy, zasady ponawiania |
+| `przebieg_transakcji.md` | kod (szkielet) + flow_writer (kroki, przejścia) | struktura transakcji, kroki, decyzje, błąd biznesowy a techniczny, stany końcowe |
 | `przebieg.md` | kod (szkielet) + flow_writer | robot bez frameworka |
 | `przeglad.md` | overview_writer | z odsyłaczami do notatek; przy sprzeczności wygrywa notatka |
 | `pytania_kontrolne.md` | kod + examiner | grupy: przebieg, transakcja, dane, błędy, ustawienia, systemy, pliki; przy każdym pytaniu „Gdzie w kodzie: plik:linia” |
@@ -334,7 +334,7 @@ Sekcje dochodzą w krokach, które ich potrzebują. Ceny w `pricing` to zera do 
 |---|---|---|
 | O1 | Wynik testu zespołu z kilocode na samych notatkach z indeksem (bez `final.md`) - może zmienić priorytet poziomu 2. | przed krokiem 49 |
 | O2 | Nazwa pliku z promptem w wynikach (`AGENTS.md` czy inna) - sprawdzić, co kilocode wczytuje automatycznie w otwartym katalogu. | krok 44 |
-| O3 | Diagram transakcji: model pisze Mermaid, kod sprawdza składnię - czy to wystarczy, czy upraszczamy do listy kroków bez diagramu. | krok 47 `[zgoda]` |
+| O3 | ~~Diagram transakcji: model pisze Mermaid~~ - zamknięta w kroku 45 decyzją użytkownika: bez diagramów, model pisze graf transakcji jako listę krawędzi (`- <z> -> <do> - <rodzaj> - <warunek>`, z `start` i `koniec`); kod sprawdza: numery istnieją w Krokach, dokładnie jedno wyjście ze `start`, każdy krok ma wyjście. Rozważone i odrzucone: DOT (potrzebny parser), JSON (reguła 7), BPMN XML (rozwlekły). | krok 47 `[zgoda]` |
 | O4 | Agent egzaminator czyta kod ponownie (koszt: jedno wywołanie na plik) - domyślnie włączony, do oceny po kroku 50. | krok 50 |
 | O5 | `@dataclass` zamiast Pydantic (U19). | krok 21 |
 | O6 | Treść `zespol/wiedza/frameworki/roboforge.md` - inżynier pisze szkic z kodu roboforge, użytkownik zatwierdza. | krok 15 |

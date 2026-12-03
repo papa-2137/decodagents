@@ -17,7 +17,7 @@ Struktury w pamięci (szablon, wpisy wyciągane z notatek, mapa projektu, plan p
 | `bledy.md` | `bledy.md` | kod (z błędów w notatkach) |
 | `ustawienia.md` | `ustawienia.md` | kod (z ustawień w notatkach) |
 | `slowniczek.md` | `slowniczek.md` | kod (z terminów w notatkach) |
-| `przebieg_frameworku.md` | `przebieg_frameworku.md` | diagram i etapy: kod; opisy: flow_writer |
+| `przebieg_frameworku.md` | `przebieg_frameworku.md` | etapy i przejścia: kod; opisy: flow_writer |
 | `przebieg_transakcji.md` | `przebieg_transakcji.md` | pliki i błędy w zasięgu: kod; reszta: flow_writer |
 | `przebieg.md` | `przebieg.md` (robot bez frameworka) | kolejność uruchamiania i błędy: kod; przebieg: flow_writer |
 | `przeglad.md` | `przeglad.md` | nagłówek: kod; sekcje: overview_writer |
@@ -68,6 +68,10 @@ Kod buduje z nich kontrolę formy (`formats.check_form`) i wpisy, a model dostaj
 | `wartości <pole>: a, b, c` | dozwolone wartości pola |
 
 Pola we wzorze: `<nazwa>` - dowolny tekst, `<nazwa:liczba>` - same cyfry, `<nazwa:lista>` - lista według `wzór elementu listy`. Nazwy pól to identyfikatory bez polskich znaków (np. `pewnosc`) i są nazwami pól wpisów (`NoteEntry.fields`). Reszta wzoru to tekst dosłowny.
+
+### Przejścia (dane do diagramów)
+
+Diagramów (np. Mermaid) nie generujemy. Przebiegi (`przebieg_frameworku.md`, `przebieg_transakcji.md`) mają sekcję `Przejścia`: graf jako lista krawędzi `- <z> -> <do> - <rodzaj> - <warunek>`. Węzły to numery etapów albo kroków z tego samego pliku oraz `start` i `koniec`; rodzaj: `zwykłe`, `warunek`, `wyjątek`, `ponowienie`, `pętla`. Rozgałęzienie to kilka krawędzi z jednego węzła, złączenie - kilka krawędzi do jednego węzła. Z takiej listy kod albo inne narzędzie zrobi później dowolny diagram (decyzja z kroku 45).
 
 ## Notatka - skrót składni (źródłem prawdy są wzory w `notatka.md`)
 

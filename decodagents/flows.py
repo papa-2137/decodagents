@@ -1,7 +1,7 @@
 """Szkielety przebiegów: część opisu przebiegu, którą zna kod (U12, W4).
 
-Istnieje, bo etapy frameworka, podpięty kod, zasięgi plików, błędy i diagram frameworka
-wynikają z mapy, notatek i pliku wiedzy frameworka - kod składa je zawsze poprawnie
+Istnieje, bo etapy frameworka, podpięty kod, zasięgi plików, błędy i przejścia między
+etapami frameworka wynikają z mapy, notatek i pliku wiedzy frameworka - kod składa je zawsze poprawnie
 i powtarzalnie, a model (kroki 46-47) dopisuje tylko opisy w sekcjach bez `pisze: kod`.
 Robot z frameworkiem dostaje szkielety `przebieg_frameworku.md` i `przebieg_transakcji.md`,
 robot bez frameworka - `przebieg.md`. Szkielety leżą w `_robocze/szkielety/`, bo sekcje
@@ -69,37 +69,37 @@ def life_cycle(
 
 # --- Przebieg frameworka ---
 
-def framework_diagram(
+def framework_transitions(
     stages: list[dict[str, str]],
     point_scopes: dict[str, str],
-    implemented: set[str],
-) -> list[str]:
-    """Zwraca linie diagramu Mermaid etapów frameworka (w bloku `mermaid`).
+) -> list[dict[str, str]]:
+    """Zwraca graf przebiegu frameworka jako listę krawędzi (pola `z`, `do`, `rodzaj`, `warunek`) - dane do późniejszego diagramu.
 
-    Po co: obraz jednego uruchomienia zawsze zgodny z plikiem wiedzy frameworka i mapą.
+    Po co: przebieg jednego uruchomienia jako graf zawsze zgodny z plikiem wiedzy frameworka;
+    rysuje go inne narzędzie (decyzja użytkownika w kroku 45 - bez diagramów w wynikach).
 
-    Uwaga: etapy o zakresie `błąd` są poza główną ścieżką - wchodzi się do nich z etapów
-    transakcji przy wyjątku; etap transakcji ma pętlę „następna transakcja”. Etap bez kodu
-    robota ma dopisek w etykiecie.
+    Uwaga: `start` prowadzi do pierwszego etapu, ostatni etap do `koniec`. Etapy o zakresie
+    `błąd` są poza główną ścieżką - wchodzi się do nich z etapów transakcji przy wyjątku i wraca
+    z nich (ponowienie albo następna transakcja); etap transakcji ma pętlę „następna transakcja”,
+    a do kolejnego etapu przechodzi po ostatniej transakcji.
     """
-    lines = ["```mermaid", "flowchart TD"]
-    for stage in stages:
-        label = f"{stage['nr']}. {stage['etap']}<br/>{stage['punkt']}".replace('"', "'")
-        if stage["punkt"] not in implemented:
-            label += "<br/>(brak kodu robota)"
-        lines.append(f'    E{stage["nr"]}["{label}"]')
     main = [stage for stage in stages if point_scopes.get(stage["punkt"]) != "błąd"]
     errors = [stage for stage in stages if point_scopes.get(stage["punkt"]) == "błąd"]
+    if not main:
+        return []
+    transitions = [{"z": "start", "do": main[0]["nr"], "rodzaj": "zwykłe", "warunek": "uruchomienie robota"}]
     for current, following in zip(main, main[1:]):
-        lines.append(f"    E{current['nr']} --> E{following['nr']}")
+        in_transaction = point_scopes.get(current["punkt"]) == "transakcja"
+        condition = "po ostatniej transakcji" if in_transaction else "kolejny etap"
+        transitions.append({"z": current["nr"], "do": following["nr"], "rodzaj": "zwykłe", "warunek": condition})
     for stage in main:
         if point_scopes.get(stage["punkt"]) == "transakcja":
-            lines.append(f"    E{stage['nr']} -->|następna transakcja| E{stage['nr']}")
+            transitions.append({"z": stage["nr"], "do": stage["nr"], "rodzaj": "pętla", "warunek": "następna transakcja"})
             for error in errors:
-                lines.append(f"    E{stage['nr']} -.->|wyjątek| E{error['nr']}")
-                lines.append(f"    E{error['nr']} -.->|ponowienie albo następna transakcja| E{stage['nr']}")
-    lines.append("```")
-    return lines
+                transitions.append({"z": stage["nr"], "do": error["nr"], "rodzaj": "wyjątek", "warunek": "wyjątek w transakcji"})
+                transitions.append({"z": error["nr"], "do": stage["nr"], "rodzaj": "ponowienie", "warunek": "ponowienie albo następna transakcja"})
+    transitions.append({"z": main[-1]["nr"], "do": "koniec", "rodzaj": "zwykłe", "warunek": "koniec uruchomienia"})
+    return transitions
 
 
 def framework_flow_markdown(
@@ -111,7 +111,7 @@ def framework_flow_markdown(
     flow_template: _model.Template,
     generated: str,
 ) -> str:
-    """Składa szkielet `przebieg_frameworku.md`: diagram i etapy z kodem robota i systemami; sekcje modelu puste.
+    """Składa szkielet `przebieg_frameworku.md`: etapy z kodem robota i systemami oraz przejścia między etapami; sekcje modelu puste.
 
     Uwaga: kod etapu to punkty frameworka mapy o nazwie punktu etapu (plik:linia z odsyłaczem
     do notatki); systemy etapu - z notatek plików, których używa metoda punktu (`Hook.uses`).
@@ -127,8 +127,9 @@ def framework_flow_markdown(
         lines.append(_formats.fill_line(section, stage))
         lines.append(_formats.fill_line(section, {"kod": code}, 0, sub=True))
         lines.append(_formats.fill_line(section, {"systemy": ", ".join(systems) or _NO_VALUE}, 1, sub=True))
-    implemented = {hook.point for hook in project_map.hooks}
-    bodies = {"diagram": framework_diagram(stages, point_scopes, implemented), "etapy": lines}
+    transitions_section = _formats.section_by_lines(flow_template, "przejscia")
+    transitions = [_formats.fill_line(transitions_section, item) for item in framework_transitions(stages, point_scopes)]
+    bodies = {"etapy": lines, "przejscia": transitions}
     head = {"robot": project_map.name, "framework": project_map.framework, "data": generated}
     text = _formats.render_document(flow_template, head, bodies)
     return text
