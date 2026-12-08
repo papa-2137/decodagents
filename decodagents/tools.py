@@ -1,4 +1,4 @@
-"""Funkcje bezstanowe: odczyt obcych plików, numerowanie linii, maskowanie sekretów, podział Markdown na sekcje, usuwanie komentarzy dla dewelopera, bezpieczna ścieżka.
+"""Funkcje bezstanowe: odczyt obcych plików, numerowanie i liczenie linii, maskowanie sekretów, podział Markdown na sekcje, usuwanie komentarzy dla dewelopera, bezpieczna ścieżka, dopasowanie ścieżki do wzorców nazw.
 
 Istnieje, bo roboty piszą ludzie na Windows: pliki są w UTF-8 z BOM i bez, w cp1250, czasem w UTF-16.
 Jedno miejsce odczytu sprawia, że problem kodowań nie wraca w każdym module, a obcy plik nigdy nie przerywa
@@ -9,6 +9,7 @@ jest klasą-feature w swoim module.
 """
 
 import codecs
+import fnmatch
 import os
 import re
 
@@ -76,7 +77,25 @@ def read_text_safe(
     return file_text
 
 
-# --- Numerowanie ---
+# --- Numerowanie i liczenie linii ---
+
+def _split_lines(
+    text_to_split: str,
+) -> list[str]:
+    """Dzieli tekst na linie; końcowy znak nowej linii nie daje pustej linii na końcu.
+
+    Po co: numerowanie i liczenie linii muszą zgadzać się co do tego, ile linii ma plik,
+    więc korzystają z jednego podziału.
+    """
+    # Podział tekstu na linie.
+    text_lines_lst = text_to_split.split("\n")
+
+    # Tekst zakończony znakiem nowej linii daje po podziale pustą linię na końcu; usuwamy ją, bo nie jest linią pliku.
+    if text_lines_lst and text_lines_lst[-1] == "":
+        text_lines_lst = text_lines_lst[:-1]
+
+    return text_lines_lst
+
 
 def number_lines(
     text_to_number: str,
@@ -90,12 +109,8 @@ def number_lines(
     Uwaga: numery są wyrównane do prawej do szerokości największego numeru; końcowy znak
     nowej linii nie daje pustej, numerowanej linii.
     """
-    # Podział tekstu na linie.
-    text_lines_lst = text_to_number.split("\n")
-
-    # Tekst zakończony znakiem nowej linii daje po podziale pustą linię na końcu; usuwamy ją, żeby nie dostała numeru.
-    if text_lines_lst and text_lines_lst[-1] == "":
-        text_lines_lst = text_lines_lst[:-1]
+    # Podział tekstu na linie (bez pustej linii po końcowym znaku nowej linii, żeby nie dostała numeru).
+    text_lines_lst = _split_lines(text_to_number)
 
     # Obliczenie szerokości największego numeru (do wyrównania do prawej) i zbudowanie tekstu z numerami.
     number_width = len(str(first_line_number + max(len(text_lines_lst) - 1, 0)))
@@ -104,6 +119,21 @@ def number_lines(
         for line_offset, line_text in enumerate(text_lines_lst)
     )
     return numbered_text
+
+
+def count_lines(
+    text_to_count: str,
+) -> int:
+    """Zwraca liczbę linii tekstu tak, jak liczy je `number_lines`: pusty tekst ma 0 linii, końcowy znak nowej linii nie dodaje linii.
+
+    Po co: skaner zapisuje w mapie projektu liczbę linii każdego pliku z notatką, a numery linii
+    w notatkach i kontrola linii opierają się na tym samym liczeniu.
+    """
+    # Liczba linii z tego samego podziału, którego używa numerowanie.
+    text_lines_lst = _split_lines(text_to_count)
+    line_count = len(text_lines_lst)
+
+    return line_count
 
 
 # --- Sekrety ---
@@ -256,3 +286,36 @@ def safe_join(
         raise ValueError(f"Ścieżka wychodzi poza katalog {root_absolute}: {relative_path}")
 
     return joined_path
+
+
+# --- Wzorce nazw ---
+
+def matches_any_pattern(
+    relative_path: str,
+    patterns_lst: list[str],
+) -> bool:
+    """Mówi, czy ścieżka względna (z `/`) pasuje do któregoś ze wzorców `fnmatch`, bez rozróżniania wielkości liter.
+
+    Po co: jedna reguła dopasowania dla wszystkich wzorców z `config.yaml` (`scan.ignore`, `scan.roles`,
+    `scan.secret_files`), więc zespół wie, jak je pisać.
+
+    Uwaga: wzorzec bez `/` porównujemy z samą nazwą pliku (ostatnim członem ścieżki), wzorzec z `/`
+    z całą ścieżką. W `fnmatch` gwiazdka pasuje także do `/`, więc `docs/*` obejmuje też `docs/a/b.md`.
+    """
+    # Ścieżka i jej ostatni człon (nazwa pliku lub katalogu) małymi literami.
+    path_lower = relative_path.lower()
+    name_lower = path_lower.rsplit("/", 1)[-1]
+
+    # Szukamy pierwszego wzorca, który pasuje: wzorzec ze znakiem `/` porównujemy z całą ścieżką, pozostałe z nazwą.
+    is_matching = False
+    for pattern_text in patterns_lst:
+        # Porównywany tekst zależy od tego, czy wzorzec zawiera `/`.
+        pattern_lower = pattern_text.lower()
+        compared_text = path_lower if "/" in pattern_lower else name_lower
+
+        # Pierwsze dopasowanie kończy szukanie.
+        if fnmatch.fnmatchcase(compared_text, pattern_lower):
+            is_matching = True
+            break
+
+    return is_matching

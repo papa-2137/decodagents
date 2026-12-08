@@ -1,4 +1,4 @@
-"""Testy funkcji bezstanowych: odczyt obcych plików, numerowanie, maskowanie sekretów, podział Markdown na sekcje, bezpieczna ścieżka."""
+"""Testy funkcji bezstanowych: odczyt obcych plików, numerowanie i liczenie linii, maskowanie sekretów, podział Markdown na sekcje, bezpieczna ścieżka, dopasowanie do wzorców nazw."""
 
 import codecs
 import os
@@ -84,7 +84,7 @@ def test_missing_file_raises_os_error(
         _tools.read_text_safe(missing_file_path)
 
 
-# --- Numerowanie ---
+# --- Numerowanie i liczenie linii ---
 
 def test_number_lines_from_one() -> None:
     """Numery od 1, wyrównane do szerokości największego numeru; końcowy znak nowej linii nie daje pustej linii."""
@@ -105,6 +105,32 @@ def test_number_lines_of_chunk_keeps_file_numbers() -> None:
 
     # Sprawdzenie, czy numery to 98, 99 i 100, wyrównane do szerokości trzech cyfr.
     assert numbered_text == " 98 | a\n 99 | \n100 | b"
+
+
+@pytest.mark.parametrize(
+    "source_text, expected_line_count",
+    [
+        ("", 0),
+        ("a", 1),
+        ("a\n", 1),
+        ("a\n\nb\n", 3),
+        ("\n", 1),
+        ("a\n\n", 2),
+    ],
+    ids=["pusty", "bez końcowego znaku nowej linii", "z końcowym znakiem nowej linii", "pusta linia w środku", "sama nowa linia", "pusta linia na końcu"],
+)
+def test_count_lines_matches_number_lines(
+    source_text: str,
+    expected_line_count: int,
+) -> None:
+    """Liczba linii zgadza się z tym, ile linii numeruje `number_lines`; końcowy znak nowej linii nie dodaje linii."""
+    # Liczba linii tekstu i liczba linii po ponumerowaniu tego samego tekstu (pusty tekst nie ma linii do numerowania).
+    line_count = _tools.count_lines(source_text)
+    numbered_line_count = len(_tools.number_lines(source_text).split("\n")) if source_text else 0
+
+    # Sprawdzenie obu liczb z oczekiwaną.
+    assert line_count == expected_line_count
+    assert numbered_line_count == expected_line_count
 
 
 # --- Sekrety ---
@@ -279,3 +305,34 @@ def test_safe_join_refuses_absolute_path(
     # Ścieżka bezwzględna musi zostać odrzucona błędem ValueError.
     with pytest.raises(ValueError):
         _tools.safe_join(results_root, absolute_path)
+
+
+# --- Wzorce nazw ---
+
+@pytest.mark.parametrize(
+    "relative_path, patterns_lst, expected_is_matching",
+    [
+        ("main.py", ["*.py"], True),
+        ("src/modul/main.py", ["*.py"], True),
+        ("src/Modul.PY", ["*.py"], True),
+        ("src/venv", ["venv"], True),
+        ("src/venv2", ["venv"], False),
+        ("docs/a/b.md", ["docs/*"], True),
+        ("src/docs/a.md", ["docs/*"], False),
+        ("main.py", ["*.md", "*.py"], True),
+        ("main.py", [], False),
+    ],
+    ids=["rozszerzenie", "nazwa w podkatalogu", "wielkość liter", "nazwa katalogu", "inna nazwa katalogu", "wzorzec ze ścieżką",
+         "wzorzec ze ścieżką nie pasuje głębiej", "drugi wzorzec", "brak wzorców"],
+)
+def test_matches_any_pattern(
+    relative_path: str,
+    patterns_lst: list[str],
+    expected_is_matching: bool,
+) -> None:
+    """Wzorzec bez `/` pasuje do nazwy pliku w dowolnym podkatalogu, wzorzec z `/` do całej ścieżki; wielkość liter nie ma znaczenia."""
+    # Dopasowanie ścieżki do wzorców.
+    is_matching = _tools.matches_any_pattern(relative_path, patterns_lst)
+
+    # Sprawdzenie wyniku.
+    assert is_matching is expected_is_matching
