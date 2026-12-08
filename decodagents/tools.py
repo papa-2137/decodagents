@@ -1,4 +1,4 @@
-"""Funkcje bezstanowe: odczyt obcych plików, numerowanie linii, maskowanie sekretów, bezpieczna ścieżka.
+"""Funkcje bezstanowe: odczyt obcych plików, numerowanie linii, maskowanie sekretów, podział Markdown na sekcje, bezpieczna ścieżka.
 
 Istnieje, bo roboty piszą ludzie na Windows: pliki są w UTF-8 z BOM i bez, w cp1250, czasem w UTF-16.
 Jedno miejsce odczytu sprawia, że problem kodowań nie wraca w każdym module, a obcy plik nigdy nie przerywa
@@ -163,6 +163,43 @@ def mask_secrets(
     # Złożenie linii z powrotem w jeden tekst.
     masked_text = "\n".join(text_lines_lst)
     return masked_text
+
+
+# --- Markdown ---
+
+def find_sections(
+    markdown_lines_lst: list[str],
+) -> list[tuple[str, int, int]]:
+    """Znajduje w liniach dokumentu Markdown sekcje `## nazwa` i zwraca listę trójek (nazwa, numer linii nagłówka, numer linii za końcem sekcji).
+
+    Po co: kontrola nagłówków, wycinanie sekcji i uzupełnianie pustych sekcji pracują na tych samych
+    sekcjach, podzielonych w jeden sposób.
+
+    Uwaga: numery to indeksy na liście linii (od zera). Sekcja kończy się przed następnym nagłówkiem `## `
+    albo na końcu dokumentu, więc jej treść to linie od numeru nagłówka plus jeden do numeru końca (bez niego).
+    Nagłówki `### ` i niższe należą do sekcji. Linia `## ` wewnątrz bloku kodu (między liniami zaczynającymi
+    się od ```) nie zaczyna sekcji. Tekst przed pierwszą sekcją nie należy do żadnej sekcji.
+    """
+    # Nazwy sekcji i numery linii ich nagłówków; stan "w bloku kodu" zmienia każda linia zaczynająca się od trzech grawisów.
+    section_names_lst = []
+    heading_indexes_lst = []
+    inside_code_block = False
+
+    # Przejście po liniach dokumentu w poszukiwaniu nagłówków `## ` poza blokami kodu.
+    for line_index, markdown_line in enumerate(markdown_lines_lst):
+        # Linia otwierająca albo zamykająca blok kodu zmienia stan.
+        if markdown_line.startswith("```"):
+            inside_code_block = not inside_code_block
+
+        # Nagłówek sekcji poza blokiem kodu: zapamiętanie nazwy bez spacji na brzegach i numeru linii.
+        if not inside_code_block and markdown_line.startswith("## "):
+            section_names_lst.append(markdown_line[3:].strip())
+            heading_indexes_lst.append(line_index)
+
+    # Koniec każdej sekcji to początek następnej, a ostatniej - koniec dokumentu.
+    end_indexes_lst = heading_indexes_lst[1:] + [len(markdown_lines_lst)]
+    sections_lst = list(zip(section_names_lst, heading_indexes_lst, end_indexes_lst))
+    return sections_lst
 
 
 # --- Ścieżki ---

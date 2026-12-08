@@ -1,0 +1,365 @@
+"""Testy `decodagents/formats.py`: wczytanie szablonu, wymagalność sekcji, kontrola nagłówków, wycinanie i uzupełnianie sekcji."""
+
+import os
+
+import pytest
+
+import decodagents.formats as _formats
+
+
+SAMPLE_TEMPLATE_TEXT = """# Szablon: notatka pliku
+
+Opis szablonu dla ludzi. Nagłówek pliku pisze kod.
+
+## Cel
+<!-- wymagane: Jedno zdanie o celu pliku. -->
+
+## Funkcje
+<!-- wymagane dla: kod, skrypt
+Lista funkcji pliku. -->
+
+## Dane
+<!-- opcjonalne: Dane, z których plik korzysta. -->
+
+## Braki wiedzy
+<!-- wymagane: Czego nie da się ustalić z kodu; gdy niczego, wpisz "Brak." -->
+"""
+
+
+# --- Wczytanie szablonu ---
+
+def make_template(
+    tmp_path,
+    template_text: str = SAMPLE_TEMPLATE_TEXT,
+) -> _formats.Template:
+    """Zapisuje szablon w `tmp_path` pod nazwą `notatka_pliku.md`, wczytuje go i zwraca obiekt `Template`."""
+    # Ustalenie ścieżki szablonu w katalogu tymczasowym.
+    template_path = os.path.join(str(tmp_path), "notatka_pliku.md")
+
+    # Tekst szablonu zapisujemy jako UTF-8, tak jak pliki w `formaty/`.
+    with open(template_path, "w", encoding="utf-8") as template_file:
+        template_file.write(template_text)
+
+    # Wczytanie szablonu: od tego momentu obiekt zna sekcje.
+    template = _formats.Template(template_path)
+    template.load()
+
+    return template
+
+
+def test_load_reads_sections_in_template_order(tmp_path):
+    """Sekcje trafiają do słownika w kolejności z pliku razem z wymagalnością i rolami, a nazwa szablonu to nazwa pliku."""
+    # Wczytanie przykładowego szablonu z czterema sekcjami.
+    template = make_template(tmp_path)
+
+    # Sprawdzenie kolejności sekcji, ich wymagalności i ról oraz nazwy szablonu.
+    functions_section_dic = template.sections_dic["Funkcje"]
+    data_section_dic = template.sections_dic["Dane"]
+    assert list(template.sections_dic) == ["Cel", "Funkcje", "Dane", "Braki wiedzy"]
+    assert functions_section_dic == {"requirement": "wymagane", "roles_lst": ["kod", "skrypt"]}
+    assert data_section_dic == {"requirement": "opcjonalne", "roles_lst": []}
+    assert template.template_name == "notatka_pliku"
+
+
+def test_load_refuses_missing_file(tmp_path):
+    """Brak pliku szablonu kończy się błędem `FormatError` z nazwą szablonu."""
+    # Szablon wskazuje plik, którego nie ma w katalogu tymczasowym.
+    missing_path = os.path.join(str(tmp_path), "brak.md")
+    template = _formats.Template(missing_path)
+
+    # Wczytanie musi się skończyć błędem z nazwą szablonu.
+    with pytest.raises(_formats.FormatError, match="Nie można wczytać szablonu brak"):
+        template.load()
+
+
+@pytest.mark.parametrize(
+    "template_text, expected_message_part",
+    [
+        ("Sam opis bez sekcji.\n", "brak sekcji"),
+        ("## Cel\nTreść bez komentarza.\n", "brak komentarza z wymagalnością"),
+        ("## Cel\n<!-- może: coś -->\n", "nieznana wymagalność"),
+        ("## Cel\n<!-- wymagane dla: -->\n", "po `wymagane dla:` brak roli"),
+        ("## Cel\n<!-- wymagane -->\n\n## Cel\n<!-- wymagane -->\n", "występuje dwa razy"),
+    ],
+    ids=["bez sekcji", "bez komentarza", "nieznana wymagalność", "wymagane dla bez roli", "powtórzona sekcja"],
+)
+def test_load_refuses_invalid_template(
+    tmp_path,
+    template_text: str,
+    expected_message_part: str,
+) -> None:
+    """Zły szablon (bez sekcji, bez komentarza, z nieznaną wymagalnością, z powtórzoną sekcją) kończy się błędem `FormatError`."""
+    # Ścieżka błędnego szablonu w katalogu tymczasowym.
+    template_path = os.path.join(str(tmp_path), "zly.md")
+
+    # Zapis błędnego szablonu do pliku.
+    with open(template_path, "w", encoding="utf-8") as template_file:
+        template_file.write(template_text)
+
+    # Utworzenie obiektu bez wczytywania, bo wczytanie ma się skończyć błędem.
+    template = _formats.Template(template_path)
+
+    # Wczytanie musi się skończyć błędem z opisem usterki.
+    with pytest.raises(_formats.FormatError, match=expected_message_part):
+        template.load()
+
+
+# --- Sekcje wymagane ---
+
+@pytest.mark.parametrize(
+    "role, expected_names_lst",
+    [
+        ("kod", ["Cel", "Funkcje", "Braki wiedzy"]),
+        ("skrypt", ["Cel", "Funkcje", "Braki wiedzy"]),
+        ("konfiguracja", ["Cel", "Braki wiedzy"]),
+    ],
+    ids=["kod", "skrypt", "konfiguracja"],
+)
+def test_required_sections_depend_on_role(
+    tmp_path,
+    role: str,
+    expected_names_lst: list[str],
+) -> None:
+    """Sekcja `wymagane dla: kod, skrypt` jest wymagana tylko dla tych ról, a `opcjonalne` nigdy."""
+    # Wczytanie szablonu i pytanie o sekcje wymagane dla roli.
+    template = make_template(tmp_path)
+    required_names_lst = template.required_sections(role)
+
+    # Sprawdzenie nazw w kolejności szablonu.
+    assert required_names_lst == expected_names_lst
+
+
+# --- Kontrola nagłówków ---
+
+@pytest.mark.parametrize(
+    "line_ending",
+    ["\n", "\r\n"],
+    ids=["LF", "CRLF"],
+)
+def test_check_headings_accepts_correct_document(
+    tmp_path,
+    line_ending: str,
+) -> None:
+    """Dokument z wymaganymi sekcjami w kolejności szablonu (bez opcjonalnej) nie ma problemów, także z końcami linii Windows."""
+    # Poprawny dokument bez sekcji opcjonalnej `Dane`, z nagłówkiem pisanym przez kod.
+    document_text = "# plik.py\n\n## Cel\nPobiera dane z API.\n\n## Funkcje\n- `pobierz()`\n\n## Braki wiedzy\nBrak.\n"
+    document_text = document_text.replace("\n", line_ending)
+
+    # Kontrola nagłówków dla pliku z kodem.
+    template = make_template(tmp_path)
+    problems_lst = template.check_headings(document_text, "kod")
+
+    # Dobra forma oznacza pustą listę problemów.
+    assert problems_lst == []
+
+
+@pytest.mark.parametrize(
+    "role, expected_problems_lst",
+    [
+        ("kod", ["Brak wymaganej sekcji `## Funkcje`."]),
+        ("konfiguracja", []),
+    ],
+    ids=["kod", "konfiguracja"],
+)
+def test_check_headings_requires_sections_by_role(
+    tmp_path,
+    role: str,
+    expected_problems_lst: list[str],
+) -> None:
+    """Brak sekcji `Funkcje` jest problemem dla kodu, ale nie dla roli, której ta sekcja nie dotyczy."""
+    # Dokument bez sekcji `Funkcje` i bez opcjonalnej `Dane`.
+    document_text = "## Cel\nOpis.\n\n## Braki wiedzy\nBrak.\n"
+
+    # Kontrola nagłówków dla danej roli.
+    template = make_template(tmp_path)
+    problems_lst = template.check_headings(document_text, role)
+
+    # Problem zgłasza się tylko tam, gdzie sekcja jest wymagana.
+    assert problems_lst == expected_problems_lst
+
+
+def test_check_headings_reports_section_outside_template_and_repeated(tmp_path):
+    """Sekcja spoza szablonu i sekcja powtórzona są zgłaszane osobnymi problemami."""
+    # Dokument z obcą sekcją `Historia` i dwiema sekcjami `Cel`.
+    document_text = "## Cel\nA\n\n## Historia\nB\n\n## Cel\nC\n\n## Funkcje\nD\n\n## Braki wiedzy\nBrak.\n"
+
+    # Kontrola nagłówków dla pliku z kodem.
+    template = make_template(tmp_path)
+    problems_lst = template.check_headings(document_text, "kod")
+
+    # Oba problemy w kolejności pierwszego wystąpienia nazw.
+    assert problems_lst == ["Sekcja `## Cel` występuje 2 razy.", "Sekcja spoza szablonu: `## Historia`."]
+
+
+def test_check_headings_reports_wrong_order(tmp_path):
+    """Sekcje w innej kolejności niż w szablonie dają problem z pełną oczekiwaną kolejnością."""
+    # Dokument, w którym `Funkcje` stoją przed `Cel`.
+    document_text = "## Funkcje\nA\n\n## Cel\nB\n\n## Braki wiedzy\nBrak.\n"
+
+    # Kontrola nagłówków dla pliku z kodem.
+    template = make_template(tmp_path)
+    problems_lst = template.check_headings(document_text, "kod")
+
+    # Jedyny problem to kolejność, z listą w kolejności szablonu.
+    assert problems_lst == ["Zła kolejność sekcji. Oczekiwana kolejność: Cel, Funkcje, Dane, Braki wiedzy."]
+
+
+@pytest.mark.parametrize(
+    "goal_body, expected_problems_lst",
+    [
+        ("", ["Wymagana sekcja `## Cel` jest pusta."]),
+        ("<!-- wymagane: Jedno zdanie o celu pliku. -->\n", ["Wymagana sekcja `## Cel` jest pusta."]),
+        ("Brak.\n", []),
+    ],
+    ids=["bez treści", "sam komentarz", "słowo Brak"],
+)
+def test_check_headings_reports_empty_required_section(
+    tmp_path,
+    goal_body: str,
+    expected_problems_lst: list[str],
+) -> None:
+    """Wymagana sekcja bez treści (także z samym komentarzem) jest problemem, a `Brak.` jest już treścią."""
+    # Dokument, w którym zmienia się tylko treść wymaganej sekcji `Cel`.
+    document_text = "## Cel\n" + goal_body + "\n## Funkcje\nA\n\n## Braki wiedzy\nBrak.\n"
+
+    # Kontrola nagłówków dla pliku z kodem.
+    template = make_template(tmp_path)
+    problems_lst = template.check_headings(document_text, "kod")
+
+    # Pusta sekcja wymagana daje problem, słowo `Brak.` nie.
+    assert problems_lst == expected_problems_lst
+
+
+def test_check_headings_ignores_empty_optional_section(tmp_path):
+    """Pusta sekcja opcjonalna nie jest problemem - uzupełnia ją `fill_empty_sections`."""
+    # Dokument z pustą sekcją opcjonalną `Dane`.
+    document_text = "## Cel\nA\n\n## Funkcje\nB\n\n## Dane\n\n## Braki wiedzy\nBrak.\n"
+
+    # Kontrola nagłówków dla pliku z kodem.
+    template = make_template(tmp_path)
+    problems_lst = template.check_headings(document_text, "kod")
+
+    # Pusta sekcja opcjonalna nie daje problemu.
+    assert problems_lst == []
+
+
+def test_check_headings_reports_document_without_sections(tmp_path):
+    """Dokument bez żadnego nagłówka `## ` dostaje problem ogólny i listę brakujących sekcji wymaganych."""
+    # Dokument będący samym zdaniem, bez sekcji.
+    document_text = "Samo zdanie bez sekcji.\n"
+
+    # Kontrola nagłówków dla pliku z kodem.
+    template = make_template(tmp_path)
+    problems_lst = template.check_headings(document_text, "kod")
+
+    # Pierwszy problem jest ogólny, potem po jednym na każdą brakującą sekcję wymaganą.
+    assert problems_lst[0] == "Dokument nie ma żadnej sekcji `## `."
+    assert problems_lst[1:] == [
+        "Brak wymaganej sekcji `## Cel`.",
+        "Brak wymaganej sekcji `## Funkcje`.",
+        "Brak wymaganej sekcji `## Braki wiedzy`.",
+    ]
+
+
+def test_check_headings_ignores_headings_inside_code_blocks(tmp_path):
+    """Linia `## ` wewnątrz bloku kodu (przykład w treści sekcji) nie jest nagłówkiem sekcji."""
+    # Dokument, w którym blok kodu w sekcji `Cel` zawiera linię wyglądającą jak nagłówek.
+    document_text = "## Cel\n```\n## Obcy\n```\n\n## Funkcje\nA\n\n## Braki wiedzy\nBrak.\n"
+
+    # Kontrola nagłówków dla pliku z kodem.
+    template = make_template(tmp_path)
+    problems_lst = template.check_headings(document_text, "kod")
+
+    # Linia w bloku kodu nie wywołuje problemu `sekcja spoza szablonu`.
+    assert problems_lst == []
+
+
+# --- Wycinanie sekcji ---
+
+def test_cut_section_returns_body_without_comments(tmp_path):
+    """Wycięta sekcja nie ma nagłówka, komentarzy ani pustych linii na brzegach, a podnagłówki `###` zostają."""
+    # Dokument z komentarzem w sekcji `Cel` i podnagłówkiem `###` w jej treści.
+    document_text = "## Cel\n<!-- komentarz -->\nPobiera dane.\n\n### Szczegóły\nSzczegół.\n\n## Funkcje\nA\n"
+
+    # Wycięcie sekcji `Cel`.
+    template = make_template(tmp_path)
+    section_body = template.cut_section(document_text, "Cel")
+
+    # Treść sięga do następnego nagłówka `## ` i zawiera podnagłówek.
+    assert section_body == "Pobiera dane.\n\n### Szczegóły\nSzczegół."
+
+
+def test_cut_section_returns_empty_text_for_absent_section(tmp_path):
+    """Sekcja znana szablonowi, której w dokumencie nie ma, daje pusty tekst, a nie błąd."""
+    # Dokument bez sekcji `Dane`.
+    document_text = "## Cel\nA\n"
+
+    # Wycięcie sekcji, której model nie napisał.
+    template = make_template(tmp_path)
+    section_body = template.cut_section(document_text, "Dane")
+
+    # Brak sekcji to pusty tekst.
+    assert section_body == ""
+
+
+def test_cut_section_refuses_section_outside_template(tmp_path):
+    """Pytanie o sekcję, której szablon nie ma, kończy się błędem `FormatError` (kod i szablon się rozjechały)."""
+    # Wczytanie szablonu i pytanie o nazwę, której w nim nie ma.
+    template = make_template(tmp_path)
+
+    # Nieznana nazwa sekcji musi zakończyć się błędem z jej nazwą.
+    with pytest.raises(_formats.FormatError, match="Historia"):
+        template.cut_section("## Cel\nA\n", "Historia")
+
+
+# --- Uzupełnianie pustych sekcji ---
+
+@pytest.mark.parametrize(
+    "document_text, expected_text",
+    [
+        (
+            "## Cel\n\n## Funkcje\n- a\n\n## Dane\n<!-- opcjonalne: x -->\n\n## Braki wiedzy\nBrak.\n",
+            "## Cel\n\n## Funkcje\n- a\n\n## Dane\nBrak.\n\n## Braki wiedzy\nBrak.\n",
+        ),
+        (
+            "## Cel\nA\n\n## Dane\n",
+            "## Cel\nA\n\n## Dane\nBrak.\n",
+        ),
+        (
+            "## Cel\nA\n\n## Dane\nDane z API.\n",
+            "## Cel\nA\n\n## Dane\nDane z API.\n",
+        ),
+        (
+            "## Cel\nA\n\n## Historia\n\n## Dane\nB\n",
+            "## Cel\nA\n\n## Historia\n\n## Dane\nB\n",
+        ),
+    ],
+    ids=["w środku, wymagana zostaje pusta", "ostatnia sekcja", "sekcja z treścią", "sekcja spoza szablonu"],
+)
+def test_fill_empty_sections_fills_only_empty_optional_sections(
+    tmp_path,
+    document_text: str,
+    expected_text: str,
+) -> None:
+    """Słowo `Brak.` dostaje tylko pusta sekcja opcjonalna szablonu; wymagana, obca i niepusta zostają bez zmian."""
+    # Uzupełnienie pustych sekcji dla pliku z kodem.
+    template = make_template(tmp_path)
+    filled_text = template.fill_empty_sections(document_text, "kod")
+
+    # Zmieniona jest wyłącznie pusta sekcja opcjonalna.
+    assert filled_text == expected_text
+
+
+# --- Szablon do promptu ---
+
+def test_for_prompt_returns_sections_without_head(tmp_path):
+    """Tekst do promptu zaczyna się od pierwszej sekcji, zawiera komentarze z instrukcjami i nie ma opisu sprzed sekcji."""
+    # Wczytanie szablonu i pobranie tekstu do promptu.
+    template = make_template(tmp_path)
+    prompt_text = template.for_prompt()
+
+    # Początek tekstu, komentarz z instrukcją i brak opisu szablonu dla ludzi.
+    assert prompt_text.startswith("## Cel\n<!-- wymagane: Jedno zdanie o celu pliku. -->")
+    assert "<!-- wymagane dla: kod, skrypt\nLista funkcji pliku. -->" in prompt_text
+    assert "Opis szablonu dla ludzi" not in prompt_text
+    assert prompt_text.endswith("Brak.\" -->\n")

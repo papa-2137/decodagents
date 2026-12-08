@@ -1,4 +1,4 @@
-"""Testy funkcji bezstanowych: odczyt obcych plików, numerowanie, maskowanie sekretów, bezpieczna ścieżka."""
+"""Testy funkcji bezstanowych: odczyt obcych plików, numerowanie, maskowanie sekretów, podział Markdown na sekcje, bezpieczna ścieżka."""
 
 import codecs
 import os
@@ -159,6 +159,39 @@ def test_masking_keeps_line_numbers() -> None:
 
     # Sprawdzenie, czy zmieniła się tylko linia z sekretem, a pozostałe (także pusta i końcowa) zostały na swoich miejscach.
     assert masked_text.split("\n") == ["a = 1", 'password = "***"', "", "b = 2", ""]
+
+
+# --- Markdown ---
+
+def test_find_sections_returns_names_and_line_ranges() -> None:
+    """Każda sekcja `## ` dostaje nazwę, numer linii nagłówka i numer linii za końcem; tekst przed pierwszą sekcją jest pomijany."""
+    # Dokument z tekstem przed sekcjami, dwiema sekcjami (druga z podsekcją) i pustą linią na końcu.
+    markdown_lines_lst = ["# Tytuł", "wstęp", "## Cel", "tekst", "", "## Dane  ", "### Podsekcja", "tekst", ""]
+    sections_lst = _tools.find_sections(markdown_lines_lst)
+
+    # Sprawdzenie, czy sekcje mają nazwy bez spacji na brzegach, a podsekcja `###` została w sekcji Dane.
+    assert sections_lst == [("Cel", 2, 5), ("Dane", 5, 9)]
+
+
+def test_find_sections_ignores_headings_inside_code_blocks() -> None:
+    """Linia `## ` wewnątrz bloku kodu nie zaczyna sekcji, a po zamknięciu bloku nagłówki znów działają."""
+    # Dokument z blokiem kodu zawierającym nagłówek i sekcją po bloku.
+    markdown_lines_lst = ["## Cel", "```markdown", "## To nie sekcja", "```", "## Dane", "tekst"]
+    sections_lst = _tools.find_sections(markdown_lines_lst)
+
+    # Sprawdzenie, czy sekcje to tylko Cel i Dane.
+    assert sections_lst == [("Cel", 0, 4), ("Dane", 4, 6)]
+
+
+def test_find_sections_returns_empty_list_without_sections() -> None:
+    """Dokument bez nagłówków `## ` (także pusty) daje pustą listę sekcji."""
+    # Dokument z samym nagłówkiem pierwszego poziomu i pusty dokument.
+    only_title_lst = ["# Tytuł", "tekst"]
+    empty_document_lst = [""]
+
+    # Sprawdzenie, czy w obu dokumentach nie ma sekcji.
+    assert _tools.find_sections(only_title_lst) == []
+    assert _tools.find_sections(empty_document_lst) == []
 
 
 # --- Ścieżki ---
