@@ -19,6 +19,9 @@ htmlcov/
 # --- Środowisko wirtualne ---
 venv/
 
+# --- Wyniki decodagents ---
+decodagents_notes/
+
 # --- Sekrety ---
 *.pfx
 *.p12
