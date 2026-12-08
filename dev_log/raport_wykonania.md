@@ -8,7 +8,7 @@
 | Faza | Status |
 |---|---|
 | A - Fundament (kroki 1-6) | ✅ |
-| B - Model, szablony i prompty (7-11) | ⬜ |
+| B - Model, szablony i prompty (7-11) | 🟡 (krok 7 ✅) |
 | C - Formaty i wiedza (12-14) | ⬜ |
 | D - Skan i graf (15-18) | ⬜ |
 | E - Notatki (19-26) | ⬜ |
@@ -18,7 +18,7 @@
 
 Kamienie milowe: M1 szkielet (krok 6) ✅ · M2 model, szablony, prompty (11) ⬜ · M3 formaty i wiedza (14) ⬜ · M4 skan w grafie (18) ⬜ · M5 notatki (26) ⬜ · M6 komplet wyników i porównanie z v1 (31) ⬜ · M7 rozszerzalność i rozmiar kodu (34) ⬜ · M8 wdrożenie, dokumentacja, zamknięcie (37) ⬜
 
-Stan po ostatnim kroku (krok 6, M1): `python -m pytest tests/unit` → 99 passed (17 ostrzeżeń `DeprecationWarning` z pluginu `langsmith` - zostawione) · linie pakietu `decodagents/` → 1606 (z tego `config.py` 548, `tools.py` 197, `progress.py` 406, `output.py` 240, `run.py` 205) plus `main.py` 31 · linie testów `tests/` → 1282 · `config.py` jest dłuższy niż w v1 (295 linii) przez reguły stylowania (puste linie, komentarze przy blokach, osobne zmienne) - ocena rozmiaru po M1: moduły z regułami stylu są ok. 1,4-1,9 razy dłuższe od odpowiedników z v1 (`config.py` 548 vs 295, `progress.py` 406 vs 250, `output.py` 240 vs 148, `tools.py` 197 vs 123 w `files.py`), więc cel rozmiaru kodu (M7) liczymy względem v1 z tą poprawką
+Stan po ostatnim kroku (krok 7): `python -m pytest tests/unit` → 114 passed (ostrzeżenia `DeprecationWarning` z pluginu `langsmith` - zostawione) · linie pakietu `decodagents/` → 1968 (z tego `config.py` 548, `tools.py` 197, `progress.py` 406, `output.py` 240, `run.py` 205, `llm.py` 362) plus `main.py` 31 · linie testów `tests/` → 1796 (z tego `fakes.py` 108, `test_llm.py` 406) · ocena rozmiaru: moduły z regułami stylu są ok. 1,4-2,0 razy dłuższe od odpowiedników z v1 (`config.py` 548 vs 295, `progress.py` 406 vs 250, `output.py` 240 vs 148, `tools.py` 197 vs 123 w `files.py`, `llm.py` 362 vs 182), więc cel rozmiaru kodu (M7) liczymy względem v1 z tą poprawką
 
 ---
 
@@ -91,6 +91,16 @@ Stan po ostatnim kroku (krok 6, M1): `python -m pytest tests/unit` → 99 passed
 - Commity: krok 5 (`output.py`, `test_output.py`) poszedł dopiero razem z krokiem 6 - po commicie raportu kroku 5 pliki kodu zostały nieśledzone; osobny commit „Krok 5: ...” przed „Krok 6: ...”.
 - Propozycja commita: „Krok 6: main.py i DecodagentsRun - przebieg programu, błędy bez tracebacku, log”
 
+### Krok 7. `llm.py` - `ModelClient` i udawany model - ✅
+- Co zrobione: `decodagents/llm.py` - `LlmError` i klasa usługowa `ModelClient(config, run_log)` (atrybuty `config`, `run_log`, `models_dic`, `models_lock`). `for_agent(agent_name)` zwraca klienta z profilu przypisanego agentowi w `llm.agents` (agent spoza configu → `LlmError` z listą agentów). `for_profile(profile_name)` tworzy klienta `ChatOpenAI` z modelem z profilu, kluczem i adresem ze zmiennych środowiskowych oraz tylko podanymi `params`; jeden klient na profil, tworzony przy pierwszym użyciu pod blokadą; profil spoza configu albo brak zmiennej środowiskowej → `LlmError` z nazwą profilu i zmiennej. `invoke(agent_name, messages, target)` zwraca tekst: pusta odpowiedź jest ponawiana raz, druga pusta kończy się błędem; `finish_reason` równy `length` lub `max_tokens` kończy się od razu błędem z końcówką odpowiedzi i podpowiedzią o `max_tokens`; wyjątek biblioteki zamienia się w `LlmError` z nazwą typu i treścią; każda próba to jedna linia logu pod etapem równym nazwie agenta, a każda odpowiedź (także pusta i ucięta) trafia do `RunLog.record_usage` z nazwą modelu z profilu. `tests/fakes.py` - `FakeChatModel` (prawdziwy `BaseChatModel` zwracający przygotowane odpowiedzi albo wynik funkcji, z licznikiem wywołań, ostatnimi wiadomościami i umownymi tokenami: znaki / 4). `tests/unit/test_llm.py` - 15 testów.
+- Przeniesione z v1 / napisane od nowa: z `llm.py` v1 przeniesiona logika wywołania (jedno ponowienie pustej odpowiedzi, błąd uciętej odpowiedzi z końcówką, zamiana wyjątków biblioteki na `LlmError`, linia logu z promptem, tokenami, `finish_reason` i czasem, komunikaty o brakującej zmiennej) oraz `tests/fakes.py` i `tests/unit/test_llm.py`; kod napisany od nowa jako klasa (v1: funkcje `make_model`, `model_for_agent`, `invoke_text`). Zamiast `UsageStats` z v1 zużycie zapisuje `RunLog.record_usage` (krok 4).
+- Warianty przyjęte bez zgody (tryb mieszany) - także w tabeli decyzji: patrz tabela niżej (wiersze „7”).
+- Odstępstwa od planu: dodana metoda publiczna `for_profile` (plan wymieniał `for_agent` i `invoke`) - potrzebna `LlmProbe` w kroku 8, który wybiera model po nazwie profilu; `for_agent` jest jej cienkim opakowaniem.
+- Testy: `tests/unit/test_llm.py` - 15 testów (klient z nazwą modelu, adresem ze zmiennej i `max_tokens` z profilu; parametr nieobecny w profilu nie jest ustawiany; ten sam obiekt dla tego samego profilu; brak zmiennej klucza i adresu - dwa przypadki; nieznany profil; `for_agent` bierze profil agenta; nieznany agent; poprawna odpowiedź z wiadomościami bez zmian i linią logu; ponowienie pustej odpowiedzi; dwie puste odpowiedzi; ucięcie dla `length` i `max_tokens`; błąd biblioteki; zużycie każdej odpowiedzi pod nazwą agenta i modelu). Sandbox inżyniera nie ma `langchain` (windowsowy venv z plikami natywnymi), więc logikę sprawdzono na zastępczych stubach `langchain` poza repo (114 passed); nazwy pól `ChatOpenAI` (`model_name`, `openai_api_base`, `max_tokens`) sprawdzone w kodzie biblioteki z venv użytkownika. Z prawdziwą biblioteką testy uruchomił użytkownik.
+- Test użytkownika: `python -m pytest tests/unit/test_llm.py -q` i `python -m pytest tests/unit` (oczekiwane 15 i 114 passed) - potwierdzone słownie: „Przeszło”.
+- Rozmiary: `llm.py` 362 linie (v1: 182), `tests/fakes.py` 108 (v1: 93), `tests/unit/test_llm.py` 406 (v1: 228); testy nieco większe od kodu (cel: nie większe) - każdy test ma bloki z komentarzami, a udawany model wymaga pomocniczych funkcji.
+- Propozycja commita: „Krok 7: ModelClient i udawany model”
+
 ---
 
 ## Decyzje
@@ -131,3 +141,11 @@ Stan po ostatnim kroku (krok 6, M1): `python -m pytest tests/unit` → 99 passed
 | 6 | Etap `main` zapisuje w logu parametry przebiegu (robot, config, wyniki, agenci, technologie); `write_usage()` zawsze na końcu (także po błędzie), linia „gotowe” tylko po sukcesie | zapis zużycia tylko po sukcesie; brak parametrów w logu | tryb mieszany |
 | 6 | Kopia `starting_prompt.md` wpięta w kroku 13 (dziś nie ma szablonu); graf dołączony do `_execute` w kroku 18 | kopia w kroku 6 z pustym lub tymczasowym szablonem | tryb mieszany |
 | 6 | Testy `main.py` jako osobny proces (`subprocess`, wyjście w UTF-8); testy `DecodagentsRun` z podmianą `print` (osobny pomocnik w `test_run.py` i w `test_progress.py` - różne sygnatury, wspólne miejsce dopiero gdy pojawi się trzecie użycie) | `capsys`; wspólny moduł pomocniczy testów od razu | tryb mieszany |
+| 7 | Metoda publiczna `for_profile` obok `for_agent`; `for_agent` to wyszukanie profilu agenta i wywołanie `for_profile` | tylko `for_agent` (diagnostyka modelu musiałaby obchodzić klasę); funkcja `make_model(profile)` jak w v1 | tryb mieszany (plan: `for_agent`, `invoke`) |
+| 7 | Jeden klient modelu na profil, tworzony przy pierwszym użyciu pod blokadą (`models_dic`, `models_lock`); `ModelClient` wspólny dla agentów i wątków, a stan jednego wywołania tylko w zmiennych lokalnych `invoke` | klient tworzony przy każdym wywołaniu albo agencie (jak w v1); klient tworzony w konstruktorze (wymagałby zmiennych środowiskowych już przy starcie) | tryb mieszany |
+| 7 | Profil modelu czytany jako słownik z `llm_profiles_dic`, bez klasy `LlmProfile` z v1 | klasa danych `LlmProfile` | tryb mieszany (nowa klasa danych wymaga zgody) |
+| 7 | Tekst odpowiedzi i promptu z właściwości `message.text` biblioteki (skleja fragmenty typu `text`, pomija pozostałe) | własna funkcja `_message_text` z v1 | tryb mieszany |
+| 7 | Limit prób (2) i powody ucięcia (`length`, `max_tokens`) jako zmienne lokalne `invoke`; ucięcie kończy się błędem bez ponowienia i jest sprawdzane przed pustą odpowiedzią (jak w v1) | ponawianie uciętej odpowiedzi; limit prób w configu | tryb mieszany |
+| 7 | Linia logu o każdej próbie pod etapem równym nazwie agenta; zużycie zapisywane po każdej odpowiedzi (także pustej i uciętej); brak liczby tokenów w odpowiedzi to `?` w logu i 0 w zużyciu | funkcja `log` przekazywana do `invoke` jak w v1; zapis zużycia tylko po udanej odpowiedzi | tryb mieszany |
+| 7 | `FakeResponse` z v1 usunięty: odpowiedź udawanego modelu to napis albo para `(tekst, finish_reason)`; pola `FakeChatModel` przemianowane na zasady stylu (`responses_lst`, `respond_function`, `calls_count`, `last_messages_lst`) | klasa danych `FakeResponse` | tryb mieszany (nowa klasa danych wymaga zgody) |
+| 7 | Testy: config zastąpiony `SimpleNamespace` z profilami i agentami; udawany model wstawiany do `models_dic`; pomocnicze funkcje w pliku testowym | pełny `Config` wczytany z pliku w `tmp_path`; podmiana `ChatOpenAI` przez `monkeypatch` | tryb mieszany |
