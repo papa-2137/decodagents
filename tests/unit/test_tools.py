@@ -8,9 +8,9 @@ import pytest
 import decodagents.tools as _tools
 
 
-TEXT = "# raport dzienny - zażółć gęślą jaźń\nOUTPUT_DIR = \"dane/wyjście\"\n"
+POLISH_SAMPLE_TEXT = "# raport dzienny - zażółć gęślą jaźń\nOUTPUT_DIR = \"dane/wyjście\"\n"
 
-SECRET_PATTERNS = [
+SECRET_PATTERNS_LST = [
     r'''(?i)\b\w*(password|passwd|pwd|haslo|hasło|token|secret|api_?key)\b["']?\s*(?:=(?!=)|:)\s*(?!(?:str|int|bool|bytes|None|Any)\b)(?P<wartosc>"[^"\n]*"|'[^'\n]*'|[^\s,;()\[\]"']+(?![\[(\w.]))''',
     r"://[^/\s:@]+:(?P<wartosc>[^@\s/]+)@",
 ]
@@ -20,76 +20,97 @@ SECRET_PATTERNS = [
 
 def _write_bytes(
     tmp_path,
-    data: bytes,
+    file_bytes: bytes,
 ) -> str:
     """Zapisuje bajty do pliku w `tmp_path` i zwraca jego ścieżkę."""
-    path = os.path.join(str(tmp_path), "plik.py")
-    with open(path, "wb") as file:
-        file.write(data)
-    return path
+    # Ustalenie ścieżki pliku testowego w katalogu tymczasowym.
+    file_path = os.path.join(str(tmp_path), "plik.py")
+
+    # Plik zapisujemy w trybie binarnym, żeby test sam wybierał kodowanie bajtów.
+    with open(file_path, "wb") as opened_file:
+        opened_file.write(file_bytes)
+
+    return file_path
 
 
 @pytest.mark.parametrize(
-    "data",
+    "file_bytes",
     [
-        TEXT.encode("utf-8"),
-        codecs.BOM_UTF8 + TEXT.encode("utf-8"),
-        codecs.BOM_UTF16_LE + TEXT.encode("utf-16-le"),
-        codecs.BOM_UTF16_BE + TEXT.encode("utf-16-be"),
-        TEXT.encode("cp1250"),
-        TEXT.replace("\n", "\r\n").encode("cp1250"),
+        POLISH_SAMPLE_TEXT.encode("utf-8"),
+        codecs.BOM_UTF8 + POLISH_SAMPLE_TEXT.encode("utf-8"),
+        codecs.BOM_UTF16_LE + POLISH_SAMPLE_TEXT.encode("utf-16-le"),
+        codecs.BOM_UTF16_BE + POLISH_SAMPLE_TEXT.encode("utf-16-be"),
+        POLISH_SAMPLE_TEXT.encode("cp1250"),
+        POLISH_SAMPLE_TEXT.replace("\n", "\r\n").encode("cp1250"),
     ],
     ids=["utf-8", "utf-8-bom", "utf-16-le", "utf-16-be", "cp1250", "cp1250-crlf"],
 )
 def test_encodings_are_recognized(
     tmp_path,
-    data: bytes,
+    file_bytes: bytes,
 ) -> None:
     """Plik w każdym obsługiwanym kodowaniu czyta się jako ten sam tekst z końcami linii `\\n`."""
-    path = _write_bytes(tmp_path, data)
-    assert _tools.read_text_safe(path) == TEXT
+    # Zapisanie bajtów w danym kodowaniu do pliku i wczytanie go funkcją read_text_safe.
+    file_path = _write_bytes(tmp_path, file_bytes)
+    read_text = _tools.read_text_safe(file_path)
+
+    # Sprawdzenie, czy odczytany tekst jest taki sam jak oryginał, z końcami linii `\n`.
+    assert read_text == POLISH_SAMPLE_TEXT
 
 
 def test_undecodable_bytes_are_replaced(
     tmp_path,
 ) -> None:
     """Bajty, których nie dekoduje ani UTF-8, ani cp1250, zamieniane są na znak zastępczy."""
-    path = _write_bytes(tmp_path, b"x = 1\n\x81\x98 koniec\r")
-    text = _tools.read_text_safe(path)
-    assert text.startswith("x = 1\n")
-    assert text.endswith(" koniec\n")
-    assert "�" in text
+    # Zapisanie bajtów, których nie da się odczytać żadnym kodowaniem (0x81 0x98 jest niepoprawne w UTF-8 i cp1250), i ich odczyt.
+    file_path = _write_bytes(tmp_path, b"x = 1\n\x81\x98 koniec\r")
+    read_text = _tools.read_text_safe(file_path)
+
+    # Sprawdzenie, czy tekst wokół złych bajtów jest nienaruszony, `\r` zamieniony na `\n`, a złe bajty zastąpione znakiem zastępczym.
+    assert read_text.startswith("x = 1\n")
+    assert read_text.endswith(" koniec\n")
+    assert "�" in read_text
 
 
 def test_missing_file_raises_os_error(
     tmp_path,
 ) -> None:
-    """Brak pliku nie jest ukrywany - decyduje wołający."""
+    """Odczyt nieistniejącego pliku kończy się błędem OSError, a nie jest po cichu pominięty - decyduje wołający."""
+    # Ścieżka pliku, którego nie ma w katalogu tymczasowym.
+    missing_file_path = os.path.join(str(tmp_path), "brak.py")
+
+    # Brak pliku musi zakończyć się błędem OSError.
     with pytest.raises(OSError):
-        _tools.read_text_safe(os.path.join(str(tmp_path), "brak.py"))
+        _tools.read_text_safe(missing_file_path)
 
 
 # --- Numerowanie ---
 
 def test_number_lines_from_one() -> None:
     """Numery od 1, wyrównane do szerokości największego numeru; końcowy znak nowej linii nie daje pustej linii."""
-    text = "\n".join(f"linia {n}" for n in range(1, 11)) + "\n"
-    numbered = _tools.number_lines(text).split("\n")
-    assert numbered[0] == " 1 | linia 1"
-    assert numbered[-1] == "10 | linia 10"
-    assert len(numbered) == 10
+    # Przygotowanie tekstu z 10 linii zakończonego znakiem nowej linii i ponumerowanie go.
+    source_text = "\n".join(f"linia {line_number}" for line_number in range(1, 11)) + "\n"
+    numbered_lines_lst = _tools.number_lines(source_text).split("\n")
+
+    # Sprawdzenie, czy numery są wyrównane do szerokości "10", a po ostatniej linii nie ma pustej, numerowanej linii.
+    assert numbered_lines_lst[0] == " 1 | linia 1"
+    assert numbered_lines_lst[-1] == "10 | linia 10"
+    assert len(numbered_lines_lst) == 10
 
 
 def test_number_lines_of_chunk_keeps_file_numbers() -> None:
     """Kawałek pliku dostaje numery linii z całego pliku."""
-    numbered = _tools.number_lines("a\n\nb", start=98)
-    assert numbered == " 98 | a\n 99 | \n100 | b"
+    # Numerowanie trzech linii kawałka, który w całym pliku zaczyna się od linii 98.
+    numbered_text = _tools.number_lines("a\n\nb", first_line_number=98)
+
+    # Sprawdzenie, czy numery to 98, 99 i 100, wyrównane do szerokości trzech cyfr.
+    assert numbered_text == " 98 | a\n 99 | \n100 | b"
 
 
 # --- Sekrety ---
 
 @pytest.mark.parametrize(
-    "line, expected",
+    "source_line, expected_masked_line",
     [
         ('DB_PASSWORD = "Tajne123!"', 'DB_PASSWORD = "***"'),
         ("api_key='sk-abc.def'", "api_key='***'"),
@@ -102,16 +123,21 @@ def test_number_lines_of_chunk_keeps_file_numbers() -> None:
     ids=["stała", "klucz api", "yaml", "json", "napis połączenia", "adres url", "argument"],
 )
 def test_secret_values_are_masked(
-    line: str,
-    expected: str,
+    source_line: str,
+    expected_masked_line: str,
 ) -> None:
     """Wartość sekretu jest zamaskowana, nazwa klucza zostaje."""
-    assert _tools.mask_secrets(line, SECRET_PATTERNS) == expected
+    # Zamaskowanie linii z sekretem wzorcami z configu.
+    masked_line = _tools.mask_secrets(source_line, SECRET_PATTERNS_LST)
+
+    # Sprawdzenie, czy zamaskowana jest tylko wartość, a nazwa klucza i reszta linii zostały.
+    assert masked_line == expected_masked_line
 
 
 def test_text_without_secrets_is_unchanged() -> None:
     """Tekst bez wartości sekretów - także odczyty zmiennych środowiskowych - zostaje bez zmian."""
-    text = (
+    # Tekst z samymi odczytami zmiennych środowiskowych, porównaniami i definicją funkcji z parametrem password, bez wartości sekretów.
+    source_text = (
         'haslo = os.environ["OMNI_PASSWORD"]\n'
         'token = os.getenv("CRM_TOKEN")\n'
         '"Authorization": "Bearer " + os.environ["CRM_TOKEN"],\n'
@@ -119,20 +145,26 @@ def test_text_without_secrets_is_unchanged() -> None:
         'if haslo is None or haslo == "":\n'
         "def login(self, username: str, password: str):\n"
     )
-    assert _tools.mask_secrets(text, SECRET_PATTERNS) == text
+
+    # Maskowanie takiego tekstu nie może niczego zmienić.
+    masked_text = _tools.mask_secrets(source_text, SECRET_PATTERNS_LST)
+    assert masked_text == source_text
 
 
 def test_masking_keeps_line_numbers() -> None:
     """Po maskowaniu liczba linii i ich kolejność się nie zmieniają."""
-    text = 'a = 1\npassword = "x"\n\nb = 2\n'
-    masked = _tools.mask_secrets(text, SECRET_PATTERNS)
-    assert masked.split("\n") == ["a = 1", 'password = "***"', "", "b = 2", ""]
+    # Zamaskowanie tekstu z jednym sekretem w drugiej linii.
+    source_text = 'a = 1\npassword = "x"\n\nb = 2\n'
+    masked_text = _tools.mask_secrets(source_text, SECRET_PATTERNS_LST)
+
+    # Sprawdzenie, czy zmieniła się tylko linia z sekretem, a pozostałe (także pusta i końcowa) zostały na swoich miejscach.
+    assert masked_text.split("\n") == ["a = 1", 'password = "***"', "", "b = 2", ""]
 
 
 # --- Ścieżki ---
 
 @pytest.mark.parametrize(
-    "relative, parts",
+    "relative_path, expected_path_parts_lst",
     [
         ("index.md", ["index.md"]),
         ("notatki/pliki/src/a.py.md", ["notatki", "pliki", "src", "a.py.md"]),
@@ -142,34 +174,43 @@ def test_masking_keeps_line_numbers() -> None:
 )
 def test_safe_join_returns_path_inside_root(
     tmp_path,
-    relative: str,
-    parts: list[str],
+    relative_path: str,
+    expected_path_parts_lst: list[str],
 ) -> None:
     """Ścieżka leżąca wewnątrz katalogu jest zwracana jako pełna, znormalizowana."""
-    root = os.path.join(str(tmp_path), "wyniki")
-    assert _tools.safe_join(root, relative) == os.path.join(os.path.abspath(root), *parts)
+    # Połączenie katalogu wyników ze ścieżką względną leżącą wewnątrz tego katalogu.
+    results_root = os.path.join(str(tmp_path), "wyniki")
+    joined_path = _tools.safe_join(results_root, relative_path)
+
+    # Sprawdzenie, czy wynik to bezwzględna, znormalizowana ścieżka w katalogu wyników.
+    assert joined_path == os.path.join(os.path.abspath(results_root), *expected_path_parts_lst)
 
 
 @pytest.mark.parametrize(
-    "relative",
+    "relative_path",
     ["../poza.md", "notatki/../../poza.md", "../wyniki2/plik.md", "", "."],
     ids=["w górę", "w górę z podkatalogu", "katalog o wspólnym przedrostku", "sam katalog", "kropka"],
 )
 def test_safe_join_refuses_path_outside_root(
     tmp_path,
-    relative: str,
+    relative_path: str,
 ) -> None:
-    """Wyjście poza katalog i sam katalog są odrzucane."""
-    root = os.path.join(str(tmp_path), "wyniki")
+    """Ścieżka prowadząca poza katalog wyników (albo będąca samym katalogiem) kończy się błędem ValueError."""
+    results_root = os.path.join(str(tmp_path), "wyniki")
+
+    # Ścieżka poza katalogiem musi zostać odrzucona błędem ValueError.
     with pytest.raises(ValueError):
-        _tools.safe_join(root, relative)
+        _tools.safe_join(results_root, relative_path)
 
 
 def test_safe_join_refuses_absolute_path(
     tmp_path,
 ) -> None:
     """Ścieżka bezwzględna nie przechodzi, nawet gdy wygląda jak część nazwy pliku robota."""
-    root = os.path.join(str(tmp_path), "wyniki")
-    absolute = os.path.abspath(os.path.join(os.sep, "inne", "plik.md"))
+    # Katalog wyników i bezwzględna ścieżka do pliku w zupełnie innym miejscu.
+    results_root = os.path.join(str(tmp_path), "wyniki")
+    absolute_path = os.path.abspath(os.path.join(os.sep, "inne", "plik.md"))
+
+    # Ścieżka bezwzględna musi zostać odrzucona błędem ValueError.
     with pytest.raises(ValueError):
-        _tools.safe_join(root, absolute)
+        _tools.safe_join(results_root, absolute_path)

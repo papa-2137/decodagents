@@ -16,30 +16,44 @@ import re
 # --- Odczyt ---
 
 def _decode(
-    data: bytes,
+    file_bytes: bytes,
 ) -> str:
-    """Dekoduje bajty: BOM (UTF-8, UTF-16 LE/BE), potem ścisły UTF-8, cp1250, na końcu UTF-8 z zamianą złych bajtów."""
-    boms = [
+    """Zamienia bajty pliku na tekst, wybierając kodowanie według ustalonej kolejności.
+
+    Najpierw szuka na początku bajtów znacznika kolejności (BOM) UTF-8, UTF-16 little-endian lub
+    UTF-16 big-endian i odcina go. Gdy BOM-u nie ma, próbuje ścisłego UTF-8, potem cp1250.
+    Gdy żadne z nich nie pasuje, dekoduje jako UTF-8 i zamienia niepasujące bajty na znak zastępczy.
+    Nie zmienia końców linii - robi to `read_text_safe`.
+    """
+    # Sprawdzamy po kolei, czy bajty zaczynają się od znacznika kolejności (BOM) UTF-8, UTF-16 LE albo UTF-16 BE.
+    known_boms_lst = [
         (codecs.BOM_UTF8, "utf-8"),
         (codecs.BOM_UTF16_LE, "utf-16-le"),
         (codecs.BOM_UTF16_BE, "utf-16-be"),
     ]
-    for bom, encoding in boms:
-        if data.startswith(bom):
-            text = data[len(bom):].decode(encoding, errors="replace")
-            return text
-    for encoding in ("utf-8", "cp1250"):
+    for bom_bytes, encoding_name in known_boms_lst:
+        # Rozpoznany BOM rozstrzyga o kodowaniu, więc po odcięciu go od razu zwracamy tekst.
+        if file_bytes.startswith(bom_bytes):
+            decoded_text = file_bytes[len(bom_bytes):].decode(encoding_name, errors="replace")
+            return decoded_text
+
+    # Bez BOM-u próbujemy kolejno ścisłego UTF-8 i cp1250; pierwsze kodowanie, które pasuje, wygrywa.
+    strict_encodings_lst = ["utf-8", "cp1250"]
+    for encoding_name in strict_encodings_lst:
+        # Ścisłe dekodowanie kończy się błędem, gdy bajty nie są poprawne w danym kodowaniu.
         try:
-            text = data.decode(encoding)
-            return text
+            decoded_text = file_bytes.decode(encoding_name)
+            return decoded_text
         except UnicodeDecodeError:
             pass
-    text = data.decode("utf-8", errors="replace")
-    return text
+
+    # Ostatnia deska ratunku: UTF-8 z zamianą niepasujących bajtów na znak zastępczy, żeby odczyt nigdy nie zawiódł.
+    decoded_text = file_bytes.decode("utf-8", errors="replace")
+    return decoded_text
 
 
 def read_text_safe(
-    path: str,
+    file_path: str,
 ) -> str:
     """Czyta plik analizowanego projektu jako tekst, z rozpoznaniem kodowania; końce linii zawsze `\\n`.
 
@@ -53,59 +67,77 @@ def read_text_safe(
     (np. cp1252) przeczyta się bez błędu, ale z innymi znakami w miejscach liter spoza ASCII.
     Błąd dostępu do pliku (`OSError`) nie jest tu łapany - decyduje wołający.
     """
-    with open(path, "rb") as file:
-        data = file.read()
-    text = _decode(data).replace("\r\n", "\n").replace("\r", "\n")
-    return text
+    # Plik czytamy jako surowe bajty, bo kodowanie dopiero rozpoznajemy.
+    with open(file_path, "rb") as opened_file:
+        file_bytes = opened_file.read()
+
+    # Rozpoznanie kodowania i ujednolicenie końców linii do `\n` (Windows i stare Mac używają `\r\n` i `\r`).
+    file_text = _decode(file_bytes).replace("\r\n", "\n").replace("\r", "\n")
+    return file_text
 
 
 # --- Numerowanie ---
 
 def number_lines(
-    text: str,
-    start: int = 1,
+    text_to_number: str,
+    first_line_number: int = 1,
 ) -> str:
-    """Zwraca tekst z numerem przed każdą linią (`  12 | kod`), numerując od `start`.
+    """Zwraca tekst z numerem przed każdą linią (`  12 | kod`), numerując od `first_line_number`.
 
     Po co: model cytuje plik:linia; numery w prompcie muszą być numerami linii w całym
-    pliku, także gdy analizuje tylko kawałek (wtedy `start` to pierwsza linia kawałka).
+    pliku, także gdy analizuje tylko kawałek (wtedy `first_line_number` to pierwsza linia kawałka).
 
     Uwaga: numery są wyrównane do prawej do szerokości największego numeru; końcowy znak
     nowej linii nie daje pustej, numerowanej linii.
     """
-    lines = text.split("\n")
-    if lines and lines[-1] == "":
-        lines = lines[:-1]
-    width = len(str(start + max(len(lines) - 1, 0)))
-    numbered = "\n".join(f"{start + index:>{width}} | {line}" for index, line in enumerate(lines))
-    return numbered
+    # Podział tekstu na linie.
+    text_lines_lst = text_to_number.split("\n")
+
+    # Tekst zakończony znakiem nowej linii daje po podziale pustą linię na końcu; usuwamy ją, żeby nie dostała numeru.
+    if text_lines_lst and text_lines_lst[-1] == "":
+        text_lines_lst = text_lines_lst[:-1]
+
+    # Obliczenie szerokości największego numeru (do wyrównania do prawej) i zbudowanie tekstu z numerami.
+    number_width = len(str(first_line_number + max(len(text_lines_lst) - 1, 0)))
+    numbered_text = "\n".join(
+        f"{first_line_number + line_offset:>{number_width}} | {line_text}"
+        for line_offset, line_text in enumerate(text_lines_lst)
+    )
+    return numbered_text
 
 
 # --- Sekrety ---
 
 def _mask_value(
-    value: str,
+    secret_value: str,
 ) -> str:
-    """Zwraca zamaskowaną wartość; cudzysłowy wokół wartości zostają."""
-    quoted = len(value) >= 2 and value[0] == value[-1] and value[0] in "\"'"
-    masked = f"{value[0]}***{value[0]}" if quoted else "***"
-    return masked
+    """Zwraca zamaskowaną wartość sekretu, czyli `***`; jeśli wartość jest w cudzysłowie, cudzysłowy zostają."""
+    # Ustalenie, czy wartość jest otoczona takimi samymi cudzysłowami, i zbudowanie zamaskowanej wartości z ich zachowaniem.
+    is_quoted = len(secret_value) >= 2 and secret_value[0] == secret_value[-1] and secret_value[0] in "\"'"
+    masked_value = f"{secret_value[0]}***{secret_value[0]}" if is_quoted else "***"
+    return masked_value
 
 
 def _mask_match(
-    match: re.Match,
+    secret_match: re.Match,
 ) -> str:
-    """Składa dopasowanie z zamaskowaną grupą `wartosc`."""
-    start = match.start("wartosc") - match.start()
-    end = match.end("wartosc") - match.start()
-    whole = match.group(0)
-    replaced = whole[:start] + _mask_value(match.group("wartosc")) + whole[end:]
-    return replaced
+    """Zwraca dopasowany fragment tekstu, w którym grupa `wartosc` jest zastąpiona zamaskowaną wartością.
+
+    Reszta dopasowania (np. nazwa klucza i znak `=`) zostaje bez zmian.
+    """
+    # Ustalenie położenia grupy wartosc wewnątrz dopasowanego fragmentu.
+    secret_start = secret_match.start("wartosc") - secret_match.start()
+    secret_end = secret_match.end("wartosc") - secret_match.start()
+    matched_text = secret_match.group(0)
+
+    # Złożenie fragmentu: początek dopasowania, zamaskowana wartość, koniec dopasowania.
+    masked_match = matched_text[:secret_start] + _mask_value(secret_match.group("wartosc")) + matched_text[secret_end:]
+    return masked_match
 
 
 def mask_secrets(
-    text: str,
-    patterns: list[str],
+    text_to_mask: str,
+    secret_patterns_lst: list[str],
 ) -> str:
     """Zamienia na `***` wartości sekretów: grupę `wartosc` każdego dopasowania wzorców, linia po linii.
 
@@ -115,21 +147,29 @@ def mask_secrets(
     Uwaga: maskowanie działa w obrębie jednej linii, więc liczba i numery linii się nie zmieniają.
     Każdy wzorzec musi mieć grupę `wartosc` (sprawdza to `Config` dla `scan.secret_values`).
     """
-    compiled = [re.compile(pattern) for pattern in patterns]
-    lines = text.split("\n")
-    for index, line in enumerate(lines):
-        for regex in compiled:
-            line = regex.sub(_mask_match, line)
-        lines[index] = line
-    masked_text = "\n".join(lines)
+    # Skompilowanie wzorców i podział tekstu na linie.
+    compiled_patterns_lst = [re.compile(secret_pattern) for secret_pattern in secret_patterns_lst]
+    text_lines_lst = text_to_mask.split("\n")
+
+    # Maskujemy każdą linię osobno, żeby liczba i numery linii się nie zmieniły.
+    for line_index, line_text in enumerate(text_lines_lst):
+        # Do tej samej linii stosujemy po kolei wszystkie wzorce.
+        for compiled_pattern in compiled_patterns_lst:
+            line_text = compiled_pattern.sub(_mask_match, line_text)
+
+        # Zapisanie zamaskowanej linii na miejscu oryginalnej.
+        text_lines_lst[line_index] = line_text
+
+    # Złożenie linii z powrotem w jeden tekst.
+    masked_text = "\n".join(text_lines_lst)
     return masked_text
 
 
 # --- Ścieżki ---
 
 def safe_join(
-    root: str,
-    relative: str,
+    root_directory: str,
+    relative_path: str,
 ) -> str:
     """Łączy katalog ze ścieżką względną i zwraca pełną ścieżkę leżącą wewnątrz katalogu.
 
@@ -138,12 +178,20 @@ def safe_join(
 
     Uwaga: błąd (`ValueError`) także dla samego katalogu - wynik ma być zawsze elementem w środku.
     """
-    directory = os.path.abspath(root)
-    target = os.path.normpath(os.path.join(directory, relative))
+    # Ustalenie bezwzględnej ścieżki katalogu i bezwzględnej, znormalizowanej ścieżki po dołączeniu części względnej.
+    root_absolute = os.path.abspath(root_directory)
+    joined_path = os.path.normpath(os.path.join(root_absolute, relative_path))
+
+    # Ustalenie, czy połączona ścieżka leży wewnątrz katalogu (wspólna część ścieżek to katalog, a ścieżka nie jest samym katalogiem).
+    paths_to_compare_lst = [root_absolute, joined_path]
     try:
-        inside = os.path.commonpath([directory, target]) == directory and target != directory
+        is_inside_root = os.path.commonpath(paths_to_compare_lst) == root_absolute and joined_path != root_absolute
     except ValueError:
-        inside = False
-    if not inside:
-        raise ValueError(f"Ścieżka wychodzi poza katalog {directory}: {relative}")
-    return target
+        # Na Windows ścieżki z różnych dysków zgłaszają ValueError, co też znaczy "poza katalogiem".
+        is_inside_root = False
+
+    # Ścieżka poza katalogiem (albo równa katalogowi) jest odrzucana.
+    if not is_inside_root:
+        raise ValueError(f"Ścieżka wychodzi poza katalog {root_absolute}: {relative_path}")
+
+    return joined_path
