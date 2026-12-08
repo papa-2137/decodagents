@@ -18,7 +18,7 @@
 
 Kamienie milowe: M1 szkielet (krok 6) ⬜ · M2 model, szablony, prompty (11) ⬜ · M3 formaty i wiedza (14) ⬜ · M4 skan w grafie (18) ⬜ · M5 notatki (26) ⬜ · M6 komplet wyników i porównanie z v1 (31) ⬜ · M7 rozszerzalność i rozmiar kodu (34) ⬜ · M8 wdrożenie, dokumentacja, zamknięcie (37) ⬜
 
-Stan po ostatnim kroku (krok 4): `python -m pytest tests/unit` → 73 passed (17 ostrzeżeń `DeprecationWarning` z pluginu `langsmith` - zostawione) · linie pakietu `decodagents/` → 1161 (z tego `config.py` 548, `tools.py` 197, `progress.py` 406) · linie testów `tests/` → 769 · `config.py` jest dłuższy niż w v1 (295 linii) przez reguły stylowania (puste linie, komentarze przy blokach, osobne zmienne) - do oceny po M1, nie przed
+Stan po ostatnim kroku (krok 5): `python -m pytest tests/unit` → 88 passed (17 ostrzeżeń `DeprecationWarning` z pluginu `langsmith` - zostawione) · linie pakietu `decodagents/` → 1401 (z tego `config.py` 548, `tools.py` 197, `progress.py` 406, `output.py` 240) · linie testów `tests/` → 1011 · `config.py` jest dłuższy niż w v1 (295 linii) przez reguły stylowania (puste linie, komentarze przy blokach, osobne zmienne) - do oceny po M1, nie przed
 
 ---
 
@@ -72,6 +72,15 @@ Stan po ostatnim kroku (krok 4): `python -m pytest tests/unit` → 73 passed (17
 - Test użytkownika: `python -m pytest tests/unit` → 73 passed (Python 3.14.10, pytest 9.2.0, 17 ostrzeżeń `langsmith`) - OK; polecenie `python -c` z `RunLog` - linie z godziną i polskimi znakami czytelne w PowerShellu, tabela `zuzycie.md` poprawna (kolumny w surowym tekście niewyrównane - tak ma być, Markdown wyrówna je przy wyświetlaniu).
 - Propozycja commita: „Krok 4: progress.py - RunLog: linie postępu, czasy etapów, błędy, zużycie modeli”
 
+### Krok 5. `output.py` - `OutputDir` - ✅
+- Co zrobione: `decodagents/output.py` - klasa wyjątku `OutputError` i klasa usługowa `OutputDir(project_root)` z atrybutami `project_root`, `output_dir` (`<robot>/decodagents_notes`), `notes_dir` (`.../notatki`), `marker_file_path` (`.../notatki/.decodagents_output`); `prepare()` jako spis treści (`_check_project_root`, `_check_output_dir_is_ours`, `_create_notes_dir`, `_write_marker`, `_clear_notes_dir`, pomocniczo `_remove_entry`), `write_text(relative_path, text_to_write)` (przez `tools.safe_join`, podkatalogi, UTF-8, końce linii `\n`, zwraca pełną ścieżkę), `copy_starting_prompt(template_path)` (kopia szablonu na górę katalogu wyników jako `starting_prompt.md`). `tests/unit/test_output.py` - 15 testów.
+- Przeniesione z v1 / napisane od nowa: logika z `output.py` v1 (znacznik, odmowa dla obcego katalogu, zapis znacznika przed czyszczeniem, komunikaty błędów, ochrona przed `..`) i kopiowanie pliku z `team_prompt.py` (bez podstawiania znaczników); klasa napisana od nowa, ze znacznikiem w `notatki/` zamiast na górze katalogu wyników; testy - z `test_output.py` v1 (nowy, pusty, ze znacznikiem, obcy, plik w miejscu katalogu, ścieżki poza katalogiem) plus nowe (wyniki starszej wersji ze znacznikiem na górze, brak katalogu robota, błąd czyszczenia, kopia szablonu).
+- Warianty przyjęte bez zgody (tryb mieszany) - także w tabeli decyzji: patrz tabela niżej (wiersze „5”).
+- Odstępstwa od planu: brak. Zamiast parametru `keep` z v1 (tryb `--od-notatek`) czyszczony jest cały katalog `notatki/` - tryb jest poza zakresem v2.
+- Testy: `tests/unit/test_output.py` - 15 testów (nowy katalog ze znacznikiem, przejęcie pustego, ponowne przygotowanie czyści notatki i zostawia znacznik oraz pliki na górze, odmowa dla obcego katalogu bez kasowania, odmowa dla wyników starszej wersji, plik w miejscu katalogu, brak katalogu robota bez tworzenia czegokolwiek, błąd czyszczenia, zapis z podkatalogami i końcami `\n`, 3 ścieżki poza katalogiem, ścieżka bezwzględna, kopia szablonu bez zmian, brak szablonu). Inżynier uruchomił pytest u siebie (z atrapami `exceptiongroup` i `tomli` poza repo): 88 passed.
+- Test użytkownika: `python -m pytest tests/unit` → 88 passed (Python 3.14.10, pytest 9.2.0, 17 ostrzeżeń `langsmith`) - OK; `prepare()` → zapis → `prepare()` zostawia na górze tylko `notatki`, a w niej sam znacznik - OK; cudzy katalog → `OutputError` z komunikatem o braku `notatki\.decodagents_output` i ścieżką, niczego nie usunięto - OK.
+- Propozycja commita: „Krok 5: output.py - OutputDir: znacznik w notatkach, czyszczenie tylko własnego katalogu, bezpieczny zapis”
+
 ---
 
 ## Decyzje
@@ -99,3 +108,9 @@ Stan po ostatnim kroku (krok 4): `python -m pytest tests/unit` → 73 passed (17
 | 4 | Jedna blokada `RLock` chroni zapis linii, błąd z tracebackiem i dopisanie zużycia | `Lock` (wymagałby osobnych metod bez blokady); brak blokady jak w v1 | tryb mieszany |
 | 4 | `RunLog(output_dir)` zna układ `notatki/_robocze` (zgodnie z planem), tę samą wiedzę ma `OutputDir` (krok 5) - ocena w kroku 6 | `RunLog(working_dir)` | tryb mieszany |
 | 4 | Ekran w testach sprawdzany przez podmianę `print` (monkeypatch) | `capsys` (notatki z v1) | tryb mieszany |
+| 5 | Katalog jest „nasz”, gdy jest pusty (zostaje przejęty) albo ma znacznik w `notatki/`; niepusty bez znacznika, także wyniki starszej wersji ze znacznikiem na górze, daje `OutputError` i niczego nie kasuje | automatyczne czyszczenie wyników starszej wersji; uznanie za nasz katalogu bez `notatki/` | tryb mieszany |
+| 5 | Czyszczony jest tylko katalog `notatki/` (znacznik zostaje); `index.md` i `starting_prompt.md` na górze nie są kasowane, tylko nadpisywane przy zapisie | czyszczenie całego katalogu wyników; parametr `keep` z v1 | tryb mieszany |
+| 5 | Katalog robota musi istnieć - `OutputDir` go nie tworzy (błędna ścieżka nie zostawia katalogu wyników w przypadkowym miejscu) | tworzenie brakujących katalogów po drodze; sprawdzenie tylko w `DecodagentsRun` | tryb mieszany |
+| 5 | `write_text` zamienia `ValueError` z `tools.safe_join` na `OutputError`; nie sprawdza, czy `prepare()` było wywołane (kolejność opisana w docstringu, pilnuje jej `DecodagentsRun`); błędy zapisu samego pliku (np. pełny dysk) nie są opakowywane | własny stan „przygotowany” i odmowa zapisu przed `prepare()`; opakowanie każdego `OSError` | tryb mieszany |
+| 5 | `copy_starting_prompt` robi zwykłą kopię bez podstawiania `{nazwa_robota}` i `{data}`; brak szablonu to `OutputError` | podstawianie znaczników jak w v1; ostrzeżenie w logu zamiast błędu | tryb mieszany (plan: „bez znaczników”) |
+| 5 | Układ katalogów (`decodagents_notes`, `notatki`, znacznik) zapisany w atrybutach `OutputDir` i niezależnie w `RunLog` (krok 4) - ocena w kroku 6 | przekazywanie `RunLog` katalogu roboczego z `OutputDir` | tryb mieszany |
