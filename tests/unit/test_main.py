@@ -46,7 +46,8 @@ def test_main_shows_usage_for_wrong_number_of_arguments(command_line_arguments_l
 def test_main_reports_missing_project_in_one_line(tmp_path):
     # Uruchomienie programu na katalogu robota, którego nie ma.
     missing_project_path = os.path.join(str(tmp_path), "nie_ma_takiego_robota")
-    completed_process = run_main([missing_project_path])
+    command_line_arguments_lst = [missing_project_path]
+    completed_process = run_main(command_line_arguments_lst)
 
     # Sprawdzenie, czy program skończył się kodem 1 i jedną linią błędu bez tracebacku.
     assert completed_process.returncode == 1
@@ -55,16 +56,20 @@ def test_main_reports_missing_project_in_one_line(tmp_path):
 
 
 def test_main_runs_on_small_project(tmp_path):
-    # Pusty katalog robota (na tym etapie program nie czyta jeszcze kodu robota).
+    # Mały robot z jednym plikiem Pythona (skan rozpoznaje technologię po plikach robota).
     project_path = os.path.join(str(tmp_path), "robot")
     os.makedirs(project_path)
+    with open(os.path.join(project_path, "main.py"), "w", encoding="utf-8") as robot_file:
+        robot_file.write("print('robot')\n")
 
     # Uruchomienie programu na tym robocie.
-    completed_process = run_main([project_path])
+    command_line_arguments_lst = [project_path]
+    completed_process = run_main(command_line_arguments_lst)
 
-    # Sprawdzenie, czy program skończył się sukcesem, pokazał linię końcową i utworzył znacznik oraz log.
+    # Sprawdzenie, czy program skończył się sukcesem, pokazał podsumowanie skanu i linię końcową oraz utworzył znacznik i log.
     notes_dir = os.path.join(project_path, "decodagents_notes", "notatki")
     assert completed_process.returncode == 0
+    assert "main: technologia robota: Python" in completed_process.stdout
     assert "main: gotowe - wyniki:" in completed_process.stdout
     assert os.path.isfile(os.path.join(notes_dir, ".decodagents_output"))
     assert os.path.isfile(os.path.join(notes_dir, "_robocze", "run_log.txt"))

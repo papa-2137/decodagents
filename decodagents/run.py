@@ -1,4 +1,4 @@
-"""Przebieg programu od startu do końca: sprawdzenie robota, config, katalog wyników, log i podsumowanie.
+"""Przebieg programu od startu do końca: sprawdzenie robota, config, katalog wyników, log, graf przebiegu i podsumowanie.
 
 Istnieje jako spis treści programu: `main.py` tylko przekazuje ścieżkę robota, a cała kolejność kroków jest tutaj.
 Błędy użytkownika (zły katalog robota, błąd w configu, obcy katalog wyników) są pokazywane jedną czytelną linią
@@ -6,10 +6,13 @@ bez tracebacku; traceback nieoczekiwanego błędu trafia do `notatki/_robocze/ru
 Warstwa: program - jedyne miejsce, które składa moduły rdzenia w całość.
 """
 
+import collections
 import os
 import sys
 
 import decodagents.config as _config
+import decodagents.context as _context
+import decodagents.graph as _graph
 import decodagents.output as _output
 import decodagents.progress as _progress
 
@@ -26,7 +29,7 @@ class RunError(Exception):
 # --- DecodagentsRun ---
 
 class DecodagentsRun:
-    """Przebieg programu na jednym robocie: od sprawdzenia katalogu robota do podsumowania zużycia modeli.
+    """Przebieg programu na jednym robocie: od sprawdzenia katalogu robota do podsumowania skanu i zużycia modeli.
 
     Po co: jedno miejsce, które zna kolejność kroków programu i decyduje, co zrobić z błędem: błąd użytkownika
     kończy program jedną linią na ekranie, a nieoczekiwany błąd zostawia traceback w logu.
@@ -47,10 +50,14 @@ class DecodagentsRun:
         repo_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
         self.config_path = config_path or os.path.join(repo_dir, "config.yaml")
 
-        # Obiekty tworzone w trakcie przebiegu: ustawienia, katalog wyników i log
+        # Obiekty tworzone w trakcie przebiegu: ustawienia, katalog wyników, log i wspólne obiekty agentów
         self.config = None
         self.output = None
         self.run_log = None
+        self.context = None
+
+        # Stan końcowy grafu przebiegu (pola zapisane przez węzły); bez niego, gdy przebieg się nie udał
+        self.graph_state = None
 
         # Kod wyjścia programu: 0 - sukces, 1 - błąd, 130 - przerwanie z klawiatury (Ctrl+C)
         self.exit_code = 0
@@ -68,7 +75,8 @@ class DecodagentsRun:
         `starting_prompt.md` dla przyszłego modelu). Błąd użytkownika na tym etapie (zły katalog robota,
         błąd w configu, obcy katalog wyników, brak szablonu `starting_prompt.md`) kończy program jedną linią
         komunikatu na ekranie błędów i kodem 1, zanim powstanie log. Potem otwiera log, wykonuje przebieg
-        i zapisuje podsumowanie; błąd w trakcie przebiegu trafia do logu z tracebackiem.
+        (parametry, wspólne obiekty agentów, graf) i zapisuje podsumowanie skanu oraz zużycia modeli; błąd
+        w trakcie przebiegu (także brak rozpoznanej technologii robota) trafia do logu z tracebackiem.
         """
         # Sprawdzenia i przygotowania, po których błąd użytkownika kończy program, zanim powstanie log.
         try:
@@ -81,9 +89,10 @@ class DecodagentsRun:
             start_error_exit_code = self.exit_code
             return start_error_exit_code
 
-        # Log, przebieg programu i podsumowanie.
+        # Log, przebieg programu i podsumowania.
         self._open_log()
         self._execute()
+        self._write_scan_summary()
         self._write_summary()
 
         exit_code = self.exit_code
@@ -160,16 +169,19 @@ class DecodagentsRun:
     def _execute(
         self,
     ) -> None:
-        """Wykonuje przebieg w etapie `main` i zamienia przerwanie albo nieoczekiwany błąd na wpis w logu i kod wyjścia.
+        """Wykonuje przebieg w etapie `main` (parametry, wspólne obiekty, graf) i zamienia przerwanie albo błąd na wpis w logu i kod wyjścia.
 
-        Ctrl+C kończy przebieg kodem 130 i jedną linią w logu. Nieoczekiwany błąd trafia do logu z tracebackiem,
-        na ekranie jest jedna linia z komunikatem i wskazaniem pliku logu, a kod wyjścia to 1.
+        Ctrl+C kończy przebieg kodem 130 i jedną linią w logu. Błąd (nieoczekiwany albo opisowy, np. brak rozpoznanej
+        technologii robota) trafia do logu z tracebackiem, na ekranie jest jedna linia z komunikatem i wskazaniem
+        pliku logu, a kod wyjścia to 1.
         Zmienia: `exit_code`. Czyta: `run_log`.
         """
         # Przebieg w etapie `main` (zapisuje start i koniec z czasem); wyjątek wychodzący z etapu jest obsługiwany niżej.
         try:
             with self.run_log.measure_stage("main"):
                 self._write_parameters()
+                self._create_context()
+                self._run_graph()
         except KeyboardInterrupt:
             # Przerwanie z klawiatury: jedna linia w logu i kod wyjścia 130.
             self.run_log.write("main", "przerwano (Ctrl+C)")
@@ -197,6 +209,61 @@ class DecodagentsRun:
         technologies_text = ", ".join(self.config.technologies_lst)
         self.run_log.write("main", f"agenci: {agents_text}")
         self.run_log.write("main", f"technologie: {technologies_text}")
+
+    def _create_context(
+        self,
+    ) -> None:
+        """Tworzy wspólne obiekty agentów (wiedza, klient modeli, prompty, `Generation`); brak `wiedza/index.md` kończy się `KnowledgeError`.
+
+        Wypełnia: `context`. Czyta: `config`, `run_log`, `output`.
+        """
+        # Kontekst przebiegu z gotowymi obiektami wspólnymi.
+        self.context = _context.RunContext(self.config, self.run_log, self.output)
+        self.context.run()
+
+    def _run_graph(
+        self,
+    ) -> None:
+        """Buduje graf przebiegu i uruchamia go na robocie; stan końcowy zapisuje w `graph_state`.
+
+        Wypełnia: `graph_state`. Czyta: `context`, `project_path`.
+        """
+        # Graf przebiegu uruchomiony na katalogu robota.
+        run_graph = _graph.RunGraph(self.context)
+        self.graph_state = run_graph.run(self.project_path)
+
+    def _write_scan_summary(
+        self,
+    ) -> None:
+        """Zapisuje w logu podsumowanie skanu: technologię, liczbę plików według ról, punkty wejścia, sekrety i puste pliki.
+
+        Bez wyniku skanu (przebieg przerwany albo zakończony błędem przed końcem skanu) nic nie zapisuje.
+        Czyta: `graph_state`, `run_log`.
+        """
+        # Bez stanu końcowego grafu albo bez mapy projektu nie ma czego podsumować.
+        if self.graph_state is None or "project_map" not in self.graph_state:
+            return
+
+        # Mapa projektu ze stanu i liczba plików każdej roli (role w kolejności alfabetycznej).
+        project_map = self.graph_state["project_map"]
+        role_counts = collections.Counter(source_file.role for source_file in project_map.files_lst)
+        role_counts_text = ", ".join(f"{role_name} {role_count}" for role_name, role_count in sorted(role_counts.items()))
+
+        # Punkty wejścia, pominięte sekrety i puste pliki zapisane słowami; brak oznaczamy słowem „brak”.
+        entrypoint_texts_lst = [f"{entrypoint.relative_path} ({entrypoint.reason})" for entrypoint in project_map.entrypoints_lst]
+        entrypoints_text = "; ".join(entrypoint_texts_lst) or "brak"
+        secrets_text = ", ".join(project_map.secret_paths_lst) or "brak"
+        empty_files_text = ", ".join(project_map.empty_paths_lst) or "brak"
+
+        # Linie podsumowania skanu.
+        files_count = len(project_map.files_lst)
+        note_files_count = len(project_map.note_files_lst)
+        self.run_log.write("main", f"technologia robota: {project_map.technology_name}")
+        self.run_log.write("main", f"pliki: {files_count} ({role_counts_text})")
+        self.run_log.write("main", f"pliki do notatek: {note_files_count}")
+        self.run_log.write("main", f"punkty wejścia: {entrypoints_text}")
+        self.run_log.write("main", f"pominięte sekrety: {secrets_text}")
+        self.run_log.write("main", f"puste pliki: {empty_files_text}")
 
     def _write_summary(
         self,

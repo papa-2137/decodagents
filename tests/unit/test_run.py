@@ -23,6 +23,25 @@ def make_project(
     return project_path
 
 
+def make_project_with_files(
+    tmp_path,
+    robot_files_dic: dict,
+) -> str:
+    """Tworzy w `tmp_path` katalog robota z plikami z `robot_files_dic` (ścieżka względna z `/` -> tekst) i zwraca jego ścieżkę."""
+    # Katalog robota.
+    project_path = os.path.join(str(tmp_path), "robot")
+    os.makedirs(project_path)
+
+    # Pliki robota wraz z brakującymi podkatalogami.
+    for relative_path, file_text in robot_files_dic.items():
+        file_path = os.path.join(project_path, *relative_path.split("/"))
+        os.makedirs(os.path.dirname(file_path), exist_ok=True)
+        with open(file_path, "w", encoding="utf-8", newline="") as robot_file:
+            robot_file.write(file_text)
+
+    return project_path
+
+
 def read_log_lines(
     project_path: str,
 ) -> list:
@@ -78,6 +97,11 @@ def test_run_creates_output_and_log_for_valid_project(tmp_path):
     assert any(f"main: robot: {project_path}" in log_line for log_line in log_lines_lst)
     assert any("main: agenci: planner=medium" in log_line for log_line in log_lines_lst)
     assert any("main: koniec (" in log_line for log_line in log_lines_lst)
+
+    # Sprawdzenie logu: etap `scan` z początkiem i końcem oraz technologia robota w podsumowaniu.
+    assert any(log_line.endswith("scan: start") for log_line in log_lines_lst)
+    assert any("scan: koniec (" in log_line for log_line in log_lines_lst)
+    assert any(log_line.endswith("main: technologia robota: Python") for log_line in log_lines_lst)
     assert log_lines_lst[-1].endswith(f"main: gotowe - wyniki: {os.path.join(project_path, 'decodagents_notes')}")
 
 
@@ -113,6 +137,31 @@ def test_run_again_on_same_project_succeeds(tmp_path):
     assert second_exit_code == 0
     assert log_lines_lst[0].endswith("main: start")
     assert sum(1 for log_line in log_lines_lst if log_line.endswith("main: start")) == 1
+
+
+def test_run_writes_scan_summary_to_log(tmp_path):
+    # Robot z kodem z blokiem `__main__`, skryptem uruchamiającym, sekretem i pustym plikiem `__init__.py`.
+    robot_files_dic = {
+        "main.py": 'if __name__ == "__main__":\n    print(1)\n',
+        "run.bat": "python main.py\n",
+        ".env": "HASLO=tajne\n",
+        "src/__init__.py": "",
+    }
+    project_path = make_project_with_files(tmp_path, robot_files_dic)
+    exit_code = _run.DecodagentsRun(project_path).run()
+
+    # Sprawdzenie podsumowania skanu: role, pliki do notatek, punkty wejścia, pominięte sekrety i puste pliki.
+    log_lines_lst = read_log_lines(project_path)
+    assert exit_code == 0
+    assert any(log_line.endswith("main: pliki: 4 (kod 2, sekret 1, uruchamianie 1)") for log_line in log_lines_lst)
+    assert any(log_line.endswith("main: pliki do notatek: 2") for log_line in log_lines_lst)
+    assert any("main: punkty wejścia: main.py (blok if __name__" in log_line for log_line in log_lines_lst)
+    assert any(log_line.endswith("main: pominięte sekrety: .env") for log_line in log_lines_lst)
+    assert any(log_line.endswith("main: puste pliki: src/__init__.py") for log_line in log_lines_lst)
+
+    # Sprawdzenie, czy treść sekretu nie trafiła do logu, a ostatnia linia nadal wskazuje wyniki.
+    assert not any("tajne" in log_line for log_line in log_lines_lst)
+    assert log_lines_lst[-1].endswith("main: gotowe - wyniki: " + os.path.join(project_path, "decodagents_notes"))
 
 
 # --- Błędy użytkownika na starcie ---
@@ -221,6 +270,31 @@ def test_run_logs_unexpected_error_with_traceback(tmp_path, monkeypatch):
     # Sprawdzenie ekranu: jest linia błędu i wskazanie pliku logu, ale nie ma tracebacku.
     screen_lines_lst = [printed_line for printed_line, printed_stream in printed_lines_lst]
     assert any("BŁĄD: RuntimeError: awaria" in screen_line for screen_line in screen_lines_lst)
+    assert any("szczegóły w logu" in screen_line for screen_line in screen_lines_lst)
+    assert not any("Traceback" in screen_line for screen_line in screen_lines_lst)
+
+
+def test_run_reports_project_without_recognized_technology(tmp_path, monkeypatch):
+    # Robot z samą dokumentacją: żadna włączona technologia go nie rozpozna.
+    robot_files_dic = {"uwagi.md": "# Uwagi\n"}
+    project_path = make_project_with_files(tmp_path, robot_files_dic)
+
+    # Zbieranie linii wypisywanych na ekran i uruchomienie programu.
+    printed_lines_lst = capture_printed_lines(monkeypatch)
+    exit_code = _run.DecodagentsRun(project_path).run()
+
+    # Sprawdzenie logu: błąd technologii z tracebackiem, przerwany etap `scan`, brak podsumowania skanu i brak linii "gotowe".
+    log_lines_lst = read_log_lines(project_path)
+    assert exit_code == 1
+    assert any("main: BŁĄD: TechnologyError: Żadna technologia z config.yaml nie rozpoznała projektu" in log_line for log_line in log_lines_lst)
+    assert any(log_line.startswith("Traceback") for log_line in log_lines_lst)
+    assert any("scan: przerwany po" in log_line for log_line in log_lines_lst)
+    assert not any("technologia robota" in log_line for log_line in log_lines_lst)
+    assert not any("gotowe" in log_line for log_line in log_lines_lst)
+
+    # Sprawdzenie ekranu: jest linia błędu i wskazanie pliku logu, ale nie ma tracebacku.
+    screen_lines_lst = [printed_line for printed_line, printed_stream in printed_lines_lst]
+    assert any("BŁĄD: TechnologyError" in screen_line for screen_line in screen_lines_lst)
     assert any("szczegóły w logu" in screen_line for screen_line in screen_lines_lst)
     assert not any("Traceback" in screen_line for screen_line in screen_lines_lst)
 
