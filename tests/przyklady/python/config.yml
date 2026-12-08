@@ -1,0 +1,3 @@
+dane:
+  wejscie: dane/zamowienia.csv
+  raport: dane/raport.csv
