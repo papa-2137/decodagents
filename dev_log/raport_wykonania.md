@@ -18,7 +18,7 @@
 
 Kamienie milowe: M1 szkielet (krok 6) ⬜ · M2 model, szablony, prompty (11) ⬜ · M3 formaty i wiedza (14) ⬜ · M4 skan w grafie (18) ⬜ · M5 notatki (26) ⬜ · M6 komplet wyników i porównanie z v1 (31) ⬜ · M7 rozszerzalność i rozmiar kodu (34) ⬜ · M8 wdrożenie, dokumentacja, zamknięcie (37) ⬜
 
-Stan po ostatnim kroku (krok 2): `python -m pytest tests/unit` → 28 passed (17 ostrzeżeń `DeprecationWarning` z pluginu `langsmith` - zostawione) · linie pakietu `decodagents/` → 159 · linie testów `tests/` → 180
+Stan po ostatnim kroku (krok 4): `python -m pytest tests/unit` → 73 passed (17 ostrzeżeń `DeprecationWarning` z pluginu `langsmith` - zostawione) · linie pakietu `decodagents/` → 1161 (z tego `config.py` 548, `tools.py` 197, `progress.py` 406) · linie testów `tests/` → 769 · `config.py` jest dłuższy niż w v1 (295 linii) przez reguły stylowania (puste linie, komentarze przy blokach, osobne zmienne) - do oceny po M1, nie przed
 
 ---
 
@@ -54,6 +54,24 @@ Stan po ostatnim kroku (krok 2): `python -m pytest tests/unit` → 28 passed (17
 - Commit: `8e30c12` („Krok 2: tools.py - odczyt obcych plików, numerowanie, maskowanie sekretów, safe_join”) zawiera tylko `tools.py` i `test_tools.py`; pliki kroku 1 (`__init__.py`, `.gitignore`) poszły w osobnym commicie później - blok gitowy kroku 1 wymagał `test_smoke.py`, który był już usunięty. Treść bez zmian.
 - Propozycja commita: „Krok 2: tools.py - odczyt obcych plików, numerowanie, maskowanie sekretów, safe_join”
 
+### Krok 3. `config.yaml` i `config.py` - ✅
+- Co zrobione: `config.yaml` (67 linii; sekcje `llm`, `paths`, `technologies`, `scan`, `analysis`; nazwy zmiennych środowiskowych zamiast wartości kluczy); `decodagents/config.py` - klasy `ConfigError` i `Config`: `Config(config_path)` w `__init__` tylko ustawia atrybuty, całą pracę robi `run()` (`_read_yaml`, `_read_llm`, `_read_paths`, `_read_technologies`, `_read_scan`, `_read_analysis`, `_check_agents_profiles`, `_resolve_paths`), a wspólne sprawdzenia (`_check_mapping`, `_check_keys`, `_check_text`, `_check_text_list`, `_check_int`) stoją na końcu klasy; `tests/unit/test_config.py` - 32 testy; reguły stylowania zapisane jako punkty 13-19 w `AGENTS.md` oraz w `architecture/standardy-programowania.md` (w projekcie na claude.ai też); z plików repozytorium usunięte odniesienia do konkretnych środowisk uruchomieniowych (zmiana środowiska to zmiana wartości w jednym `config.yaml`, użytkownik robi ją sam).
+- Przeniesione z v1 / napisane od nowa: sprawdzenia kluczy, typów i wzorców sekretów - z `config.py` v1 (logika i komunikaty błędów), ale klasa przepisana od nowa (płaskie atrybuty zamiast zagnieżdżonych dataclass); wzorce `secret_values` skopiowane z v1; testy - z `test_config.py` v1 (przypadki błędów) plus nowe testy konfiguracji z repozytorium i maskowania wzorcami z `config.yaml` (obiecane w kroku 2).
+- Warianty przyjęte bez zgody (tryb mieszany) - także w tabeli decyzji: patrz tabela niżej (wiersze „3”).
+- Odstępstwa od planu: brak sekcji `pricing` - użytkownik zdecydował, że nie liczymy kosztów, tylko zużycie tokenów (to robi `RunLog`, krok 4).
+- Testy: `tests/unit/test_config.py` - 32 testy (poprawny plik, ścieżki względne i bezwzględne, kolejność ról, błędy: brak pliku, zły YAML, brakujące i nieznane klucze, złe typy, liczby poniżej minimum, `true` jako liczba, zły wzorzec sekretu, agent bez profilu, config z repozytorium, maskowanie wzorcami z `config.yaml`). Razem z krokiem 2: 60 testów.
+- Test użytkownika: `python -m pytest tests/unit` → 60 passed - OK.
+- Propozycja commita: „Krok 3: config.yaml i Config - ustawienia sprawdzone na starcie, reguły stylowania”
+
+### Krok 4. `progress.py` - `RunLog` - ✅
+- Co zrobione: `decodagents/progress.py` - klasa usługowa `RunLog(output_dir, show_on_screen=True)`: `write(stage_name, message)` (linia `[gg:mm:ss] etap: tekst` do `notatki/_robocze/run_log.txt` i na ekran, plik zamykany po każdej linii), `write_error(stage_name, raised_error)` (linia `BŁĄD: Typ: treść` na ekranie i w pliku, traceback tylko w pliku), `measure_stage(stage_name)` (menedżer kontekstu: `start`, `koniec (X s)` albo `przerwany po X s` i przepuszczenie wyjątku), `record_usage(...)` (zgłoszenie jednego wywołania modelu: agent, model, długość promptu, tokeny wej./wyj., czas), `write_usage()` (tabela `notatki/_robocze/zuzycie.md` i linia `usage: ...` w logu); jedna blokada `RLock` chroni zapis linii, błędu z tracebackiem i dopisywanie zużycia; metody prywatne w kolejności wywołań, wspólne (`_prepare_working_dir`, `_append_to_file`, `_collect_field`) na końcu. `tests/unit/test_progress.py` - 13 testów.
+- Przeniesione z v1 / napisane od nowa: logika z `progress.py` v1 (format linii, dopisywanie linia po linii, traceback, pomiar etapu, tabela zużycia) bez cennika i kosztów; klasa napisana od nowa (nazwy z czasownikiem, zużycie jako lista słowników, blokada, leniwe tworzenie katalogu); testy - z `test_progress.py` v1 (linie, etapy, błąd) plus nowe (ekran, zapisy z wielu wątków, tabela bez kosztu, agent z dwoma modelami, brak wywołań).
+- Warianty przyjęte bez zgody (tryb mieszany) - także w tabeli decyzji: patrz tabela niżej (wiersze „4”).
+- Odstępstwa od planu: brak. Linia podsumowania zużycia jest dopisywana do logu przez `write_usage` (w v1 składała ją osobna funkcja `usage_total_line`).
+- Testy: `tests/unit/test_progress.py` - 13 testów (plik powstaje dopiero przy pierwszej linii, kolejność linii i zapis od razu, ekran włączony i wyłączony, etap, etap przerwany, błąd z tracebackiem, na ekranie tylko linia błędu, 8 wątków × 25 linii bez pomieszania, tabela zużycia, linia sumy w logu, agent z dwoma modelami, brak wywołań). Inżynier uruchomił pytest u siebie (z atrapami `exceptiongroup` i `tomli` poza repo): 73 passed.
+- Test użytkownika: `python -m pytest tests/unit` → 73 passed (Python 3.14.10, pytest 9.2.0, 17 ostrzeżeń `langsmith`) - OK; polecenie `python -c` z `RunLog` - linie z godziną i polskimi znakami czytelne w PowerShellu, tabela `zuzycie.md` poprawna (kolumny w surowym tekście niewyrównane - tak ma być, Markdown wyrówna je przy wyświetlaniu).
+- Propozycja commita: „Krok 4: progress.py - RunLog: linie postępu, czasy etapów, błędy, zużycie modeli”
+
 ---
 
 ## Decyzje
@@ -66,3 +84,18 @@ Stan po ostatnim kroku (krok 2): `python -m pytest tests/unit` → 28 passed (17
 | 2 | `safe_join` z `ValueError`, odrzuca także sam katalog | własny wyjątek w `tools.py`; dopuszczenie samego katalogu | tryb mieszany |
 | 2 | Stałe BOM wewnątrz `_decode` (używa ich tylko ta funkcja); pomocniki z podłogą i czasownikiem (`_mask_value`, `_mask_match`) | stałe na poziomie modułu | tryb mieszany |
 | 2 | Wzorce `secret_values` w teście wpisane na stałe do czasu powstania `config.yaml` | odczyt `config.yaml` v1 w teście | tryb mieszany |
+| 3 | Ustawienia jako płaskie atrybuty `Config` (`llm_profiles_dic`, `llm_agents_dic`, `max_concurrency`, `knowledge_dir`, ...) | zagnieżdżone dataclassy jak w v1 (nowe klasy danych wymagają zgody) | zgoda (wariant A) |
+| 3 | `Config.__init__` tylko ustawia atrybuty, całą pracę robi `run()` (spis treści), sprawdzenia pomocnicze prywatne i na końcu klasy | wczytywanie w `__init__`; osobna funkcja wczytująca w `tools.py` | tryb mieszany |
+| 3 | Brak sekcji `pricing`: mierzymy tylko liczbę zużytych tokenów (`RunLog`, krok 4) | cennik w configu i liczenie kosztu jak w v1 | zgoda (decyzja użytkownika) |
+| 3 | Minima sprawdzane tylko dla liczb; dla dostawcy modeli dozwolony wyłącznie `openai_compatible` | sprawdzanie zakresów górnych; lista dostawców otwarta | tryb mieszany |
+| 3 | Agenci sprawdzani tylko pod kątem istnienia przypisanego profilu | sprawdzanie kompletu agentów (lista agentów dojdzie z feature'ami) | tryb mieszany |
+| 3 | Wzorce `secret_values` skopiowane z v1 (dwa wyrażenia z grupą `wartosc`); ocena po M5 | nowe wzorce od zera | zgoda („na razie ok”) |
+| 3 | Reguły stylowania 13-19 (docstringi, bloki z komentarzem i pustymi liniami, banery `run()`, opisowe nazwy, zmienne zamiast literałów w wywołaniach, osobne zmienne na wartości ze słowników, sufiksy `_dic`/`_lst`) zapisane w `AGENTS.md` i `architecture/standardy-programowania.md` | zasady tylko w rozmowie | zgoda (prośba użytkownika) |
+| 3 | Z plików repozytorium usunięte odniesienia do konkretnych środowisk; wartości środowiskowe użytkownik przełącza sam w `config.yaml` | zostawienie odniesień w dokumentach | zgoda (prośba użytkownika) |
+| 4 | Nazwy publicznych metod z czasownikiem: `write`, `write_error`, `measure_stage`, `record_usage`, `write_usage` | `error` i `stage` jak w v1 (zasada 5) | tryb mieszany |
+| 4 | Zużycie jako lista słowników (po jednym na wywołanie), sumy liczone przy zapisie tabeli | klasa danych `UsageStats` w `model.py` (nowa klasa danych wymaga zgody); słownik z sumami aktualizowany przy każdym wywołaniu | tryb mieszany |
+| 4 | Tabela bez kolumny kosztu: wiersz na agenta w kolejności pierwszego wywołania (kilka modeli jednego agenta w jednej komórce), wiersz `**razem**`; bez wywołań krótka informacja zamiast tabeli; linia `usage: ...` dopisywana do logu przez `write_usage` | kolumna kosztu; wiersz na parę agent-model | tryb mieszany (brak kosztów: zgoda z kroku 3) |
+| 4 | Konstruktor `RunLog` nie dotyka dysku; katalog `notatki/_robocze` powstaje przy pierwszym zapisie | tworzenie katalogu w konstruktorze (jak w v1) | tryb mieszany |
+| 4 | Jedna blokada `RLock` chroni zapis linii, błąd z tracebackiem i dopisanie zużycia | `Lock` (wymagałby osobnych metod bez blokady); brak blokady jak w v1 | tryb mieszany |
+| 4 | `RunLog(output_dir)` zna układ `notatki/_robocze` (zgodnie z planem), tę samą wiedzę ma `OutputDir` (krok 5) - ocena w kroku 6 | `RunLog(working_dir)` | tryb mieszany |
+| 4 | Ekran w testach sprawdzany przez podmianę `print` (monkeypatch) | `capsys` (notatki z v1) | tryb mieszany |
