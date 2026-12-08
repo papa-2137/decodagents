@@ -1,0 +1,26 @@
+# Przebieg transakcji: <robot>
+
+<!--
+Szablon opisu drogi jednej transakcji w robocie napisanym we frameworku: czym jest transakcja, kroki, decyzje, błędy i stany końcowe. Nagłówek (tytuł i linia `Wygenerowano:`) pisze kod: za <robot> wstawia nazwę katalogu robota, za <data> dzień wygenerowania (RRRR-MM-DD). Model pisze tylko sekcje od `## Czym jest transakcja` i dostaje tylko je, razem z komentarzami. Pisze z notatek plików robota i z pliku wiedzy frameworka z planu. Plik leży w `notatki/`, więc odsyłacz do notatki pliku ma postać [src/plik.py](pliki/src/plik.py.md), a miejsce w kodzie zapisuj tak jak w notatce: `funkcja`:linia.
+-->
+
+Wygenerowano: <data>
+
+## Czym jest transakcja
+<!-- wymagane: Skąd pochodzi transakcja (np. element listy z etapu pobrania danych), jakie ma pola i co oznacza w procesie, który robot obsługuje. Tylko to, co wynika z notatek i pliku wiedzy frameworka. -->
+
+## Kroki
+<!-- wymagane
+Lista numerowana kroków jednej transakcji w kolejności wykonania. Każdy krok ma pogrubiony tytuł, odsyłacz do notatki pliku z miejscem w kodzie w nawiasie i jedno do trzech zdań: co krok robi i z jakim systemem rozmawia.
+Przykład:
+1. **Otwórz kartę** ([src/card.py](pliki/src/card.py.md), `Card.open`:30) Otwiera kartę elementu w systemie i odczytuje jej status.
+-->
+
+## Decyzje i rozgałęzienia
+<!-- opcjonalne: Lista punktowana: miejsca, w których transakcja idzie różnymi drogami. Dla każdego: warunek, skutek każdej drogi i odsyłacz do notatki z miejscem w kodzie. -->
+
+## Błędy biznesowe i techniczne
+<!-- wymagane: Kiedy transakcja kończy się błędem biznesowym, a kiedy technicznym, i co framework oraz robot robią w każdym przypadku (ponowienie, pominięcie, zatrzymanie). Z odsyłaczami do notatek i miejscami w kodzie. Czego nie wiesz z notatek ani z pliku wiedzy, tego nie zgaduj - napisz to wprost. -->
+
+## Stany końcowe
+<!-- wymagane: Lista punktowana: w jakich stanach może zakończyć się transakcja i co robot wtedy zapisuje, zgłasza albo zostawia w systemie. Z odsyłaczami do notatek. -->

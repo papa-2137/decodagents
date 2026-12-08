@@ -57,6 +57,10 @@ class Config:
         # paths: po run() ścieżka bezwzględna
         self.knowledge_dir = None
 
+        # Stałe miejsca w repozytorium obok config.yaml (bez kluczy w pliku): szablony wyników i prompty agentów; po run() ścieżki bezwzględne
+        self.formats_dir = None
+        self.prompts_dir = None
+
         # technologies: nazwy włączonych technologii
         self.technologies_lst = []
 
@@ -83,7 +87,8 @@ class Config:
         Po kolei czyta sekcje `llm`, `paths`, `technologies`, `scan` i `analysis`. Przy pierwszym
         brakującym kluczu, kluczu spoza listy dozwolonych albo wartości złego typu przerywa pracę
         wyjątkiem `ConfigError` z opisem miejsca błędu. Na końcu upewnia się, że każdy agent jest
-        przypisany do istniejącego profilu modelu, i zamienia ścieżkę względną na bezwzględną.
+        przypisany do istniejącego profilu modelu, zamienia ścieżkę względną na bezwzględną i wylicza katalogi
+        szablonów wyników (`formaty/`) i promptów agentów (`prompts/`) leżące obok pliku configu.
         Po `run()` atrybuty ustawień są gotowe do odczytu przez resztę programu.
         """
         self._read_yaml()
@@ -430,15 +435,21 @@ class Config:
     def _resolve_paths(
         self,
     ) -> None:
-        """Zamienia ścieżkę katalogu wiedzy na bezwzględną, jeśli w configu jest zapisana jako względna.
+        """Zamienia ścieżkę katalogu wiedzy na bezwzględną i wylicza katalogi szablonów wyników i promptów.
 
-        Ścieżka względna jest liczona od katalogu, w którym leży `config.yaml`, a nie od katalogu,
-        z którego uruchomiono program. Ścieżka bezwzględna zostaje bez zmian.
-        Zmienia: `knowledge_dir`. Czyta: `config_dir`.
+        Ścieżka względna katalogu wiedzy jest liczona od katalogu, w którym leży `config.yaml`, a nie od katalogu,
+        z którego uruchomiono program; ścieżka bezwzględna zostaje bez zmian. Szablony wyników (`formaty/`)
+        i prompty agentów (`prompts/`) leżą w stałych miejscach repozytorium obok `config.yaml`, więc nie mają
+        kluczy w pliku - ich ścieżki wynikają tylko z miejsca configu.
+        Wypełnia: `formats_dir`, `prompts_dir`. Zmienia: `knowledge_dir`. Czyta: `config_dir`.
         """
         # Ścieżkę względną doklejamy do katalogu configu i normalizujemy (usuwamy kropki i podwójne ukośniki).
         if not os.path.isabs(self.knowledge_dir):
             self.knowledge_dir = os.path.normpath(os.path.join(self.config_dir, self.knowledge_dir))
+
+        # Szablony wyników i prompty agentów leżą w katalogach `formaty` i `prompts` obok configu.
+        self.formats_dir = os.path.join(self.config_dir, "formaty")
+        self.prompts_dir = os.path.join(self.config_dir, "prompts")
 
     # --- Sprawdzenia wartości używane przez kilka metod ---
 

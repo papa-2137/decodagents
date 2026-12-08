@@ -365,12 +365,21 @@ def test_for_prompt_returns_sections_without_head(tmp_path):
     assert prompt_text.endswith("Brak.\" -->\n")
 
 
-# --- Szablon notatki z repozytorium ---
+# --- Szablony z repozytorium ---
 
-def load_repo_note_template() -> _formats.Template:
-    """Wczytuje szablon notatki `formaty/notatka.md` z repozytorium i zwraca obiekt `Template`."""
-    # Ścieżka szablonu liczona od katalogu testów.
-    template_path = os.path.join(os.path.dirname(__file__), "..", "..", "formaty", "notatka.md")
+def get_repo_formats_dir() -> str:
+    """Zwraca ścieżkę katalogu `formaty/` z repozytorium, liczoną od katalogu testów."""
+    formats_dir = os.path.join(os.path.dirname(__file__), "..", "..", "formaty")
+
+    return formats_dir
+
+
+def load_repo_template(
+    template_file_name: str,
+) -> _formats.Template:
+    """Wczytuje szablon `formaty/<template_file_name>` z repozytorium i zwraca obiekt `Template`."""
+    # Ścieżka szablonu w katalogu `formaty/`.
+    template_path = os.path.join(get_repo_formats_dir(), template_file_name)
 
     # Wczytanie szablonu: błąd w pliku szablonu przerywa test z opisem usterki.
     template = _formats.Template(template_path)
@@ -382,7 +391,7 @@ def load_repo_note_template() -> _formats.Template:
 def test_repo_note_template_has_all_sections_in_plan_order() -> None:
     """Szablon notatki z repozytorium ma trzynaście sekcji w kolejności z planu."""
     # Wczytanie szablonu notatki z repozytorium.
-    template = load_repo_note_template()
+    template = load_repo_template("notatka.md")
 
     # Nazwy sekcji w kolejności szablonu.
     expected_names_lst = [
@@ -407,7 +416,7 @@ def test_repo_note_template_required_sections_depend_on_role(
 ) -> None:
     """W szablonie notatki lista funkcji jest wymagana tylko dla kodu, a czynności dla kodu i plików uruchamiających."""
     # Wczytanie szablonu i pytanie o sekcje wymagane dla roli.
-    template = load_repo_note_template()
+    template = load_repo_template("notatka.md")
     required_names_lst = template.required_sections(role)
 
     # Sprawdzenie nazw w kolejności szablonu.
@@ -417,7 +426,7 @@ def test_repo_note_template_required_sections_depend_on_role(
 def test_repo_note_example_needs_no_fixes() -> None:
     """Notatka wzorcowa robota 02 ma dobrą formę dla roli `kod` i nie ma pustych sekcji do uzupełnienia."""
     # Wczytanie szablonu notatki z repozytorium.
-    template = load_repo_note_template()
+    template = load_repo_template("notatka.md")
 
     # Ścieżka notatki wzorcowej liczona od katalogu testów.
     example_path = os.path.join(os.path.dirname(__file__), "..", "przyklady", "notatki", "raport.py.md")
@@ -438,7 +447,7 @@ def test_repo_note_example_needs_no_fixes() -> None:
 def test_repo_note_template_prompt_has_sections_without_header() -> None:
     """Tekst szablonu notatki do promptu zawiera wszystkie sekcje, a nie zawiera wzoru nagłówka pisanego przez kod."""
     # Wczytanie szablonu i pobranie tekstu do promptu.
-    template = load_repo_note_template()
+    template = load_repo_template("notatka.md")
     prompt_text = template.for_prompt()
 
     # Tekst zaczyna się od pierwszej sekcji i nie ma wzoru nagłówka.
@@ -448,3 +457,119 @@ def test_repo_note_template_prompt_has_sections_without_header() -> None:
     # Każda sekcja szablonu ma w tekście swój nagłówek.
     for section_name in template.sections_dic:
         assert f"## {section_name}\n" in prompt_text
+
+
+@pytest.mark.parametrize(
+    "template_file_name, expected_names_lst, optional_names_lst",
+    [
+        ("plan.md", ["Podsumowanie", "Framework", "Kolejność czytania", "Pliki"], []),
+        ("recenzja.md", ["Uwagi"], []),
+        ("przebieg_frameworku.md", ["Framework", "Etapy", "Ponowienia i błędy"], []),
+        (
+            "przebieg_transakcji.md",
+            ["Czym jest transakcja", "Kroki", "Decyzje i rozgałęzienia", "Błędy biznesowe i techniczne", "Stany końcowe"],
+            ["Decyzje i rozgałęzienia"],
+        ),
+        (
+            "przebieg.md",
+            ["Uruchomienie", "Kroki", "Pętle i rozgałęzienia", "Drogi zakończenia"],
+            ["Pętle i rozgałęzienia"],
+        ),
+        (
+            "przekroje.md",
+            ["Dane i łańcuchy", "Błędy", "Ustawienia", "Systemy i dostępy", "Terminy"],
+            ["Dane i łańcuchy", "Błędy", "Ustawienia", "Systemy i dostępy", "Terminy"],
+        ),
+        ("pytania_kontrolne.md", ["Pytania"], []),
+        ("przeglad_indeksu.md", ["Co robi robot", "Przepływ od początku do końca", "Najważniejsze ryzyka"], []),
+        (
+            "index.md",
+            [
+                "Przegląd", "Jak czytać ten zestaw", "Kolejność czytania", "Spis notatek", "Pliki wyników",
+                "Drzewo plików", "Pokrycie",
+            ],
+            ["Pokrycie"],
+        ),
+    ],
+    ids=[
+        "plan", "recenzja", "przebieg_frameworku", "przebieg_transakcji", "przebieg", "przekroje",
+        "pytania_kontrolne", "przeglad_indeksu", "index",
+    ],
+)
+def test_repo_template_has_expected_sections(
+    template_file_name: str,
+    expected_names_lst: list[str],
+    optional_names_lst: list[str],
+) -> None:
+    """Każdy szablon wyniku z repozytorium ma sekcje w kolejności z planu, a wymagane są wszystkie poza opcjonalnymi."""
+    # Wczytanie szablonu i pytanie o sekcje wymagane (te szablony nie zależą od roli pliku).
+    template = load_repo_template(template_file_name)
+    required_names_lst = template.required_sections("kod")
+
+    # Sekcje wymagane to wszystkie sekcje szablonu poza opcjonalnymi.
+    expected_required_names_lst = [name for name in expected_names_lst if name not in optional_names_lst]
+
+    # Sprawdzenie nazw sekcji i sekcji wymaganych w kolejności szablonu.
+    assert list(template.sections_dic) == expected_names_lst
+    assert required_names_lst == expected_required_names_lst
+
+
+def test_every_repo_template_loads() -> None:
+    """Każdy plik z `formaty/` poza `README.md` i `starting_prompt.md` wczytuje się jako szablon z co najmniej jedną sekcją."""
+    # Pliki katalogu `formaty/`, które nie są szablonami.
+    formats_dir = get_repo_formats_dir()
+    non_template_names_lst = ["README.md", "starting_prompt.md"]
+
+    # Wczytanie każdego szablonu: błąd w którymkolwiek przerywa test z nazwą szablonu i sekcji.
+    for file_name in sorted(os.listdir(formats_dir)):
+        # README i instrukcja dla modelu nie mają sekcji w formacie szablonu.
+        if file_name in non_template_names_lst:
+            continue
+
+        template = load_repo_template(file_name)
+        assert len(template.sections_dic) >= 1, file_name
+
+
+def test_repo_review_template_accepts_no_remarks_as_content() -> None:
+    """W recenzji sama linia `Brak uwag.` jest treścią wymaganej sekcji, a brak sekcji `Uwagi` jest problemem."""
+    # Wczytanie szablonu recenzji i kontrola dwóch odpowiedzi recenzenta.
+    template = load_repo_template("recenzja.md")
+    problems_without_remarks_lst = template.check_headings("## Uwagi\nBrak uwag.\n", "kod")
+    problems_without_section_lst = template.check_headings("Brak uwag.\n", "kod")
+
+    # Odpowiedź z linią `Brak uwag.` jest poprawna, a odpowiedź bez nagłówka nie.
+    assert problems_without_remarks_lst == []
+    assert len(problems_without_section_lst) >= 1
+
+
+def test_repo_index_template_has_fixed_text_for_code_to_copy() -> None:
+    """Sekcje stałego tekstu w `index.md` mają treść do skopiowania, a sekcje składane przez kod mają same komentarze."""
+    # Wczytanie szablonu i jego tekstu: kod wycina z niego sekcje tak samo jak z dokumentu.
+    template = load_repo_template("index.md")
+    with open(template.template_path, encoding="utf-8") as template_file:
+        template_text = template_file.read()
+
+    # Wycięcie sekcji ze stałym tekstem i jednej sekcji składanej przez kod.
+    reading_text = template.cut_section(template_text, "Jak czytać ten zestaw")
+    result_files_text = template.cut_section(template_text, "Pliki wyników")
+    notes_list_text = template.cut_section(template_text, "Spis notatek")
+
+    # Stały tekst opisuje przebieg warunkowo (z frameworkiem albo bez), a sekcja składana przez kod jest pusta.
+    assert reading_text.startswith("Ten katalog zawiera notatki")
+    assert "`notatki/przebieg_frameworku.md`" in result_files_text
+    assert "`notatki/przebieg.md`" in result_files_text
+    assert notes_list_text == ""
+
+
+def test_repo_starting_prompt_is_plain_text_without_placeholders() -> None:
+    """Instrukcja dla przyszłego modelu odsyła do `index.md` i nie ma znaczników do podstawienia (kopia bez zmian)."""
+    # Odczyt instrukcji z katalogu `formaty/`.
+    starting_prompt_path = os.path.join(get_repo_formats_dir(), "starting_prompt.md")
+    with open(starting_prompt_path, encoding="utf-8") as starting_prompt_file:
+        starting_prompt_text = starting_prompt_file.read()
+
+    # Instrukcja zaczyna pracę od indeksu, a nie ma w niej znaczników `{...}` ani `<robot>` i `<data>`.
+    assert "`index.md`" in starting_prompt_text
+    assert "{" not in starting_prompt_text
+    assert "<robot>" not in starting_prompt_text
+    assert "<data>" not in starting_prompt_text

@@ -1,6 +1,7 @@
 """Testy `decodagents/run.py`: pełny przebieg na małym robocie, błędy użytkownika na starcie, błąd w trakcie i Ctrl+C."""
 
 import os
+import shutil
 import sys
 
 import decodagents.run as _run
@@ -79,6 +80,24 @@ def test_run_creates_output_and_log_for_valid_project(tmp_path):
     assert log_lines_lst[-1].endswith(f"main: gotowe - wyniki: {os.path.join(project_path, 'decodagents_notes')}")
 
 
+def test_run_copies_starting_prompt_to_output_top(tmp_path):
+    # Uruchomienie programu na małym robocie z domyślnym configiem repozytorium.
+    project_path = make_project(tmp_path)
+    exit_code = _run.DecodagentsRun(project_path).run()
+
+    # Odczyt szablonu z repozytorium i jego kopii z katalogu wyników.
+    template_path = os.path.join(os.path.dirname(REPO_CONFIG), "formaty", "starting_prompt.md")
+    copied_path = os.path.join(project_path, "decodagents_notes", "starting_prompt.md")
+    with open(template_path, encoding="utf-8") as template_file:
+        template_text = template_file.read()
+    with open(copied_path, encoding="utf-8") as copied_file:
+        copied_text = copied_file.read()
+
+    # Sprawdzenie, czy kopia leży na górze katalogu wyników i jest identyczna z szablonem.
+    assert exit_code == 0
+    assert copied_text == template_text
+
+
 def test_run_again_on_same_project_succeeds(tmp_path):
     # Dwa uruchomienia programu na tym samym robocie.
     project_path = make_project(tmp_path)
@@ -150,6 +169,27 @@ def test_run_refuses_foreign_output_dir_and_keeps_it(tmp_path, monkeypatch):
     assert printed_stream is sys.stderr
     assert "nie został utworzony przez ten program" in printed_line
     assert foreign_text == "nie kasować"
+
+
+def test_run_refuses_missing_starting_prompt_template(tmp_path, monkeypatch):
+    # Config skopiowany do katalogu, obok którego nie ma katalogu `formaty`.
+    project_path = make_project(tmp_path)
+    config_dir = os.path.join(str(tmp_path), "repo")
+    os.makedirs(config_dir)
+    copied_config_path = os.path.join(config_dir, "config.yaml")
+    shutil.copyfile(REPO_CONFIG, copied_config_path)
+
+    # Zbieranie linii wypisywanych na ekran i uruchomienie programu z tym configiem.
+    printed_lines_lst = capture_printed_lines(monkeypatch)
+    exit_code = _run.DecodagentsRun(project_path, copied_config_path).run()
+
+    # Sprawdzenie, czy program odmówił jedną linią z nazwą szablonu, a katalog wyników nie dostał kopii.
+    printed_line, printed_stream = printed_lines_lst[0]
+    assert exit_code == 1
+    assert len(printed_lines_lst) == 1
+    assert printed_stream is sys.stderr
+    assert "Nie znaleziono szablonu starting_prompt.md" in printed_line
+    assert not os.path.exists(os.path.join(project_path, "decodagents_notes", "starting_prompt.md"))
 
 
 # --- Błąd w trakcie przebiegu ---

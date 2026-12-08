@@ -64,8 +64,9 @@ class DecodagentsRun:
     ) -> int:
         """Uruchamia program na robocie i zwraca kod wyjścia: 0 - sukces, 1 - błąd, 130 - przerwanie (Ctrl+C).
 
-        Po kolei sprawdza katalog robota, wczytuje config i przygotowuje katalog wyników. Błąd użytkownika
-        na tym etapie (zły katalog robota, błąd w configu, obcy katalog wyników) kończy program jedną linią
+        Po kolei sprawdza katalog robota, wczytuje config i przygotowuje katalog wyników (razem z kopią
+        `starting_prompt.md` dla przyszłego modelu). Błąd użytkownika na tym etapie (zły katalog robota,
+        błąd w configu, obcy katalog wyników, brak szablonu `starting_prompt.md`) kończy program jedną linią
         komunikatu na ekranie błędów i kodem 1, zanim powstanie log. Potem otwiera log, wykonuje przebieg
         i zapisuje podsumowanie; błąd w trakcie przebiegu trafia do logu z tracebackiem.
         """
@@ -117,13 +118,20 @@ class DecodagentsRun:
     def _prepare_output(
         self,
     ) -> None:
-        """Przygotowuje katalog wyników w katalogu robota; obcy katalog kończy się `OutputError`, niczego nie kasując.
+        """Przygotowuje katalog wyników w katalogu robota i kopiuje do niego `starting_prompt.md`.
 
-        Wypełnia: `output`. Czyta: `project_path`.
+        Obcy katalog wyników kończy się `OutputError`, niczego nie kasując; brak szablonu `starting_prompt.md`
+        też jest `OutputError`, ale zgłaszany już po przygotowaniu katalogu (notatki z poprzedniego przebiegu
+        są wtedy usunięte - brak szablonu to usterka repozytorium, nie robota).
+        Wypełnia: `output`. Czyta: `project_path`, `config`.
         """
         # Utworzenie lub wyczyszczenie katalogu wyników, ze znacznikiem i sprawdzeniem prawa zapisu.
         self.output = _output.OutputDir(self.project_path)
         self.output.prepare()
+
+        # Kopia instrukcji dla przyszłego modelu z szablonu w repozytorium na górę katalogu wyników.
+        starting_prompt_template_path = os.path.join(self.config.formats_dir, "starting_prompt.md")
+        self.output.copy_starting_prompt(starting_prompt_template_path)
 
     def _show_start_error(
         self,

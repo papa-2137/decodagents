@@ -102,6 +102,8 @@ def test_init_does_not_read_file(tmp_path):
     # Sprawdzenie, czy konstruktor niczego nie wczytał, a atrybuty mają wartości początkowe.
     assert config.llm_profiles_dic == {}
     assert config.knowledge_dir is None
+    assert config.formats_dir is None
+    assert config.prompts_dir is None
 
 
 def test_relative_path_is_counted_from_config_dir(tmp_path, monkeypatch):
@@ -115,6 +117,20 @@ def test_relative_path_is_counted_from_config_dir(tmp_path, monkeypatch):
 
     # Sprawdzenie, czy ścieżka jest liczona od katalogu configu, a nie od katalogu bieżącego.
     assert config.knowledge_dir == os.path.join(str(tmp_path), "wiedza")
+
+
+def test_formats_and_prompts_dirs_are_next_to_config(tmp_path, monkeypatch):
+    # Przejście do innego katalogu niż ten, w którym leży config, żeby ścieżki nie dało się policzyć od katalogu bieżącego.
+    other_directory = tmp_path / "inny"
+    other_directory.mkdir()
+    monkeypatch.chdir(other_directory)
+
+    # Wczytanie configu, który nie ma kluczy `formaty` ani `prompts`.
+    config = run_config(tmp_path, make_valid_config_content())
+
+    # Sprawdzenie, czy katalogi szablonów i promptów leżą obok pliku configu jako ścieżki bezwzględne.
+    assert config.formats_dir == os.path.join(str(tmp_path), "formaty")
+    assert config.prompts_dir == os.path.join(str(tmp_path), "prompts")
 
 
 def test_absolute_path_stays_unchanged(tmp_path):
@@ -217,6 +233,8 @@ def test_repo_config_is_valid():
     assert config.technologies_lst == ["python"]
     assert assigned_profile_names_set <= profile_names_set
     assert os.path.isabs(config.knowledge_dir)
+    assert os.path.isfile(os.path.join(config.formats_dir, "notatka.md"))
+    assert os.path.isfile(os.path.join(config.prompts_dir, "zasady_formy.md"))
     assert len(config.secret_values_lst) == 2
 
 
