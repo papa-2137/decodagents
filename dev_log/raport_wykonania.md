@@ -10,7 +10,7 @@
 | A - Fundament (kroki 1-6) | ✅ (archiwum) |
 | B - Model, szablony i prompty (7-11) | ✅ (archiwum) |
 | C - Formaty i wiedza (12-14, z 13a) | ✅ (archiwum) |
-| D - Skan i graf (15-18) | 🟡 (krok 15 ✅) |
+| D - Skan i graf (15-18) | 🟡 (kroki 15-16 ✅) |
 | E - Notatki (19-26) | ⬜ |
 | F - Pliki przekrojowe i index (27-31) | ⬜ |
 | G - Rozszerzalność i porządek (32-34) | ⬜ |
@@ -20,7 +20,7 @@ Kamienie milowe: M1 szkielet (krok 6) ✅ · M2 model, szablony, prompty (11) �
 
 Archiwum zamkniętych faz: `dev_log/raport_wykonania_fazy_A-C.md` (kroki 1-14 z 13a, z wpisami kroków i stanem po kroku 13).
 
-Stan po ostatnim kroku (krok 15): `python -m pytest tests/unit` → 265 passed, 4 skipped (test stałych nazw sekcji w klasach czeka na pierwszą klasę; test kontraktu czeka na `python.py` oraz projekty `uipath` i `nice`) · linie kodu → 3502 (pakiet `decodagents/` 3085: `config.py` 559, `formats.py` 459, `progress.py` 406, `llm.py` 362, `tools.py` 258, `output.py` 242, `prompts.py` 216, `run.py` 213, `generate.py` 185, `knowledge.py` 180; `technologies/` 386: `base.py` 338, `uipath.py` 25, `nice.py` 23; `main.py` 31) · linie `tests/` → 4547 (testy jednostkowe 3991, w tym `test_formats.py` 822, `test_llm.py` 406, `test_technology_contract.py` 362, `test_progress.py` 306; `probe_llm.py` 443, `fakes.py` 108) · rozmiar: testy 4547 linii wobec 3502 kodu - cel „testy nie większe niż kod” przekroczony głównie przez `test_formats.py` i `test_knowledge.py`; ocena względem v1 jak w archiwum faz A-C (stan po kroku 13), z tą poprawką, że `formats.py` (459) jest dużo krótszy od `formats.py` v1 (824), ale ma mniej zadań (M7)
+Stan po ostatnim kroku (krok 16): `python -m pytest tests/unit` → 286 passed, 3 skipped (test stałych nazw sekcji w klasach czeka na pierwszą klasę; test kontraktu czeka na projekty `uipath` i `nice`) · linie kodu → 3793 (pakiet `decodagents/` 3085: `config.py` 559, `formats.py` 459, `progress.py` 406, `llm.py` 362, `tools.py` 258, `output.py` 242, `prompts.py` 216, `run.py` 213, `generate.py` 185, `knowledge.py` 180; `technologies/` 677: `base.py` 338, `python.py` 291, `uipath.py` 25, `nice.py` 23; `main.py` 31) · linie `tests/` → 4792 (testy jednostkowe 4236, w tym `test_formats.py` 822, `test_llm.py` 406, `test_technology_contract.py` 366, `test_progress.py` 306, `test_python.py` 241; `probe_llm.py` 443, `fakes.py` 108) · rozmiar: testy 4792 linii wobec 3793 kodu - cel „testy nie większe niż kod” przekroczony głównie przez `test_formats.py` i `test_knowledge.py`; ocena względem v1 jak w archiwum faz A-C (stan po kroku 13), z tą poprawką, że `formats.py` (459) jest dużo krótszy od `formats.py` v1 (824), ale ma mniej zadań (M7)
 
 ---
 
@@ -47,6 +47,15 @@ Wpisy faz otwartych dopisujemy poniżej.
 - Rozmiary: kod kroku 386 linii (`base.py` 338, `uipath.py` 25, `nice.py` 23), test 362.
 - Test użytkownika: `python -m pytest tests/unit/test_technology_contract.py -q -rs` (oczekiwane 21 passed, 3 skipped), `python -m pytest tests/unit -q` (oczekiwane 265 passed, 4 skipped) i dwa polecenia `python -c` z komunikatami błędów loadera (`uipath` - niezaimplementowana, `cobol` - brak pliku) - potwierdzone słownie: „OK, jedziemy dalej”.
 - Propozycja commita: „Krok 15: kontrakt technologii - Technology, TechnologyLoader, puste UiPath i NICE”
+
+### Krok 16. Technologia Python - ✅
+- Co zrobione: `decodagents/technologies/python.py` (291 linii) - klasa `Python(Technology)`: `detect` (jest plik `.py`), `is_source` (`.py` w dowolnej wielkości liter), `find_units` (`ast`: klasy, funkcje, `async def`, metody `Klasa.metoda`, klasy zagnieżdżone; linia początku to linia `def`/`class`; funkcja wewnątrz funkcji nie jest jednostką; ostrzeżenia składni wyciszone; błąd składni, znak null i brak pliku dają `[]`), `find_entrypoints` (blok `if __name__ == "__main__":` na poziomie modułu oraz pliki wołane w skryptach `.bat`/`.cmd`/`.ps1`: `python`, `pythonw`, `py`, opcje przed plikiem, `-m pakiet.modul`, ścieżka liczona od katalogu skryptu, a potem od katalogu głównego robota). Metody prywatne: `_find_main_blocks`, `_is_main_check`, `_find_launched_files`, `_find_launched_in_script`, `_resolve_launched_path`, `_collect_units`, `_parse_file`.
+- Przeniesione z v1: logika `technologies/python.py` (jednostki z klasami, punkty wejścia z `__main__` i z skryptów, wzorzec wywołania Pythona) bez `references` i `find_hooks`; funkcje pomocnicze przepisane na prywatne metody klasy (funkcje tylko w `tools.py`); testy z `test_technology_python.py` v1 (wykrycie, jednostki, punkty wejścia) przepisane na nowe nazwy i opisy powodów.
+- Decyzje i odstępstwa od planu: szczegóły w tabeli decyzji (wiersze „16”): powód punktu wejścia pisany słowami z numerem linii w nawiasie, blok `__main__` tylko przy operatorze `==`, nieczytelny plik daje „brak danych”.
+- Testy: `tests/unit/test_python.py` (241 linii) - 20 testów: wykrycie i źródła (2), jednostki projektu przykładowego, klasa zagnieżdżona z `async def` i funkcją wewnętrzną, dekorator, ścieżka Windows w napisie przy ostrzeżeniach zamienionych na błędy (test nie przechodzi bez wyciszenia - sprawdzone), 4 przypadki pliku uszkodzonego lub brakującego, punkty wejścia projektu przykładowego, skrypt z `-u`, `py -3.12 -m`, ścieżką z `\` i plikiem spoza projektu, 7 kształtów warunku `__main__`, brak wyjątku dla plików uszkodzonych. Test kontraktu z kroku 15 sprawdza teraz Pythona na projekcie przykładowym (22 passed, 2 skipped). W teście kontraktu literały list w wywołaniach zamienione na zmienne (reguła 17). `python -m pytest tests/unit` → 286 passed, 3 skipped.
+- Rozmiary: `python.py` 291 (v1: 350), `test_python.py` 241 (v1: 210 razem z testami `references` i `find_hooks`).
+- Test użytkownika: `python -m pytest tests/unit/test_python.py -q` (oczekiwane 20 passed), `python -m pytest tests/unit/test_technology_contract.py -q -rs` (22 passed, 2 skipped), `python -m pytest tests/unit -q` (286 passed, 3 skipped) i `TechnologyLoader` na projekcie przykładowym (jednostka `MiniWorker.automation_process` 19-22, dwa punkty wejścia `main.py`) - potwierdzone słownie: „Przeszło, jedziemy dalej”.
+- Propozycja commita: „Krok 16: technologia Python - jednostki i punkty wejścia”
 
 ---
 
@@ -176,3 +185,8 @@ Wpisy faz otwartych dopisujemy poniżej.
 | 15 | Klasy pustych technologii: `UiPath` i `Nice` (v1: `UiPathTechnology`, `NiceTechnology`); `technologies/__init__.py` pozostaje pusty | nazwy z v1; rejestr w `__init__.py` | tryb mieszany |
 | 15 | Test kontraktu sparametryzowany po `python`, `uipath`, `nice`: pomijany, gdy brak projektu `tests/przyklady/<nazwa>/` albo pliku technologii (`pytest.importorskip`), więc technologia zaczyna być sprawdzana po dodaniu obu, bez zmian w teście; wszystkie testy `base.py` w jednym pliku `test_technology_contract.py` (nazwa z planu) | lista `_NOT_YET` jak w v1; osobny plik na loader | tryb mieszany |
 | 15 | Testy loadera zapisują prawdziwe pliki `fake_*.py` w `tmp_path` i dopinują katalog do `__path__` pakietu `decodagents.technologies` (fixture czyści `sys.modules`), zamiast wstawiać atrapy do `sys.modules` | atrapy modułów w `sys.modules` | tryb mieszany |
+| 16 | Powód punktu wejścia to krótki tekst z numerem linii w nawiasie: `blok if __name__ == "__main__" (linia 31)` i `uruchamiany ze skryptu run.bat (linia 3)` (`EntryPoint` nie ma pola linii; v1: `run.bat:3`) | zapis `run.bat:3` jak w v1; linia w osobnym polu | tryb mieszany |
+| 16 | Blok `__main__` rozpoznawany tylko przy operatorze `==` (v1 nie sprawdzał operatora, więc `!=` też by przeszło); tylko na poziomie modułu | rozpoznawanie dowolnego porównania; bloki w funkcjach | tryb mieszany |
+| 16 | Plik nieczytelny (`OSError`, `ValueError` z `read_file`) albo z błędem składni daje „brak danych” (pusta lista jednostek, brak punktu wejścia); błąd odczytu łapie technologia (`_parse_file`, `_find_launched_in_script`) | przepuszczanie wyjątku do skanera | tryb mieszany |
+| 16 | Klasa technologii nazywa się `Python` (plan; v1: `PythonTechnology`); funkcje pomocnicze v1 (`_parse`, `_collect_units`, `_resolve_import` itd.) to prywatne metody klasy, bez funkcji modułowych; wzorzec wywołania Pythona w skrypcie przeniesiony bez zmian i trzymany w metodzie, która go używa | funkcje modułowe jak w v1; stała modułowa na wzorzec | tryb mieszany |
+| 16 | Test na ścieżkę Windows w napisie wykonuje `find_units` przy ostrzeżeniach zamienionych na błędy, więc pilnuje wyciszenia w kodzie (bez wyciszenia plik byłby uznany za błędny) | test bez sprawdzenia ostrzeżeń | tryb mieszany |
