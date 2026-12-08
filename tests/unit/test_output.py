@@ -228,6 +228,20 @@ def test_copy_starting_prompt_copies_template_unchanged(tmp_path):
     assert read_file(copied_path) == "# Zasady\nZacznij od `index.md` {nazwa_robota}\n"
 
 
+def test_copy_starting_prompt_removes_dev_comments(tmp_path):
+    # Szablon z blokiem komentarza dla dewelopera na początku i notką w środku.
+    output = make_prepared_output(tmp_path)
+    template_path = os.path.join(str(tmp_path), "formaty", "starting_prompt.md")
+    template_text = "<!-- dev: ZAKRES EDYCJI\nKto pisze: zespół.\n-->\n\n# Zasady\n<!-- dev: notka -->\nZacznij od `index.md`\n"
+    write_file(template_path, template_text)
+
+    # Kopiowanie szablonu do katalogu wyników.
+    copied_path = output.copy_starting_prompt(template_path)
+
+    # Sprawdzenie, czy w kopii nie ma komentarzy `dev:`, a reszta tekstu została bez zmian.
+    assert read_file(copied_path) == "\n# Zasady\nZacznij od `index.md`\n"
+
+
 def test_copy_starting_prompt_refuses_missing_template(tmp_path):
     # Szablon, którego nie ma na dysku.
     output = make_prepared_output(tmp_path)

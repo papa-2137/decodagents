@@ -1,4 +1,4 @@
-"""Funkcje bezstanowe: odczyt obcych plików, numerowanie linii, maskowanie sekretów, podział Markdown na sekcje, bezpieczna ścieżka.
+"""Funkcje bezstanowe: odczyt obcych plików, numerowanie linii, maskowanie sekretów, podział Markdown na sekcje, usuwanie komentarzy dla dewelopera, bezpieczna ścieżka.
 
 Istnieje, bo roboty piszą ludzie na Windows: pliki są w UTF-8 z BOM i bez, w cp1250, czasem w UTF-16.
 Jedno miejsce odczytu sprawia, że problem kodowań nie wraca w każdym module, a obcy plik nigdy nie przerywa
@@ -200,6 +200,30 @@ def find_sections(
     end_indexes_lst = heading_indexes_lst[1:] + [len(markdown_lines_lst)]
     sections_lst = list(zip(section_names_lst, heading_indexes_lst, end_indexes_lst))
     return sections_lst
+
+
+def remove_dev_comments(
+    markdown_text: str,
+) -> str:
+    """Usuwa z tekstu Markdown komentarze dla dewelopera: każdy komentarz od `<!-- dev:` do najbliższego `-->`, także wielolinijkowy.
+
+    Po co: szablony w `formaty/` niosą notatki dla osób, które je zmieniają (zakres edycji szablonu, nazwy
+    sekcji czytane przez kod). Model, kontrola nagłówków i przyszły czytelnik wyników nie mają ich widzieć.
+
+    Uwaga: komentarz stojący w osobnych liniach znika razem z tymi liniami, więc nie zostaje po nim pusta
+    linia; komentarz w środku linii znika sam, a reszta linii zostaje. Komentarz jest rozpoznawany po słowie
+    `dev:` zaraz po `<!--` (białe znaki między nimi są dozwolone). Inne komentarze, np. `<!-- wymagane: ... -->`,
+    zostają bez zmian. Końce linii `\\r\\n` poza usuniętymi komentarzami nie są zmieniane.
+    """
+    # Komentarze zajmujące całe linie znikają razem z końcem linii, żeby nie zostawiać po nich pustych linii.
+    dev_lines_pattern = r"^[ \t]*<!--\s*dev:(?:(?!-->).)*-->[ \t]*(?:\r?\n|\Z)"
+    text_without_dev_lines = re.sub(dev_lines_pattern, "", markdown_text, flags=re.S | re.M)
+
+    # Komentarze w środku linii znikają same; reszta linii zostaje.
+    dev_inline_pattern = r"<!--\s*dev:(?:(?!-->).)*-->"
+    text_without_dev_comments = re.sub(dev_inline_pattern, "", text_without_dev_lines, flags=re.S)
+
+    return text_without_dev_comments
 
 
 # --- Ścieżki ---

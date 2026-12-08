@@ -1,3 +1,11 @@
+<!-- dev: ZAKRES EDYCJI
+Kto pisze: nagłówek (tytuł z `<robot>` i linia `Wygenerowano:`) - kod, klasa CrossSectionWriter (decodagents/agents/cross_writer.py); sekcje od `## Dane i łańcuchy` - model (CrossSectionWriter, przy wielu grupach notatek także scalanie części).
+Kto czyta: model dostaje same sekcje z komentarzami (PromptBuilder, decodagents/prompts.py); kod sprawdza nagłówki (Template, decodagents/formats.py); IndexWriter (decodagents/agents/index_writer.py) bierze gotowy plik jako wejście przeglądu; gotowy plik czyta przyszły model.
+Bez zmiany kodu wolno: zmieniać, dodawać, usuwać i przestawiać sekcje oraz ich instrukcje i wymagalność (kod nie czyta nazw sekcji tego szablonu); po zmianie sekcji popraw opis `notatki/przekroje.md` w sekcji `Pliki wyników` szablonu `index.md`; zmieniać tytuł i opis przed pierwszą sekcją.
+Wymaga zmiany kodu: zmiana nazwy tego szablonu albo nazwy pliku wyniku `notatki/przekroje.md`; zmiana linii nagłówka albo znaczników `<robot>`, `<data>`; zmiana zestawu sekcji notatek, z których powstają przekroje (to dotyczy szablonu notatki).
+Sekcje o stałych nazwach: brak
+-->
+
 # Przekroje: <robot>
 
 <!--
@@ -5,6 +13,7 @@ Szablon wątków przekrojowych: informacje z wielu notatek zebrane tematycznie, 
 -->
 
 Wygenerowano: <data>
+<!-- dev: STAŁA NAZWA - CrossSectionWriter (decodagents/agents/cross_writer.py) zapisuje nagłówek przekrojów: tytuł ze znacznikiem `<robot>` i linię `Wygenerowano:` ze znacznikiem `<data>`; zmiana wymaga zmiany stałej w CrossSectionWriter; test_formats.py to wykryje -->
 
 ## Dane i łańcuchy
 <!-- opcjonalne: Dane robota i drogi, jakimi płyną: skąd pochodzą, w którym pliku powstają, przez jakie pliki i kroki przechodzą i gdzie trafiają (łańcuch: źródło, kroki pośrednie, miejsce docelowe). Każdy element z odsyłaczem do notatki. Bez wartości sekretów. -->

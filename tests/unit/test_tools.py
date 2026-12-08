@@ -194,6 +194,38 @@ def test_find_sections_returns_empty_list_without_sections() -> None:
     assert _tools.find_sections(empty_document_lst) == []
 
 
+@pytest.mark.parametrize(
+    "markdown_text, expected_text",
+    [
+        ("a\n<!-- dev: notka -->\nb\n", "a\nb\n"),
+        ("a\n<!-- dev: ZAKRES\nwiele linii\n-->\n\nb\n", "a\n\nb\n"),
+        ("tekst <!-- dev: notka --> dalej\n", "tekst  dalej\n"),
+        ("<!-- dev: a --> reszta\n<!-- wymagane: b -->\nc\n", " reszta\n<!-- wymagane: b -->\nc\n"),
+        ("<!--dev: bez spacji-->\r\nb\r\n", "b\r\n"),
+        ("  <!-- dev: z wcięciem -->\nb\n", "b\n"),
+        ("b\n<!-- dev: na końcu bez nowej linii -->", "b\n"),
+        (
+            "<!-- wymagane: zostaje -->\n<!-- opcjonalne: zostaje -->\n<!-- developer: zostaje -->\n",
+            "<!-- wymagane: zostaje -->\n<!-- opcjonalne: zostaje -->\n<!-- developer: zostaje -->\n",
+        ),
+    ],
+    ids=[
+        "cała linia", "kilka linii", "w środku linii", "dalszy komentarz nietknięty", "CRLF bez spacji",
+        "z wcięciem", "na końcu pliku", "inne komentarze zostają",
+    ],
+)
+def test_remove_dev_comments_removes_only_dev_comments(
+    markdown_text: str,
+    expected_text: str,
+) -> None:
+    """Komentarze `<!-- dev: ... -->` znikają (cała linia razem z końcem linii), a pozostałe komentarze i tekst zostają."""
+    # Usunięcie komentarzy dla dewelopera z tekstu.
+    text_without_dev_comments = _tools.remove_dev_comments(markdown_text)
+
+    # Sprawdzenie, czy zniknęły tylko komentarze `dev:`.
+    assert text_without_dev_comments == expected_text
+
+
 # --- Ścieżki ---
 
 @pytest.mark.parametrize(

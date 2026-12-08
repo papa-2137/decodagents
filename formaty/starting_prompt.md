@@ -1,3 +1,11 @@
+<!-- dev: ZAKRES EDYCJI
+Kto pisze: zespół, ręcznie; to zwykły tekst bez sekcji i bez znaczników do podstawienia.
+Kto czyta: przyszły model (np. w kilocode) jako pierwszą wiadomość; program kopiuje plik na górę katalogu wyników (OutputDir, decodagents/output.py, wołany z DecodagentsRun, decodagents/run.py) bez podstawień i usuwa z kopii komentarze dev.
+Bez zmiany kodu wolno: zmieniać całą treść instrukcji, o ile wymienione w niej pliki i katalogi wyników (`index.md`, `notatki/pliki/`, `notatki/przebieg*.md`, `notatki/przekroje.md`, `notatki/braki_wiedzy.md`, `notatki/uwagi_recenzji.md`, `notatki/pytania_kontrolne.md`, `_robocze/`) zgadzają się z układem wyników.
+Wymaga zmiany kodu: zmiana nazwy pliku `starting_prompt.md` albo jego miejsca w wynikach; wpisanie znacznika do podstawienia, bo kod niczego nie podstawia (test w test_formats.py pilnuje braku znaczników).
+Sekcje o stałych nazwach: brak
+-->
+
 # Jak odpowiadać na pytania o robota RPA
 
 Masz do dyspozycji notatki o robocie RPA. Kodu robota tu nie ma. Nazwę robota, datę i technologię znajdziesz na początku `index.md`.

@@ -228,13 +228,15 @@ class OutputDir:
         Po co: przyszły model (np. w kilocode) dostaje od pierwszej wiadomości zasady pracy na notatkach:
         od czego zacząć, jak podawać źródła, czego nie zgadywać.
 
-        Uwaga: to kopia bez zmian, w treści nic nie jest podstawiane. Brak szablonu kończy się `OutputError`.
+        Uwaga: to kopia bez podstawień - w treści nic nie jest zmieniane poza usunięciem komentarzy dla
+        dewelopera (`<!-- dev: ... -->`), które są tylko w szablonie. Brak szablonu kończy się `OutputError`.
         """
         # Szablon musi istnieć; bez niego wynik byłby niekompletny.
         if not os.path.isfile(template_path):
             raise OutputError(f"Nie znaleziono szablonu starting_prompt.md: {template_path}")
 
-        # Odczyt szablonu i zapis jego treści w katalogu wyników.
+        # Odczyt szablonu, usunięcie z niego komentarzy dla dewelopera i zapis treści w katalogu wyników.
         template_text = _tools.read_text_safe(template_path)
-        copied_file_path = self.write_text("starting_prompt.md", template_text)
+        text_for_model = _tools.remove_dev_comments(template_text)
+        copied_file_path = self.write_text("starting_prompt.md", text_for_model)
         return copied_file_path

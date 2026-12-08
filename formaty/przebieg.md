@@ -1,3 +1,11 @@
+<!-- dev: ZAKRES EDYCJI
+Kto pisze: nagłówek (tytuł z `<robot>` i linia `Wygenerowano:`) - kod, klasa FlowWriter (decodagents/agents/flow_writer.py); sekcje od `## Uruchomienie` - model (FlowWriter).
+Kto czyta: model dostaje same sekcje z komentarzami (PromptBuilder, decodagents/prompts.py); kod sprawdza nagłówki (Template, decodagents/formats.py); gotowy plik czyta przyszły model po `index.md`.
+Bez zmiany kodu wolno: zmieniać, dodawać, usuwać i przestawiać sekcje oraz ich instrukcje i wymagalność (kod nie czyta nazw sekcji tego szablonu); zmieniać tytuł i opis przed pierwszą sekcją.
+Wymaga zmiany kodu: zmiana nazwy tego szablonu albo nazwy pliku wyniku `notatki/przebieg.md`; zmiana zasady wyboru przebiegu (robot bez frameworka dostaje ten plik zamiast dwóch przebiegów frameworka); zmiana linii nagłówka albo znaczników `<robot>`, `<data>`.
+Sekcje o stałych nazwach: brak
+-->
+
 # Przebieg: <robot>
 
 <!--
@@ -5,6 +13,7 @@ Szablon opisu jednego uruchomienia robota bez frameworka, od startu do końca. P
 -->
 
 Wygenerowano: <data>
+<!-- dev: STAŁA NAZWA - FlowWriter (decodagents/agents/flow_writer.py) zapisuje nagłówek przebiegu: tytuł ze znacznikiem `<robot>` i linię `Wygenerowano:` ze znacznikiem `<data>`; zmiana wymaga zmiany stałej w FlowWriter; test_formats.py to wykryje -->
 
 ## Uruchomienie
 <!-- wymagane: Skąd startuje robot: punkty wejścia i pliki uruchamiające w kolejności uruchamiania, każdy z odsyłaczem do notatki i jednym zdaniem o tym, co przekazuje dalej. -->

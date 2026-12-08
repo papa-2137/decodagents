@@ -5,6 +5,7 @@ import shutil
 import sys
 
 import decodagents.run as _run
+import decodagents.tools as _tools
 
 
 REPO_CONFIG = os.path.join(os.path.dirname(__file__), "..", "..", "config.yaml")
@@ -93,9 +94,11 @@ def test_run_copies_starting_prompt_to_output_top(tmp_path):
     with open(copied_path, encoding="utf-8") as copied_file:
         copied_text = copied_file.read()
 
-    # Sprawdzenie, czy kopia leży na górze katalogu wyników i jest identyczna z szablonem.
+    # Sprawdzenie, czy kopia leży na górze katalogu wyników i jest taka sama jak szablon bez komentarzy dla dewelopera.
     assert exit_code == 0
-    assert copied_text == template_text
+    assert "dev:" in template_text
+    assert "dev:" not in copied_text
+    assert copied_text == _tools.remove_dev_comments(template_text)
 
 
 def test_run_again_on_same_project_succeeds(tmp_path):

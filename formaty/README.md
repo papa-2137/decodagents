@@ -1,6 +1,6 @@
 # formaty - szablony wyników decodagents
 
-Szablon opisuje formę jednego pliku Markdown, który pisze model (albo model razem z kodem). To zwykły Markdown: nagłówki `## ` sekcji i pod każdym komentarz `<!-- -->` z wymagalnością oraz krótką instrukcją dla modelu. Kod nie zna nazw sekcji - czyta je z szablonu (`decodagents/formats.py`, klasa `Template`), a ten sam szablon trafia do promptu. Zmiana formatu to zmiana pliku w tym katalogu, nie kodu.
+Szablon opisuje formę jednego pliku Markdown, który pisze model (albo model razem z kodem). To zwykły Markdown: nagłówki `## ` sekcji i pod każdym komentarz `<!-- -->` z wymagalnością oraz krótką instrukcją dla modelu. Nagłówki i wymagalność kod czyta z szablonu (`decodagents/formats.py`, klasa `Template`), a ten sam szablon trafia do promptu. Zmiana formatu to zmiana pliku w tym katalogu, nie kodu - z wyjątkiem nazw i składni, które czyta kod (tabela „Co wymaga zmiany kodu” niżej).
 
 ## Jak czytać szablon
 
@@ -17,6 +17,21 @@ Szablon opisuje formę jednego pliku Markdown, który pisze model (albo model ra
 - Sekcję opcjonalną, którą model pominął albo zostawił pustą, uzupełnia kod słowem `Brak.` (w kolejności szablonu). Sekcja wymagana bez treści jest błędem formy i wraca do modelu do poprawki; gdy niczego nie ma do napisania, model wpisuje `Brak.` sam.
 - Role plików, z których notatki dostają sekcje wymagane dla roli: `kod`, `konfiguracja`, `uruchamianie` (plik uruchamiający, np. `.bat`). Role przypisuje skaner; pliki innych rodzajów (dokumentacja, zależności, sekrety) nie mają notatek.
 - Ścieżki plików robota w wynikach są względne od katalogu robota i zawsze z `/`. Sekretów (haseł, kluczy, zawartości certyfikatów) nie wpisujemy nigdzie - tylko nazwę i rodzaj.
+
+## Konwencje komentarzy
+
+W szablonach występują cztery rodzaje komentarzy i oznaczeń:
+
+| Zapis | Kto czyta | Znaczenie |
+|---|---|---|
+| `<!-- wymagane: ... -->`, `<!-- opcjonalne: ... -->`, `<!-- wymagane dla: <rola> ... -->` | `Template`, model | wymagalność sekcji i instrukcja dla modelu; trafia do promptu |
+| `(wiedza: <plik>)` i odsyłacze do notatek w tekście pisanym przez model | model pisze, człowiek i przyszły model czytają | źródło faktu: baza wiedzy albo notatka; kod sprawdza tylko odsyłacze `` `funkcja`:linia `` (kontrola linii) |
+| `<!-- dev: ZAKRES EDYCJI ... -->` na samym początku szablonu | deweloper | kto pisze plik, kto go czyta, co wolno zmienić bez kodu, co wymaga zmiany kodu i lista sekcji o stałych nazwach |
+| `<!-- dev: STAŁA NAZWA - <klasa> (<moduł>) ... -->` pod komentarzem wymagalności sekcji (albo pod liniami nagłówka pliku) | deweloper | sekcja albo linia, której nazwę lub składnię czyta kod; wskazuje klasę ze stałą i moduł |
+
+Komentarze `<!-- dev: ... -->` (także wielolinijkowe) są tylko dla osób zmieniających szablon. `Template` pomija je tak, jakby ich nie było: nie trafiają do promptu, nie liczą się jako treść sekcji ani jako komentarz z wymagalnością. Z kopii `starting_prompt.md` w wynikach usuwa je `OutputDir`.
+
+Notka `STAŁA NAZWA` ma stałą postać: `<!-- dev: STAŁA NAZWA - <klasa> (<moduł>) <co kod robi z sekcją>; zmiana wymaga zmiany stałej w <klasa>; test_formats.py to wykryje -->`. Wskazujemy klasę i moduł, bez nazw metod prywatnych. Nazwa sekcji używana przez kod jest stałą w klasie, która jej używa (jedno miejsce na nazwę), a test w `tests/unit/test_formats.py` sprawdza, że każda taka stała istnieje jako sekcja w swoim szablonie. Kod, który zaczyna korzystać z nazwy sekcji, w tym samym kroku dodaje stałą, notkę `dev:` w szablonie i pozycję w tym teście (`AGENTS.md`, zasady architektury, punkt 3).
 
 ## Składnia w notatce
 
@@ -55,6 +70,27 @@ Plik wyniku jest liczony od `<robot>/decodagents_notes/`. W każdym szablonie te
 | `starting_prompt.md` | `starting_prompt.md` | kopia bez zmian i bez modelu (`OutputDir`, wołana z `DecodagentsRun`) |
 
 Pliki `notatki/braki_wiedzy.md` i `notatki/uwagi_recenzji.md` składa kod (`NoteReports`) z notatek i wyników recenzji; nie mają szablonów.
+
+## Co wymaga zmiany kodu
+
+Bez zmiany kodu wolno zmieniać instrukcje w komentarzach, wymagalność sekcji oraz (poza sekcjami z tabeli) dodawać, usuwać i przestawiać sekcje. Zmiana nazwy albo składni z tabeli wymaga zmiany stałej w wymienionej klasie i szablonie w tym samym kroku. Nazwy klas i modułów pochodzą z `dev_log/plan.md`, sekcja 5; klasy, które jeszcze nie powstały, są tam tylko zapowiedziane. Pełny zakres edycji każdego szablonu opisuje jego blok `ZAKRES EDYCJI`.
+
+| Szablon | Co czyta kod | Klasa (moduł) |
+|---|---|---|
+| `notatka.md` | nagłówek: linie `Plik:`, `Rola:`, `Wygenerowano:`, znaczniki `<plik>`, `<rola>`, `<data>` | `FileNote` (`agents/file_note.py`) |
+| | sekcja `Cel`, w tym jej pierwsze zdanie do spisu notatek | `FlowWriter`, `CrossSectionWriter`, `IndexWriter` |
+| | sekcja `Funkcje` i składnia pozycji ``- `nazwa` (start-koniec) - opis`` | `LineReferenceCheck` (`note_check.py`) |
+| | sekcje `Czynności`, `Błędy i wyjątki`, `Systemy i dostępy` | `FlowWriter` (`agents/flow_writer.py`) |
+| | sekcje `Dane`, `Ustawienia`, `Błędy i wyjątki`, `Systemy i dostępy`, `Terminy` | `CrossSectionWriter` (`agents/cross_writer.py`) |
+| | sekcja `Braki wiedzy` i treść `Brak.` | `NoteReports` (`reports.py`) |
+| `plan.md` | nagłówek (`<robot>`, `Wygenerowano:`); sekcje `Podsumowanie`, `Framework`, `Kolejność czytania`, `Pliki`; linie `Wskazówka:` i `Wiedza:` | `Planner` (`agents/planner.py`) |
+| `recenzja.md` | sekcja `Uwagi` i zapis braku uwag (`Brak uwag.`, `Brak.`) | `FileNote` (`agents/file_note.py`) |
+| `przebieg_frameworku.md`, `przebieg_transakcji.md`, `przebieg.md` | tylko nagłówek (`<robot>`, `Wygenerowano:`) i nazwa szablonu; nazw sekcji kod nie czyta | `FlowWriter` (`agents/flow_writer.py`) |
+| `przekroje.md` | tylko nagłówek (`<robot>`, `Wygenerowano:`) i nazwa szablonu; nazw sekcji kod nie czyta | `CrossSectionWriter` (`agents/cross_writer.py`) |
+| `pytania_kontrolne.md` | sekcja `Pytania`, linia `Gdzie w kodzie: <plik>:<linia>`; tekst przed sekcją z `<robot>` i `<data>` | `Examiner` (`agents/examiner.py`), `IndexWriter` |
+| `przeglad_indeksu.md` | nic poza nazwą szablonu i poziomem nagłówków (sekcje wchodzą do `index.md` jako `###`) | `IndexWriter` (`agents/index_writer.py`) |
+| `index.md` | nagłówek (`<robot>`, `<technologia>`, `<framework>`, `<data>`) i wszystkie sekcje: `Przegląd`, `Jak czytać ten zestaw`, `Kolejność czytania`, `Spis notatek`, `Pliki wyników`, `Drzewo plików`, `Pokrycie` | `IndexWriter` (`agents/index_writer.py`) |
+| `starting_prompt.md` | tylko nazwa pliku i brak znaczników do podstawienia; nazwy plików wyników w treści muszą zgadzać się z układem wyników | `OutputDir` (`output.py`) |
 
 ## Pliki składane z części
 

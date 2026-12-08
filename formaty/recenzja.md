@@ -1,3 +1,11 @@
+<!-- dev: ZAKRES EDYCJI
+Kto pisze: model (recenzent w klasie FileNote, decodagents/agents/file_note.py); nagłówka nie ma, tytuł jest tylko nazwą szablonu.
+Kto czyta: model dostaje samą sekcję `Uwagi` z komentarzem; kod (FileNote) rozpoznaje brak uwag i przekazuje uwagi do poprawy notatki; NoteReports (decodagents/reports.py) zbiera uwagi, które zostały, do `notatki/uwagi_recenzji.md`; sama recenzja nie trafia do wyników.
+Bez zmiany kodu wolno: zmieniać kryteria uwag, przykład i instrukcję w komentarzu sekcji; zmieniać tytuł i opis przed pierwszą sekcją.
+Wymaga zmiany kodu: zmiana nazwy sekcji `Uwagi`; zmiana zapisu braku uwag (`Brak uwag.` albo samo `Brak.`).
+Sekcje o stałych nazwach: Uwagi
+-->
+
 # Recenzja: <plik>
 
 <!--
@@ -12,3 +20,4 @@ Przykład:
 - [Błędy i wyjątki] Pominięty wyjątek `OSError` przy zapisie pliku w `Report.save` (linie 40-48).
 Gdy notatka jest kompletna i zgodna z kodem, wpisz dokładnie jedną linię: Brak uwag.
 -->
+<!-- dev: STAŁA NAZWA - FileNote (decodagents/agents/file_note.py) czyta sekcję po nazwie i rozpoznaje w niej brak uwag po treści `Brak uwag.` albo `Brak.`; zmiana wymaga zmiany stałej w FileNote; test_formats.py to wykryje -->

@@ -4,6 +4,8 @@ Istnieje, żeby forma plików Markdown była opisana w jednym miejscu - w szablo
 sekcji. Szablon to zwykły Markdown: nagłówki `## ` sekcji i pod każdym komentarz z wymagalnością oraz
 instrukcją dla modelu. Model pisze treść, a kod tylko sprawdza, czy są wymagane nagłówki we właściwej
 kolejności, wycina sekcje po nagłówku i wpisuje `Brak.` w puste sekcje opcjonalne; treści sekcji nie czyta.
+Szablony niosą też komentarze dla deweloperów (`<!-- dev: ... -->`: zakres edycji szablonu, sekcje o stałych
+nazwach); `Template` pomija je tak, jakby ich nie było.
 Warstwa: rdzeń; używany przez agentów i kod składający prompty.
 """
 
@@ -34,6 +36,10 @@ class Template:
     Komentarz pod nagłówkiem sekcji ma jedną z trzech postaci: `<!-- wymagane: instrukcja -->`,
     `<!-- opcjonalne: instrukcja -->` albo `<!-- wymagane dla: kod, konfiguracja -->` (sekcja wymagana tylko
     dla plików o wymienionych rolach; instrukcja może stać w kolejnych liniach komentarza).
+
+    Komentarze dla deweloperów `<!-- dev: ... -->` (także wielolinijkowe) są pomijane we wszystkich operacjach:
+    nie wchodzą do `for_prompt`, nie są liczone jako treść sekcji ani jako komentarz z wymagalnością,
+    a przy sprawdzaniu nagłówków i wycinaniu sekcji nie istnieją. Komentarze `wymagane`/`opcjonalne` działają jak dotąd.
 
     Uwaga: to klasa usługowa z kilkoma metodami publicznymi, więc nie ma `run()`. Konstruktor niczego nie
     czyta z dysku - plik szablonu czyta `load()`, którą trzeba wywołać przed pozostałymi metodami.
@@ -70,6 +76,9 @@ class Template:
         albo `wymagane dla: <rola>[, <rola>]`.
 
         Po co: szablon jest wczytywany raz, a błąd w nim wychodzi na starcie, a nie w połowie przebiegu.
+
+        Komentarze `<!-- dev: ... -->` są usuwane z tekstu przed analizą, więc nie przeszkadzają w odczycie
+        wymagalności (komentarz z wymagalnością nie musi stać pierwszy) i nie trafiają do `prompt_text`.
 
         Wypełnia: `sections_dic`, `prompt_text`. Czyta: `template_path`.
         """
@@ -201,7 +210,8 @@ class Template:
         Po co: model pisze Markdown, a kod potrzebuje stałych nagłówków; problemy w czytelnej postaci
         wracają do modelu przy ponowieniu.
 
-        Uwaga: tekst przed pierwszą sekcją nie jest sprawdzany - nagłówek dokumentu pisze kod.
+        Uwaga: tekst przed pierwszą sekcją nie jest sprawdzany - nagłówek dokumentu pisze kod. Komentarze
+        `<!-- dev: ... -->` w dokumencie są pomijane (nie liczą się jako treść sekcji).
         """
         # Sekcje dokumentu: numery linii i nazwy w kolejności występowania
         document_lines_lst = self._split_lines(text)
@@ -383,7 +393,8 @@ class Template:
         Po co: model dostaje dokładnie tę formę, którą potem sprawdza `check_headings`.
 
         Uwaga: tekst przed pierwszą sekcją szablonu (opis szablonu, wzór nagłówka pisanego przez kod) nie
-        jest częścią wyniku. Wołać po `load()`. Czyta: `prompt_text`.
+        jest częścią wyniku, a komentarze `<!-- dev: ... -->` są z niego usunięte. Wołać po `load()`.
+        Czyta: `prompt_text`.
         """
         # Tekst sekcji zapamiętany przy wczytaniu szablonu
         prompt_text = self.prompt_text
@@ -396,9 +407,19 @@ class Template:
         self,
         text: str,
     ) -> list[str]:
-        """Dzieli tekst na linie, traktując `\\r\\n` jak `\\n` (tekst z Windows i od modelu ma różne końce linii)."""
-        # Ujednolicenie końców linii i podział
-        text_lines_lst = text.replace("\r\n", "\n").split("\n")
+        """Dzieli tekst na linie, traktując `\\r\\n` jak `\\n` i pomijając komentarze `<!-- dev: ... -->`.
+
+        Tekst z Windows i od modelu ma różne końce linii. Komentarze dla dewelopera znikają razem z liniami,
+        w których stoją, więc numery linii liczą się już po ich usunięciu.
+        """
+        # Ujednolicenie końców linii
+        text_with_unix_newlines = text.replace("\r\n", "\n")
+
+        # Usunięcie komentarzy dla dewelopera: dla kodu i modelu ich nie ma
+        text_without_dev_comments = _tools.remove_dev_comments(text_with_unix_newlines)
+
+        # Podział na linie
+        text_lines_lst = text_without_dev_comments.split("\n")
 
         return text_lines_lst
 

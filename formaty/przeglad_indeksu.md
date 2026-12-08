@@ -1,3 +1,11 @@
+<!-- dev: ZAKRES EDYCJI
+Kto pisze: model, klasa IndexWriter (decodagents/agents/index_writer.py); nagłówka nie ma, tytuł jest tylko nazwą szablonu.
+Kto czyta: model dostaje same sekcje z komentarzami (PromptBuilder, decodagents/prompts.py); kod sprawdza nagłówki (Template, decodagents/formats.py); IndexWriter wstawia je do `index.md` jako podsekcje `###` sekcji `Przegląd`; gotowy `index.md` czyta przyszły model.
+Bez zmiany kodu wolno: zmieniać, dodawać, usuwać i przestawiać sekcje oraz ich instrukcje i wymagalność (kod nie czyta nazw sekcji tego szablonu); po zmianie nazw popraw opis sekcji `Przegląd` w szablonie `index.md`, który je wymienia; zmieniać tytuł i opis przed pierwszą sekcją.
+Wymaga zmiany kodu: zmiana nazwy tego szablonu; zmiana poziomu nagłówków sekcji (`## `), bo kod wstawia je do `index.md` jako podsekcje `###`.
+Sekcje o stałych nazwach: brak
+-->
+
 # Przegląd: <robot>
 
 <!--

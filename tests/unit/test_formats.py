@@ -1,10 +1,12 @@
 """Testy `decodagents/formats.py`: wczytanie szablonu, wymagalność sekcji, kontrola nagłówków, wycinanie i uzupełnianie sekcji."""
 
 import os
+import re
 
 import pytest
 
 import decodagents.formats as _formats
+import decodagents.tools as _tools
 
 
 SAMPLE_TEMPLATE_TEXT = """# Szablon: notatka pliku
@@ -209,9 +211,10 @@ def test_check_headings_reports_wrong_order(tmp_path):
     [
         ("", ["Wymagana sekcja `## Cel` jest pusta."]),
         ("<!-- wymagane: Jedno zdanie o celu pliku. -->\n", ["Wymagana sekcja `## Cel` jest pusta."]),
+        ("<!-- dev: notka dla dewelopera -->\n", ["Wymagana sekcja `## Cel` jest pusta."]),
         ("Brak.\n", []),
     ],
-    ids=["bez treści", "sam komentarz", "słowo Brak"],
+    ids=["bez treści", "sam komentarz", "sama notka dev", "słowo Brak"],
 )
 def test_check_headings_reports_empty_required_section(
     tmp_path,
@@ -363,6 +366,72 @@ def test_for_prompt_returns_sections_without_head(tmp_path):
     assert "<!-- wymagane dla: kod, skrypt\nLista funkcji pliku. -->" in prompt_text
     assert "Opis szablonu dla ludzi" not in prompt_text
     assert prompt_text.endswith("Brak.\" -->\n")
+
+
+# --- Komentarze dla dewelopera ---
+
+SAMPLE_TEMPLATE_WITH_DEV_COMMENTS_TEXT = """<!-- dev: ZAKRES EDYCJI
+Kto pisze: kod.
+-->
+
+# Szablon: notatka pliku
+
+## Cel
+<!-- dev: STAŁA NAZWA - Klasa (decodagents/klasa.py) czyta sekcję; zmiana wymaga zmiany stałej w Klasa; test_formats.py to wykryje -->
+<!-- wymagane: Jedno zdanie o celu pliku. -->
+
+## Dane
+<!-- opcjonalne: Dane, z których plik korzysta. -->
+<!-- dev: notka w sekcji opcjonalnej -->
+"""
+
+
+def test_load_ignores_dev_comments_when_reading_requirement(tmp_path):
+    """Notka `dev:` stojąca przed komentarzem z wymagalnością nie przeszkadza w jego odczycie, a sekcje liczą się bez notek."""
+    # Wczytanie szablonu, w którym pod nagłówkiem `Cel` notka `dev:` stoi przed komentarzem `wymagane`.
+    template = make_template(tmp_path, SAMPLE_TEMPLATE_WITH_DEV_COMMENTS_TEXT)
+
+    # Wymagalność każdej sekcji odczytana z komentarzy innych niż `dev:`.
+    goal_requirement_dic = template.sections_dic["Cel"]
+    data_requirement_dic = template.sections_dic["Dane"]
+    goal_requirement = goal_requirement_dic["requirement"]
+    data_requirement = data_requirement_dic["requirement"]
+
+    # Sprawdzenie nazw sekcji i ich wymagalności.
+    assert list(template.sections_dic) == ["Cel", "Dane"]
+    assert goal_requirement == "wymagane"
+    assert data_requirement == "opcjonalne"
+
+
+def test_for_prompt_has_no_dev_comments(tmp_path):
+    """Tekst do promptu nie zawiera komentarzy `dev:` (ani bloku na początku pliku, ani notek pod nagłówkami), a komentarze z wymagalnością zostają."""
+    # Wczytanie szablonu z notkami `dev:` i pobranie tekstu do promptu.
+    template = make_template(tmp_path, SAMPLE_TEMPLATE_WITH_DEV_COMMENTS_TEXT)
+    prompt_text = template.for_prompt()
+
+    # Same sekcje i komentarze z wymagalnością, bez pustych linii po usuniętych notkach.
+    expected_prompt_text = (
+        "## Cel\n<!-- wymagane: Jedno zdanie o celu pliku. -->\n\n"
+        "## Dane\n<!-- opcjonalne: Dane, z których plik korzysta. -->\n"
+    )
+    assert prompt_text == expected_prompt_text
+
+
+def test_check_headings_cut_section_and_fill_skip_dev_comments(tmp_path):
+    """W dokumencie notki `dev:` nie są treścią sekcji: `cut_section` ich nie zwraca, a `fill_empty_sections` zastępuje je słowem `Brak.`."""
+    # Dokument z notką `dev:` w sekcji z treścią i jako jedyną zawartością sekcji opcjonalnej `Dane`.
+    document_text = "## Cel\n<!-- dev: notka -->\nTreść celu.\n\n## Dane\n<!-- dev: notka -->\n\n## Braki wiedzy\nBrak.\n"
+    template = make_template(tmp_path)
+
+    # Kontrola nagłówków, wycięcie sekcji `Cel` i uzupełnienie pustych sekcji opcjonalnych.
+    problems_lst = template.check_headings(document_text, "konfiguracja")
+    goal_text = template.cut_section(document_text, "Cel")
+    filled_text = template.fill_empty_sections(document_text, "konfiguracja")
+
+    # Dobra forma, treść celu bez notki i sekcja `Dane` z `Brak.` zamiast notki.
+    assert problems_lst == []
+    assert goal_text == "Treść celu."
+    assert filled_text == "## Cel\nTreść celu.\n\n## Dane\nBrak.\n\n## Braki wiedzy\nBrak.\n"
 
 
 # --- Szablony z repozytorium ---
@@ -563,13 +632,191 @@ def test_repo_index_template_has_fixed_text_for_code_to_copy() -> None:
 
 def test_repo_starting_prompt_is_plain_text_without_placeholders() -> None:
     """Instrukcja dla przyszłego modelu odsyła do `index.md` i nie ma znaczników do podstawienia (kopia bez zmian)."""
-    # Odczyt instrukcji z katalogu `formaty/`.
+    # Odczyt instrukcji z katalogu `formaty/` i usunięcie z niej komentarzy dla dewelopera (do modelu trafia kopia bez nich).
     starting_prompt_path = os.path.join(get_repo_formats_dir(), "starting_prompt.md")
     with open(starting_prompt_path, encoding="utf-8") as starting_prompt_file:
-        starting_prompt_text = starting_prompt_file.read()
+        starting_prompt_template_text = starting_prompt_file.read()
+    starting_prompt_text = _tools.remove_dev_comments(starting_prompt_template_text)
 
     # Instrukcja zaczyna pracę od indeksu, a nie ma w niej znaczników `{...}` ani `<robot>` i `<data>`.
     assert "`index.md`" in starting_prompt_text
     assert "{" not in starting_prompt_text
     assert "<robot>" not in starting_prompt_text
     assert "<data>" not in starting_prompt_text
+    assert "dev:" not in starting_prompt_text
+
+
+# --- Komentarze dev w szablonach z repozytorium ---
+
+def read_repo_template_text(
+    template_file_name: str,
+) -> str:
+    """Zwraca surowy tekst pliku `formaty/<template_file_name>` razem z komentarzami `dev:`."""
+    # Odczyt pliku z katalogu `formaty/` jako UTF-8.
+    template_path = os.path.join(get_repo_formats_dir(), template_file_name)
+    with open(template_path, encoding="utf-8") as template_file:
+        template_text = template_file.read()
+
+    return template_text
+
+
+def read_fixed_name_notes(
+    template_file_name: str,
+) -> dict:
+    """Zwraca notki `STAŁA NAZWA` szablonu z repozytorium: nazwa sekcji -> linie jej notek; sekcje bez notki nie występują."""
+    # Sekcje surowego tekstu szablonu (z komentarzami `dev:`).
+    template_text = read_repo_template_text(template_file_name)
+    template_lines_lst = template_text.split("\n")
+    sections_lst = _tools.find_sections(template_lines_lst)
+
+    # Notki w sekcjach: linie zaczynające się od `<!-- dev: STAŁA NAZWA`.
+    fixed_name_notes_dic = {}
+    for section_name, heading_index, end_index in sections_lst:
+        # Linie notek tej sekcji.
+        section_lines_lst = template_lines_lst[heading_index + 1:end_index]
+        note_lines_lst = [section_line for section_line in section_lines_lst if section_line.startswith("<!-- dev: STAŁA NAZWA")]
+
+        # Sekcja z notką trafia do wyniku.
+        if note_lines_lst:
+            fixed_name_notes_dic[section_name] = "\n".join(note_lines_lst)
+
+    return fixed_name_notes_dic
+
+
+@pytest.mark.parametrize(
+    "template_file_name, expected_fixed_names_lst",
+    [
+        (
+            "notatka.md",
+            [
+                "Cel", "Funkcje", "Czynności", "Dane", "Ustawienia", "Błędy i wyjątki", "Systemy i dostępy", "Terminy",
+                "Braki wiedzy",
+            ],
+        ),
+        ("plan.md", ["Podsumowanie", "Framework", "Kolejność czytania", "Pliki"]),
+        ("recenzja.md", ["Uwagi"]),
+        ("przebieg_frameworku.md", []),
+        ("przebieg_transakcji.md", []),
+        ("przebieg.md", []),
+        ("przekroje.md", []),
+        ("pytania_kontrolne.md", ["Pytania"]),
+        ("przeglad_indeksu.md", []),
+        (
+            "index.md",
+            [
+                "Przegląd", "Jak czytać ten zestaw", "Kolejność czytania", "Spis notatek", "Pliki wyników",
+                "Drzewo plików", "Pokrycie",
+            ],
+        ),
+        ("starting_prompt.md", []),
+    ],
+    ids=[
+        "notatka", "plan", "recenzja", "przebieg_frameworku", "przebieg_transakcji", "przebieg", "przekroje",
+        "pytania_kontrolne", "przeglad_indeksu", "index", "starting_prompt",
+    ],
+)
+def test_repo_template_starts_with_edit_scope_and_marks_fixed_names(
+    template_file_name: str,
+    expected_fixed_names_lst: list[str],
+) -> None:
+    """Każdy szablon zaczyna się blokiem `ZAKRES EDYCJI`, a lista jego sekcji o stałych nazwach zgadza się z notkami `STAŁA NAZWA`."""
+    # Surowy tekst szablonu, jego pierwszy komentarz (do pierwszego `-->`) i notki `STAŁA NAZWA` w sekcjach.
+    template_text = read_repo_template_text(template_file_name)
+    edit_scope_block = template_text.split("-->", 1)[0]
+    fixed_name_notes_dic = read_fixed_name_notes(template_file_name)
+
+    # Pięć wpisów bloku w stałej kolejności, każdy w osobnej linii.
+    expected_labels_lst = [
+        "<!-- dev: ZAKRES EDYCJI\n", "\nKto pisze: ", "\nKto czyta: ", "\nBez zmiany kodu wolno: ", "\nWymaga zmiany kodu: ",
+        "\nSekcje o stałych nazwach: ",
+    ]
+    label_positions_lst = [edit_scope_block.find(expected_label) for expected_label in expected_labels_lst]
+
+    # Lista sekcji o stałych nazwach z ostatniej linii bloku: `brak` albo nazwy po przecinku.
+    fixed_names_line = edit_scope_block.split("\nSekcje o stałych nazwach: ", 1)[1].strip()
+    listed_fixed_names_lst = [] if fixed_names_line == "brak" else fixed_names_line.split(", ")
+
+    # Blok jest na samym początku pliku, ma wszystkie wpisy w kolejności, a lista zgadza się z notkami i z oczekiwaną.
+    assert template_text.startswith("<!-- dev: ZAKRES EDYCJI\n")
+    assert label_positions_lst == sorted(label_positions_lst)
+    assert min(label_positions_lst) == 0
+    assert listed_fixed_names_lst == expected_fixed_names_lst
+    assert list(fixed_name_notes_dic) == expected_fixed_names_lst
+
+
+def test_repo_fixed_name_notes_have_required_form() -> None:
+    """Każda notka `STAŁA NAZWA` w `formaty/` jest jedną linią z klasami i modułami, a klasy z początku powtarza zdanie o zmianie stałej."""
+    # Postać notki: klasy z modułami, opis, zdanie o zmianie stałej w tych samych klasach i odwołanie do testu.
+    module_pattern = r"\w+ \(decodagents/[a-z_/]+\.py\)"
+    note_pattern = (
+        rf"<!-- dev: STAŁA NAZWA - (?P<owners>{module_pattern}(?:, {module_pattern})*) (?P<action>[^;]+); "
+        r"zmiana wymaga zmiany stałej w (?P<changed>\w+(?:, \w+)*); test_formats\.py to wykryje -->"
+    )
+    checked_notes_count = 0
+
+    # Wszystkie notki ze wszystkich plików katalogu `formaty/` (README opisuje je tylko przykładem).
+    for file_name in sorted(os.listdir(get_repo_formats_dir())):
+        # README nie jest szablonem i nie ma notek.
+        if file_name == "README.md":
+            continue
+
+        # Każda linia zaczynająca się od `STAŁA NAZWA` musi pasować do wzorca w całości.
+        template_text = read_repo_template_text(file_name)
+        for template_line in template_text.split("\n"):
+            # Linie spoza notek pomijamy.
+            if not template_line.startswith("<!-- dev: STAŁA NAZWA"):
+                continue
+
+            # Dopasowanie do wzorca i porównanie klas z początku notki z klasami ze zdania o zmianie stałej.
+            note_match = re.fullmatch(note_pattern, template_line)
+            assert note_match is not None, f"{file_name}: {template_line}"
+            owners_text = note_match.group("owners")
+            changed_text = note_match.group("changed")
+            owner_names_lst = re.findall(r"(\w+) \(", owners_text)
+            changed_names_lst = changed_text.split(", ")
+            assert owner_names_lst == changed_names_lst, f"{file_name}: {template_line}"
+            checked_notes_count += 1
+
+    # Notek jest wiele, więc test nie przechodzi pusty.
+    assert checked_notes_count >= 20
+
+
+def test_repo_template_prompts_have_no_dev_comments() -> None:
+    """Tekst do promptu każdego szablonu z `formaty/` jest bez komentarzy `dev:`, choć sam plik je ma."""
+    # Pliki katalogu `formaty/`, które nie są szablonami.
+    formats_dir = get_repo_formats_dir()
+    non_template_names_lst = ["README.md", "starting_prompt.md"]
+
+    # Każdy szablon: w pliku są komentarze `dev:`, a w tekście do promptu ich nie ma.
+    for file_name in sorted(os.listdir(formats_dir)):
+        # README i instrukcja dla modelu nie są wczytywane jako szablony.
+        if file_name in non_template_names_lst:
+            continue
+
+        template_text = read_repo_template_text(file_name)
+        prompt_text = load_repo_template(file_name).for_prompt()
+        assert "<!-- dev:" in template_text, file_name
+        assert "dev:" not in prompt_text, file_name
+
+
+# Pozycje dopisuje krok, w którym powstaje klasa czytająca nazwę sekcji: (klasa, nazwa stałej w klasie, plik szablonu),
+# np. (_planner.Planner, "FRAMEWORK_SECTION", "plan.md"). Dopóki żadna klasa nie czyta nazwy sekcji, test jest pominięty.
+@pytest.mark.parametrize(
+    "owner_class, constant_name, template_file_name",
+    [],
+)
+def test_class_section_name_constants_exist_in_templates(
+    owner_class: type,
+    constant_name: str,
+    template_file_name: str,
+) -> None:
+    """Stała z nazwą sekcji w klasie istnieje jako sekcja w swoim szablonie, a notka `STAŁA NAZWA` tej sekcji wymienia klasę."""
+    # Nazwa sekcji ze stałej klasy, sekcje szablonu i notki `STAŁA NAZWA` w szablonie.
+    section_name = getattr(owner_class, constant_name)
+    template = load_repo_template(template_file_name)
+    fixed_name_notes_dic = read_fixed_name_notes(template_file_name)
+
+    # Sekcja istnieje w szablonie i ma notkę, a notka wymienia klasę, która jej używa.
+    assert section_name in template.sections_dic
+    assert section_name in fixed_name_notes_dic
+    assert owner_class.__name__ in fixed_name_notes_dic[section_name]

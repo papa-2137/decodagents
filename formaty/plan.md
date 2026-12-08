@@ -1,3 +1,11 @@
+<!-- dev: ZAKRES EDYCJI
+Kto pisze: nagłówek (tytuł z `<robot>` i linia `Wygenerowano:`) - kod, klasa Planner (decodagents/agents/planner.py); sekcje od `## Podsumowanie` - model (Planner).
+Kto czyta: model dostaje same sekcje z komentarzami (PromptBuilder, decodagents/prompts.py); kod sprawdza nagłówki i wymagalność (Template, decodagents/formats.py); Planner czyta z odpowiedzi podsumowanie, framework, kolejność plików oraz wskazówkę i wiedzę każdego pliku; plan trafia do promptów FileNote, FlowWriter i IndexWriter, a po przebiegu leży w `notatki/_robocze/plan.md` jako diagnostyka.
+Bez zmiany kodu wolno: zmieniać instrukcje w komentarzach sekcji i ich wymagalność (`wymagane`, `opcjonalne`, `wymagane dla: <rola>`) oraz treść instrukcji dla modelu; zmieniać tytuł i opis przed pierwszą sekcją.
+Wymaga zmiany kodu: zmiana nazwy którejkolwiek sekcji; zmiana składni linii `Framework`, listy w `Kolejność czytania`, podsekcji `### <ścieżka>` albo linii `Wskazówka:` i `Wiedza:` w `Pliki`; zmiana linii nagłówka albo znaczników `<robot>`, `<data>`; dodanie sekcji, którą ma czytać kod.
+Sekcje o stałych nazwach: Podsumowanie, Framework, Kolejność czytania, Pliki
+-->
+
 # Plan: <robot>
 
 <!--
@@ -5,9 +13,11 @@ Szablon planu robota, czyli pliku roboczego `_robocze/plan.md`. Nagłówek (tytu
 -->
 
 Wygenerowano: <data>
+<!-- dev: STAŁA NAZWA - Planner (decodagents/agents/planner.py) zapisuje nagłówek planu: tytuł ze znacznikiem `<robot>` i linię `Wygenerowano:` ze znacznikiem `<data>`; zmiana wymaga zmiany stałej w Planner; test_formats.py to wykryje -->
 
 ## Podsumowanie
 <!-- wymagane: Trzy do sześciu zdań: co robi robot, z jakimi danymi i systemami pracuje, jak jest zbudowany (framework, punkty wejścia). Tylko to, co wynika z mapy projektu i bazy wiedzy. -->
+<!-- dev: STAŁA NAZWA - Planner (decodagents/agents/planner.py) czyta sekcję po nazwie jako podsumowanie robota dla analityka notatek i dla indeksu; zmiana wymaga zmiany stałej w Planner; test_formats.py to wykryje -->
 
 ## Framework
 <!-- wymagane
@@ -15,12 +25,14 @@ Dokładnie jedna linia. Gdy robot używa frameworka, dla którego spis plików w
 <nazwa frameworka> - wiedza: frameworki/<plik>.md
 Ścieżka pliku wiedzy dokładnie taka jak w spisie. Gdy robot nie używa frameworka albo w spisie nie ma pliku o jego frameworku, wpisz dokładnie jedno słowo: brak
 -->
+<!-- dev: STAŁA NAZWA - Planner (decodagents/agents/planner.py) czyta sekcję po nazwie i jej jedną linię `<nazwa> - wiedza: frameworki/<plik>.md` albo słowo `brak`; zmiana wymaga zmiany stałej w Planner; test_formats.py to wykryje -->
 
 ## Kolejność czytania
 <!-- wymagane
 Lista numerowana plików robota z mapy projektu, w kolejności, w jakiej najlepiej je czytać: od punktów wejścia wzdłuż odwołań. Tylko pliki, które mają dostać notatkę (kod, konfiguracja i pliki uruchamiające); bez dokumentacji, zależności i sekretów. Ścieżka dokładnie taka jak w mapie, w odwrotnych apostrofach, jedna na linię:
 1. `src/main.py`
 -->
+<!-- dev: STAŁA NAZWA - Planner (decodagents/agents/planner.py) czyta sekcję po nazwie i listę numerowaną ścieżek w odwrotnych apostrofach; zmiana wymaga zmiany stałej w Planner; test_formats.py to wykryje -->
 
 ## Pliki
 <!-- wymagane
@@ -33,3 +45,4 @@ Przykład:
 Wskazówka: Strona systemu OMNI używana przez wszystkie kroki logowania; zwróć uwagę na obsługę błędu logowania.
 Wiedza: systemy/omni.md, frameworki/roboforge.md
 -->
+<!-- dev: STAŁA NAZWA - Planner (decodagents/agents/planner.py) czyta sekcję po nazwie, podsekcje `### <ścieżka>` oraz w każdej linie `Wskazówka:` i `Wiedza:`; zmiana wymaga zmiany stałej w Planner; test_formats.py to wykryje -->
