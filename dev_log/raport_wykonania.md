@@ -7,7 +7,7 @@
 
 | Faza | Status |
 |---|---|
-| A - Fundament (kroki 1-6) | 🟡 |
+| A - Fundament (kroki 1-6) | ✅ |
 | B - Model, szablony i prompty (7-11) | ⬜ |
 | C - Formaty i wiedza (12-14) | ⬜ |
 | D - Skan i graf (15-18) | ⬜ |
@@ -16,9 +16,9 @@
 | G - Rozszerzalność i porządek (32-34) | ⬜ |
 | H - Wdrożenie i zamknięcie (35-37) | ⬜ |
 
-Kamienie milowe: M1 szkielet (krok 6) ⬜ · M2 model, szablony, prompty (11) ⬜ · M3 formaty i wiedza (14) ⬜ · M4 skan w grafie (18) ⬜ · M5 notatki (26) ⬜ · M6 komplet wyników i porównanie z v1 (31) ⬜ · M7 rozszerzalność i rozmiar kodu (34) ⬜ · M8 wdrożenie, dokumentacja, zamknięcie (37) ⬜
+Kamienie milowe: M1 szkielet (krok 6) ✅ · M2 model, szablony, prompty (11) ⬜ · M3 formaty i wiedza (14) ⬜ · M4 skan w grafie (18) ⬜ · M5 notatki (26) ⬜ · M6 komplet wyników i porównanie z v1 (31) ⬜ · M7 rozszerzalność i rozmiar kodu (34) ⬜ · M8 wdrożenie, dokumentacja, zamknięcie (37) ⬜
 
-Stan po ostatnim kroku (krok 5): `python -m pytest tests/unit` → 88 passed (17 ostrzeżeń `DeprecationWarning` z pluginu `langsmith` - zostawione) · linie pakietu `decodagents/` → 1401 (z tego `config.py` 548, `tools.py` 197, `progress.py` 406, `output.py` 240) · linie testów `tests/` → 1011 · `config.py` jest dłuższy niż w v1 (295 linii) przez reguły stylowania (puste linie, komentarze przy blokach, osobne zmienne) - do oceny po M1, nie przed
+Stan po ostatnim kroku (krok 6, M1): `python -m pytest tests/unit` → 99 passed (17 ostrzeżeń `DeprecationWarning` z pluginu `langsmith` - zostawione) · linie pakietu `decodagents/` → 1606 (z tego `config.py` 548, `tools.py` 197, `progress.py` 406, `output.py` 240, `run.py` 205) plus `main.py` 31 · linie testów `tests/` → 1282 · `config.py` jest dłuższy niż w v1 (295 linii) przez reguły stylowania (puste linie, komentarze przy blokach, osobne zmienne) - ocena rozmiaru po M1: moduły z regułami stylu są ok. 1,4-1,9 razy dłuższe od odpowiedników z v1 (`config.py` 548 vs 295, `progress.py` 406 vs 250, `output.py` 240 vs 148, `tools.py` 197 vs 123 w `files.py`), więc cel rozmiaru kodu (M7) liczymy względem v1 z tą poprawką
 
 ---
 
@@ -81,6 +81,16 @@ Stan po ostatnim kroku (krok 5): `python -m pytest tests/unit` → 88 passed (17
 - Test użytkownika: `python -m pytest tests/unit` → 88 passed (Python 3.14.10, pytest 9.2.0, 17 ostrzeżeń `langsmith`) - OK; `prepare()` → zapis → `prepare()` zostawia na górze tylko `notatki`, a w niej sam znacznik - OK; cudzy katalog → `OutputError` z komunikatem o braku `notatki\.decodagents_output` i ścieżką, niczego nie usunięto - OK.
 - Propozycja commita: „Krok 5: output.py - OutputDir: znacznik w notatkach, czyszczenie tylko własnego katalogu, bezpieczny zapis”
 
+### Krok 6. `main.py` i `DecodagentsRun` - ✅ (M1)
+- Co zrobione: `main.py` (skrypt bez funkcji: jeden argument pozycyjny - katalog robota; zła liczba argumentów → instrukcja użycia na ekranie błędów i kod 2; potem `DecodagentsRun(project_path).run()` i `sys.exit(kod)`); `decodagents/run.py` - `RunError` i `DecodagentsRun(project_path, config_path=None)`: `run()` zwraca kod wyjścia (0 sukces, 1 błąd, 130 Ctrl+C) i wywołuje po kolei `_check_project`, `_load_config` (config obok `main.py`), `_prepare_output` (`OutputDir.prepare()`), `_open_log` (`RunLog`), `_execute` (etap `main` z `_write_parameters`; Ctrl+C i nieoczekiwany błąd zamieniane na wpis w logu i kod wyjścia) i `_write_summary` (`write_usage()` oraz linia „gotowe” po sukcesie); błędy użytkownika na starcie (`RunError`, `ConfigError`, `OutputError`) to jedna linia `BŁĄD: ...` na ekranie błędów, bez tracebacku, zanim powstanie log. `tests/unit/test_run.py` - 7 testów, `tests/unit/test_main.py` - 4 testy.
+- Przeniesione z v1 / napisane od nowa: z `main.py` v1 przeniesiona kolejność kroków, kody wyjścia 0/1/130, błędy startu jedną linią, traceback nieoczekiwanego błędu w logu i zapis zużycia na końcu (także po błędzie); bez `argparse` i opcji (`--project`, `--config`, `--wyniki`, `--tylko-skan`, `--od-notatek`); kod napisany od nowa jako klasa.
+- Warianty przyjęte bez zgody (tryb mieszany) - także w tabeli decyzji: patrz tabela niżej (wiersze „6”).
+- Odstępstwa od planu: kopia `starting_prompt.md` nie jest jeszcze wpięta w `_prepare_output` - szablon `formaty/starting_prompt.md` powstaje w kroku 13 (wtedy dopisujemy wywołanie `OutputDir.copy_starting_prompt`); graf (krok 18) wejdzie do etapu `main` w `_execute`.
+- Testy: `tests/unit/test_run.py` - 7 testów (poprawny przebieg z configiem repo: kod 0, znacznik, log, `zuzycie.md`; ponowny przebieg nad wynikami poprzedniego; brak katalogu robota - jedna linia i nic nie powstaje; błędny config - jedna linia, katalog wyników nie powstaje; obcy katalog wyników - odmowa bez kasowania; nieoczekiwany błąd - traceback w logu, na ekranie jedna linia; Ctrl+C - kod 130). `tests/unit/test_main.py` - 4 testy jako osobny proces (brak argumentu i dwa argumenty → instrukcja i kod 2; zły katalog → jedna linia i kod 1; mały robot → kod 0, linia „gotowe”, znacznik i log). Inżynier uruchomił pytest u siebie (z atrapami `exceptiongroup` i `tomli` poza repo): 99 passed.
+- Test użytkownika: `python -m pytest tests/unit` → 99 passed; `python main.py` → instrukcja i kod 2; zły katalog → `BŁĄD: Nie znaleziono katalogu robota: ...` i kod 1; robot 02 → dziewięć linii (start, robot, config, wyniki, agenci, technologie, koniec, zużycie: brak wywołań, gotowe), kod 0, w `decodagents_notes` pięć wpisów (`notatki`, znacznik, `_robocze`, `run_log.txt`, `zuzycie.md`); drugi przebieg na tym samym robocie - ten sam wynik - OK. **M1 osiągnięty.**
+- Commity: krok 5 (`output.py`, `test_output.py`) poszedł dopiero razem z krokiem 6 - po commicie raportu kroku 5 pliki kodu zostały nieśledzone; osobny commit „Krok 5: ...” przed „Krok 6: ...”.
+- Propozycja commita: „Krok 6: main.py i DecodagentsRun - przebieg programu, błędy bez tracebacku, log”
+
 ---
 
 ## Decyzje
@@ -114,3 +124,10 @@ Stan po ostatnim kroku (krok 5): `python -m pytest tests/unit` → 88 passed (17
 | 5 | `write_text` zamienia `ValueError` z `tools.safe_join` na `OutputError`; nie sprawdza, czy `prepare()` było wywołane (kolejność opisana w docstringu, pilnuje jej `DecodagentsRun`); błędy zapisu samego pliku (np. pełny dysk) nie są opakowywane | własny stan „przygotowany” i odmowa zapisu przed `prepare()`; opakowanie każdego `OSError` | tryb mieszany |
 | 5 | `copy_starting_prompt` robi zwykłą kopię bez podstawiania `{nazwa_robota}` i `{data}`; brak szablonu to `OutputError` | podstawianie znaczników jak w v1; ostrzeżenie w logu zamiast błędu | tryb mieszany (plan: „bez znaczników”) |
 | 5 | Układ katalogów (`decodagents_notes`, `notatki`, znacznik) zapisany w atrybutach `OutputDir` i niezależnie w `RunLog` (krok 4) - ocena w kroku 6 | przekazywanie `RunLog` katalogu roboczego z `OutputDir` | tryb mieszany |
+| 6 | `main.py` jako skrypt bez funkcji (`if __name__ == "__main__"`), jeden argument pozycyjny; zła liczba argumentów → instrukcja użycia na ekranie błędów i kod 2 | funkcja `main()` w `main.py` (zasada „`DecodagentsRun` zamiast `main()`”); `argparse` z opcjami jak w v1 | tryb mieszany |
+| 6 | `DecodagentsRun(project_path, config_path=None)`: drugi parametr opcjonalny, używany tylko w testach; domyślnie `config.yaml` obok `main.py` | tylko `DecodagentsRun(project_path)` (testy bez własnego configu); opcja `--config` w wierszu poleceń | tryb mieszany (plan: jeden parametr) |
+| 6 | Kody wyjścia: 0 sukces, 1 błąd, 130 Ctrl+C, 2 błędne wywołanie; błąd użytkownika na starcie = jedna linia `BŁĄD: ...` na ekranie błędów, bez logu; nieoczekiwany błąd w trakcie = traceback w logu, na ekranie linia błędu i wskazanie pliku logu | traceback na ekranie; log zakładany przed sprawdzeniami | tryb mieszany |
+| 6 | Własny wyjątek `RunError` w `run.py` dla błędnego katalogu robota | użycie `OutputError` (nazwa myląca); osobne sprawdzenie tylko w `OutputDir` | tryb mieszany |
+| 6 | Etap `main` zapisuje w logu parametry przebiegu (robot, config, wyniki, agenci, technologie); `write_usage()` zawsze na końcu (także po błędzie), linia „gotowe” tylko po sukcesie | zapis zużycia tylko po sukcesie; brak parametrów w logu | tryb mieszany |
+| 6 | Kopia `starting_prompt.md` wpięta w kroku 13 (dziś nie ma szablonu); graf dołączony do `_execute` w kroku 18 | kopia w kroku 6 z pustym lub tymczasowym szablonem | tryb mieszany |
+| 6 | Testy `main.py` jako osobny proces (`subprocess`, wyjście w UTF-8); testy `DecodagentsRun` z podmianą `print` (osobny pomocnik w `test_run.py` i w `test_progress.py` - różne sygnatury, wspólne miejsce dopiero gdy pojawi się trzecie użycie) | `capsys`; wspólny moduł pomocniczy testów od razu | tryb mieszany |
