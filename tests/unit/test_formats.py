@@ -363,3 +363,88 @@ def test_for_prompt_returns_sections_without_head(tmp_path):
     assert "<!-- wymagane dla: kod, skrypt\nLista funkcji pliku. -->" in prompt_text
     assert "Opis szablonu dla ludzi" not in prompt_text
     assert prompt_text.endswith("Brak.\" -->\n")
+
+
+# --- Szablon notatki z repozytorium ---
+
+def load_repo_note_template() -> _formats.Template:
+    """Wczytuje szablon notatki `formaty/notatka.md` z repozytorium i zwraca obiekt `Template`."""
+    # Ścieżka szablonu liczona od katalogu testów.
+    template_path = os.path.join(os.path.dirname(__file__), "..", "..", "formaty", "notatka.md")
+
+    # Wczytanie szablonu: błąd w pliku szablonu przerywa test z opisem usterki.
+    template = _formats.Template(template_path)
+    template.load()
+
+    return template
+
+
+def test_repo_note_template_has_all_sections_in_plan_order() -> None:
+    """Szablon notatki z repozytorium ma trzynaście sekcji w kolejności z planu."""
+    # Wczytanie szablonu notatki z repozytorium.
+    template = load_repo_note_template()
+
+    # Nazwy sekcji w kolejności szablonu.
+    expected_names_lst = [
+        "Cel", "Rola w przepływie", "Funkcje", "Czynności", "Dane", "Ustawienia", "Błędy i wyjątki",
+        "Systemy i dostępy", "Wymagania środowiska", "Terminy", "Braki wiedzy", "Uwagi utrzymaniowe", "Niepewne",
+    ]
+    assert list(template.sections_dic) == expected_names_lst
+
+
+@pytest.mark.parametrize(
+    "role, expected_names_lst",
+    [
+        ("kod", ["Cel", "Rola w przepływie", "Funkcje", "Czynności", "Braki wiedzy"]),
+        ("uruchamianie", ["Cel", "Rola w przepływie", "Czynności", "Braki wiedzy"]),
+        ("konfiguracja", ["Cel", "Rola w przepływie", "Braki wiedzy"]),
+    ],
+    ids=["kod", "uruchamianie", "konfiguracja"],
+)
+def test_repo_note_template_required_sections_depend_on_role(
+    role: str,
+    expected_names_lst: list[str],
+) -> None:
+    """W szablonie notatki lista funkcji jest wymagana tylko dla kodu, a czynności dla kodu i plików uruchamiających."""
+    # Wczytanie szablonu i pytanie o sekcje wymagane dla roli.
+    template = load_repo_note_template()
+    required_names_lst = template.required_sections(role)
+
+    # Sprawdzenie nazw w kolejności szablonu.
+    assert required_names_lst == expected_names_lst
+
+
+def test_repo_note_example_needs_no_fixes() -> None:
+    """Notatka wzorcowa robota 02 ma dobrą formę dla roli `kod` i nie ma pustych sekcji do uzupełnienia."""
+    # Wczytanie szablonu notatki z repozytorium.
+    template = load_repo_note_template()
+
+    # Ścieżka notatki wzorcowej liczona od katalogu testów.
+    example_path = os.path.join(os.path.dirname(__file__), "..", "przyklady", "notatki", "raport.py.md")
+
+    # Odczyt notatki wzorcowej jako UTF-8.
+    with open(example_path, encoding="utf-8") as example_file:
+        example_text = example_file.read()
+
+    # Kontrola nagłówków i uzupełnianie pustych sekcji.
+    problems_lst = template.check_headings(example_text, "kod")
+    filled_text = template.fill_empty_sections(example_text, "kod")
+
+    # Dobra forma to brak problemów, a pełna notatka zostaje bez zmian.
+    assert problems_lst == []
+    assert filled_text == example_text
+
+
+def test_repo_note_template_prompt_has_sections_without_header() -> None:
+    """Tekst szablonu notatki do promptu zawiera wszystkie sekcje, a nie zawiera wzoru nagłówka pisanego przez kod."""
+    # Wczytanie szablonu i pobranie tekstu do promptu.
+    template = load_repo_note_template()
+    prompt_text = template.for_prompt()
+
+    # Tekst zaczyna się od pierwszej sekcji i nie ma wzoru nagłówka.
+    assert prompt_text.startswith("## Cel\n")
+    assert "Plik: `<plik>`" not in prompt_text
+
+    # Każda sekcja szablonu ma w tekście swój nagłówek.
+    for section_name in template.sections_dic:
+        assert f"## {section_name}\n" in prompt_text

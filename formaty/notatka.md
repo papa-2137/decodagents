@@ -1,0 +1,66 @@
+# Notatka: <plik>
+
+<!--
+Szablon notatki o jednym pliku robota. Nagłówek (trzy linie poniżej) pisze kod, nie model: za <plik> wstawia
+ścieżkę względną pliku zapisaną z `/`, za <rola> jedną z ról `kod`, `konfiguracja`, `uruchamianie`, za <data>
+dzień wygenerowania (RRRR-MM-DD). Model pisze tylko sekcje od `## Cel` i dostaje tylko je, razem z komentarzami.
+Sekcję opcjonalną model może pominąć albo zostawić pustą - kod wpisuje w nią `Brak.`.
+-->
+
+Plik: `<plik>`
+Rola: <rola>
+Wygenerowano: <data>
+
+## Cel
+<!-- wymagane: Jedno do trzech zdań: po co ten plik istnieje i co robi robot dzięki niemu. Pisz o roli pliku, nie o jego budowie. -->
+
+## Rola w przepływie
+<!-- wymagane: Kiedy i przez co plik jest uruchamiany lub używany: kto go wywołuje, co dzieje się przed nim i po nim. Dla robota z frameworkiem wskaż, gdzie plik wpina się we framework (według pliku wiedzy z planu). Odwołanie do innego pliku zapisz słowami, np. `run.bat` (linia 10), a nie w formie `nazwa`:linia. -->
+
+## Funkcje
+<!-- wymagane dla: kod
+Każda funkcja, metoda i klasa pliku w osobnej linii, w kolejności z pliku. Składnia jest sztywna, bo kod sprawdza numery linii. Linia pozycji:
+- `nazwa` (start-koniec) - opis
+Metody zapisuj jako `Klasa.metoda`. Start i koniec to numery linii całego pliku, także gdy widzisz tylko jego fragment. Opis mówi, co robi funkcja, bez przepisywania kodu.
+Przykład:
+- `OmniPage.login` (15-32) - loguje do OMNI kontem technicznym i zwraca stronę startową.
+-->
+
+## Czynności
+<!-- wymagane dla: kod, uruchamianie
+Numerowana lista kroków w kolejności wykonania. Każdy krok ma pogrubiony tytuł, odsyłacz do miejsca w kodzie w nawiasie i jedno do trzech zdań zwykłego tekstu: co krok robi, co czyta, co zapisuje i z jakim systemem rozmawia (nazwy zasobów w odwrotnych apostrofach). Nie wpisuj wartości sekretów (haseł, kluczy, zawartości certyfikatów), tylko ich nazwy i rodzaj. Fakt z bazy wiedzy, a nie z kodu, oznacz (wiedza: <plik>); wątpliwości wpisz do sekcji Niepewne.
+Odsyłacz ma postać `funkcja`:linia albo `funkcja`:start-koniec, a metoda `Klasa.metoda`:linia. Numery linii dotyczą całego pliku. Dla pliku bez funkcji wpisz w miejscu funkcji nazwę pliku. Kod sprawdza, czy odsyłacze mieszczą się w pliku i w zakresie wskazanej funkcji.
+Przykład:
+1. **Zaloguj do OMNI** (`OmniPage.login`:15) Otwiera stronę logowania i wpisuje dane konta technicznego z `OMNI_USER` (zmienna środowiskowa).
+-->
+
+## Dane
+<!-- opcjonalne: Dane, które plik czyta, tworzy i zapisuje: nazwa, rodzaj (plik, kolejka, baza, strona WWW, zmienna środowiskowa), kierunek, kształt (kolumny, klucze) oraz skąd dokąd płyną. Bez wartości sekretów. -->
+
+## Ustawienia
+<!-- opcjonalne: Każde ustawienie, od którego zależy działanie pliku: nazwa w odwrotnych apostrofach, skąd pochodzi (stała w kodzie, zmienna środowiskowa, plik konfiguracyjny, argument), linia w kodzie, znaczenie i wartość domyślna. Bez wartości sekretów. -->
+
+## Błędy i wyjątki
+<!-- opcjonalne: Każde miejsce, w którym plik obsługuje awarię albo ją zgłasza, także miejsca, gdzie obsługi brakuje, choć można się jej spodziewać (nieobsłużony wyjątek kończy skrypt tracebackiem). Dla każdego: odsyłacz `funkcja`:linia, sytuacja, reakcja robota i rodzaj błędu: techniczny, biznesowy albo nieokreślony. -->
+
+## Systemy i dostępy
+<!-- opcjonalne: Każdy system zewnętrzny, z którym plik rozmawia: jak robot się łączy i czego wymaga (konto, uprawnienia, adres). Dostęp z bazy wiedzy wpisz tylko wtedy, gdy dotyczy aspektu, którego plik faktycznie dotyka, i oznacz źródło (wiedza: <plik>). Bez wartości sekretów. -->
+
+## Wymagania środowiska
+<!-- opcjonalne: Lista punktowana: wersje, biblioteki, programy, uprawnienia do katalogów i inne warunki uruchomienia widoczne w tym pliku. -->
+
+## Terminy
+<!-- opcjonalne: Pojęcia z domeny lub z kodu, które przyszły czytelnik musi znać, każde wyjaśnione jednym zdaniem. Nazwę z kodu wpisz w odwrotnych apostrofach, pojęcie z domeny zwykłym tekstem. -->
+
+## Braki wiedzy
+<!-- wymagane
+Czego nie znalazłeś w bazie wiedzy, a co było potrzebne do opisania tego pliku (np. opis systemu, frameworka albo dostępu). Każda pozycja to linia:
+- <czego brakuje> (szukane w: wiedza/<plik>)
+Gdy niczego nie brakowało, wpisz dokładnie: Brak.
+-->
+
+## Uwagi utrzymaniowe
+<!-- opcjonalne: Lista punktowana: co trzeba wiedzieć, zmieniając ten plik (powiązania z innymi plikami, pułapki, rzeczy łatwe do zepsucia). -->
+
+## Niepewne
+<!-- opcjonalne: Lista punktowana: czego nie dało się ustalić z samego kodu i co warto sprawdzić. Nie zgaduj - wpisz tu. -->
