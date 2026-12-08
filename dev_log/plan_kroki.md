@@ -10,9 +10,9 @@ Roboty testowe (`C:\Users\jankiwoj_box\Documents\projects\claude\tests\`): **01k
 
 ---
 
-Kamienie milowe: **M1** szkielet programu (krok 6) · **M2** model, szablony i prompty (11) · **M3** formaty i wiedza (14) · **M4** skan robotów w grafie (18) · **M5** notatki zaakceptowane (26) · **M6** komplet wyników i porównanie z v1 (31) · **M7** rozszerzalność i rozmiar kodu (34) · **M8** miasto, dokumentacja, zamknięcie (37).
+Kamienie milowe: **M1** szkielet programu (krok 6) · **M2** model, szablony i prompty (11) · **M3** formaty i wiedza (14) · **M4** skan robotów w grafie (18) · **M5** notatki zaakceptowane (26) · **M6** komplet wyników i porównanie z v1 (31) · **M7** rozszerzalność i rozmiar kodu (34) · **M8** wdrożenie, dokumentacja, zamknięcie (37).
 
-Fazy: A Fundament (1-6) · B Model, szablony i prompty (7-11) · C Formaty i wiedza (12-14) · D Skan i graf (15-18) · E Notatki (19-26) · F Pliki przekrojowe i index (27-31) · G Rozszerzalność i porządek (32-34) · H Miasto i zamknięcie (35-37).
+Fazy: A Fundament (1-6) · B Model, szablony i prompty (7-11) · C Formaty i wiedza (12-14) · D Skan i graf (15-18) · E Notatki (19-26) · F Pliki przekrojowe i index (27-31) · G Rozszerzalność i porządek (32-34) · H Wdrożenie i zamknięcie (35-37).
 
 ---
 
@@ -29,7 +29,7 @@ Fazy: A Fundament (1-6) · B Model, szablony i prompty (7-11) · C Formaty i wie
 - **Sprawdzamy:** `python -m pytest tests/unit`.
 
 **Krok 3. `config.yaml` i `Config`** `[zgoda]`
-- **Funkcja:** jedno miejsce ustawień z przełączaniem Kwadrat/miasto; **ten krok ustala wzorzec klasy-feature dla całego projektu** (atrybuty w `__init__`, `run()`, metody z czasownikiem, docstringi, sekcje pliku).
+- **Funkcja:** jedno miejsce ustawień z profilami modeli; **ten krok ustala wzorzec klasy-feature dla całego projektu** (atrybuty w `__init__`, `run()`, metody z czasownikiem, docstringi, sekcje pliku).
 - **Robimy:** `config.yaml` według `plan.md`, sekcja 11 (wzorce `secret_values` przepisane z v1); `decodagents/config.py` - klasa `Config(path)`: w `__init__` ścieżka i wszystkie atrybuty sekcji (`None`), `run()`: `_read_yaml` → `_read_llm` → `_read_paths` → `_read_technologies` → `_read_scan` → `_read_analysis` → `_check_agents_profiles` → `_resolve_paths`; czytelne błędy z listą dozwolonych wartości (nieznany profil agenta, brak klucza, zły typ, nieznany klucz sekcji); `tests/unit/test_config.py`. Propozycja do decyzji: jak `Config` udostępnia wynik po `run()` (atrybuty obiektu jako jedyny wyjątek od zasady „wynik zwraca `run()`”, bo config czytają wszyscy - rekomendacja) oraz pełny szkic pierwszej klasy.
 - **Sprawdzamy:** `python -m pytest tests/unit`; użytkownik czyta `config.py` i `test_config.py` i potwierdza, że wzorzec mu odpowiada.
 
@@ -56,7 +56,7 @@ Fazy: A Fundament (1-6) · B Model, szablony i prompty (7-11) · C Formaty i wie
 - **Sprawdzamy:** `python -m pytest tests/unit`.
 
 **Krok 8. `tests/probe_llm.py`**
-- **Funkcja:** diagnostyka endpointu - pierwsza rzecz na mieście.
+- **Funkcja:** diagnostyka endpointu - pierwsza rzecz po uruchomieniu kodu na nowym komputerze.
 - **Robimy:** przenieś z v1 na klasę `LlmProbe` (`run()`: proste wywołanie, system + user, długa odpowiedź Markdown według krótkiego szablonu, tokeny, czas, podsumowanie OK/BŁĄD); `python -m tests.probe_llm --profile <nazwa>` (jedyny skrypt z opcją - narzędzie diagnostyczne, nie program).
 - **Sprawdzamy:** `python -m tests.probe_llm --profile small` i `--profile medium`.
 
@@ -179,7 +179,7 @@ Fazy: A Fundament (1-6) · B Model, szablony i prompty (7-11) · C Formaty i wie
 - **Sprawdzamy:** `python -m pytest tests/unit`; przebieg robota 03 - na górze `decodagents_notes` tylko `index.md`, `starting_prompt.md`, `notatki/`; użytkownik czyta `index.md`.
 
 **Krok 31. Pełny przebieg i porównanie z v1** `[zgoda]`
-- **Funkcja:** komplet wyników v2 oceniony względem wersji, która działa na mieście.
+- **Funkcja:** komplet wyników v2 oceniony względem działającej wersji v1.
 - **Robimy:** pełne przebiegi robotów 01k, 02, 03; zestawienie w raporcie (dla każdego robota): czas, tokeny i liczba wywołań v1 (z `wzorce_v1\...\_robocze\zuzycie.md`) i v2; porównanie treści (notatki, przebiegi, przekroje vs agregaty, pytania, index); lista różnic z oceną (zamierzone / do poprawy); instrukcja testu w kilocode: otworzyć sam `decodagents_notes` robota 03, wkleić `starting_prompt.md`, zadać pytania z `pytania_kontrolne.md` i kilka przekrojowych; poprawki - jako kroki 31a, 31b… po decyzji użytkownika.
 - **Sprawdzamy:** użytkownik wykonuje test w kilocode i akceptuje wyniki. ✅ **M6**
 
@@ -192,20 +192,20 @@ Fazy: A Fundament (1-6) · B Model, szablony i prompty (7-11) · C Formaty i wie
 
 **Krok 33. README projektu**
 - **Funkcja:** nowa osoba uruchamia narzędzie i rozwija bazę wiedzy bez czytania kodu.
-- **Robimy:** `README.md`: po co, instalacja (`venv`, `requirements.txt`), zmienne środowiskowe, uruchomienie (`python main.py <robot>`), co jest w wynikach i jak użyć ich w kilocode (`starting_prompt.md`), baza wiedzy (`wiedza/index.md`, dowolna forma plików, zasady ogólne, jak czytać `braki_wiedzy.md`), przejście Kwadrat → miasto, `probe_llm`, testy, odsyłacze do `formaty/README.md` i `technologies/README.md`.
+- **Robimy:** `README.md`: po co, instalacja (`venv`, `requirements.txt`), zmienne środowiskowe, uruchomienie (`python main.py <robot>`), co jest w wynikach i jak użyć ich w kilocode (`starting_prompt.md`), baza wiedzy (`wiedza/index.md`, dowolna forma plików, zasady ogólne, jak czytać `braki_wiedzy.md`), `probe_llm`, testy, odsyłacze do `formaty/README.md` i `technologies/README.md`.
 - **Sprawdzamy:** użytkownik przechodzi README od zera w nowym oknie PowerShell.
 
 **Krok 34. Przebieg kontrolny i rozmiar kodu**
-- **Funkcja:** znany koszt, czas i rozmiar przed wyjazdem na miasto.
+- **Funkcja:** znany koszt, czas i rozmiar przed użyciem na docelowym komputerze.
 - **Robimy:** pełne przebiegi robotów 01k, 02, 03; dobór `max_concurrency` i profili; zestawienie w raporcie: linie pakietu (cel ok. 3 000-3 500), linie testów (cel: nie więcej niż kod), liczba węzłów grafu, klas wymiany, szablonów; porównanie z v1 (6 834 / 6 244 linii, 16 węzłów, 27 klas danych, 17 szablonów); propozycje uproszczeń, jeśli cel przekroczony (zmiany = zgoda).
 - **Sprawdzamy:** wszystkie przebiegi bez błędów; użytkownik akceptuje. ✅ **M7**
 
-### Faza H - Miasto i zamknięcie
+### Faza H - Wdrożenie i zamknięcie
 
-**Krok 35. Miasto**
-- **Funkcja:** v2 działa na mieście tak jak v1.
-- **Robimy:** lista kroków w raporcie: ZIP gałęzi `v2` z GitHuba, `venv`, `requirements.txt`, zmienne `BAZOOKA_*`, linie miejskie w configu, ścieżka `paths.wiedza` (jeśli wiedza poza repo), prawdziwe pliki wiedzy zespołu; `python -m tests.probe_llm` na profilach miejskich; `python -m pytest tests/unit`; pełny przebieg na robocie miejskim i porównanie z `wzorce_v1\miasto` (robi użytkownik na mieście, inżynier przygotowuje listę punktów porównania); poprawki tylko konfiguracyjne (zmiany kodu = kroki 35a…).
-- **Sprawdzamy:** komplet wyników na robocie miejskim; użytkownik akceptuje porównanie.
+**Krok 35. Wdrożenie**
+- **Funkcja:** v2 działa na docelowym komputerze tak jak v1.
+- **Robimy:** lista kroków w raporcie: ZIP gałęzi `v2` z GitHuba, `venv`, `requirements.txt`, zmienne środowiskowe z kluczem i adresem modelu, wartości profili modeli w configu, ścieżka `paths.wiedza` (jeśli wiedza poza repo), prawdziwe pliki wiedzy zespołu; `python -m tests.probe_llm` na profilach modeli; `python -m pytest tests/unit`; pełny przebieg na robocie docelowym i porównanie z `wzorce_v1` (robi użytkownik, inżynier przygotowuje listę punktów porównania); poprawki tylko konfiguracyjne (zmiany kodu = kroki 35a…).
+- **Sprawdzamy:** komplet wyników na robocie docelowym; użytkownik akceptuje porównanie.
 
 **Krok 36. Dokumentacja HTML**
 - **Funkcja:** dokumentacja v2 w tym samym układzie co dokumentacja v1 (S9).
@@ -214,5 +214,5 @@ Fazy: A Fundament (1-6) · B Model, szablony i prompty (7-11) · C Formaty i wie
 
 **Krok 37. Zamknięcie v2**
 - **Funkcja:** v2 staje się wersją główną.
-- **Robimy:** raport końcowy w `raport_wykonania.md` (wszystkie kamienie, liczby z kroku 34, decyzje); polecenia dla użytkownika: scalenie `v2` do `main`, tag `v2.0`, wypchnięcie, usunięcie `..\decodagents-v1` (`git worktree remove`), aktualizacja ZIP na mieście.
+- **Robimy:** raport końcowy w `raport_wykonania.md` (wszystkie kamienie, liczby z kroku 34, decyzje); polecenia dla użytkownika: scalenie `v2` do `main`, tag `v2.0`, wypchnięcie, usunięcie `..\decodagents-v1` (`git worktree remove`), aktualizacja ZIP na docelowym komputerze.
 - **Sprawdzamy:** użytkownik wykonuje polecenia; na GitHubie `main` = v2, tag `v2.0`. ✅ **M8**

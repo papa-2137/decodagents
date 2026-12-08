@@ -171,7 +171,7 @@ def test_empty_file_raises(tmp_path):
         (lambda config_content_dic: config_content_dic.pop("llm"), "brak klucza 'llm'"),
         (lambda config_content_dic: config_content_dic.update(pricing={}), "nieznany klucz 'pricing'"),
         (lambda config_content_dic: config_content_dic["llm"]["profiles"]["small"].pop("model"), "llm.profiles.small: brak klucza 'model'"),
-        (lambda config_content_dic: config_content_dic["llm"]["profiles"]["small"].update(provider="azure"), "nieznany dostawca 'azure'"),
+        (lambda config_content_dic: config_content_dic["llm"]["profiles"]["small"].update(provider="anthropic"), "nieznany dostawca 'anthropic'"),
         (lambda config_content_dic: config_content_dic["llm"]["profiles"]["small"].update(api_key_env=""), "llm.profiles.small.api_key_env"),
         (lambda config_content_dic: config_content_dic["llm"]["profiles"]["small"].update(params=[1]), "llm.profiles.small.params"),
         (lambda config_content_dic: config_content_dic["llm"]["agents"].update(planner="duzy"), "nieznany profil 'duzy'. Dostępne profile: small, medium"),

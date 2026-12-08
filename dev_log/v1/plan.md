@@ -31,7 +31,7 @@ Wnioski:
 | W11 | Zespół zmienia zachowanie agentów wyłącznie przez pliki uwag (np. „Nie traktuj dostępu do GIT-a jako wymaganego dostępu”), bez zmian w kodzie i w promptach bazowych. |
 | W12 | Pliki frameworka nie są analizowane w każdym robocie - framework jest opisany raz w bazie wiedzy, a notatki procesu wskazują, w który punkt frameworka się wpinają. |
 | W13 | Każde uruchomienie zostawia ślad: log przebiegu, zużycie tokenów i czas per agent; awaria jednego pliku nie przerywa przebiegu. |
-| W14 | Działa na Kwadracie i na mieście; przejście to przełączenie linii w `config.yaml`. |
+| W14 | Działa z różnymi modelami i adresami modeli; zmiana to zmiana wartości w `config.yaml`. |
 
 ## 2. Ustalenia (rozmowa z 2026-12-03)
 
@@ -141,11 +141,11 @@ decodagents/                     repo
     planner/  analyst/  reviewer/  flow_writer/  overview_writer/  examiner/   (system.md + user.md)
   wiedza/
     python.md
-  zespol/                        przykładowa warstwa zespołu (na mieście: ścieżka z configu)
+  zespol/                        przykładowa warstwa zespołu (ścieżka z configu)
     README.md  prompt_kilocode.md
     uwagi/wszyscy.md
     wiedza/frameworki/roboforge.md
-    wiedza/systemy/omni.md  crm.md   (fikcyjne przykłady na Kwadracie)
+    wiedza/systemy/omni.md  crm.md   (fikcyjne przykłady)
   tests/
     __init__.py  fakes.py  probe_llm.py
     unit/test_*.py
@@ -222,7 +222,7 @@ zespol/
     systemy/omni.md  crm.md
 ```
 
-- Ścieżka w `config.yaml` (`team.dir`), z linią miejską pod spodem.
+- Ścieżka w `config.yaml` (`team.dir`).
 - Baza wiedzy = `wiedza/` z rdzenia + `zespol/wiedza/`. Plik zespołu o tej samej nazwie co plik rdzenia zastępuje go.
 - Wybór wiedzy: (1) kod - wzorce z `Rozpoznanie:` znalezione w pliku dołączają plik wiedzy do analizy **tylko tego pliku**; (2) planner - uzupełniająco, według `Kiedy użyć:`.
 - Pliki wiedzy frameworka służą też skanerowi (punkty rozszerzenia, pliki do pominięcia) i flow_writerowi (cykl życia).
@@ -245,7 +245,7 @@ Każda metoda do ok. 40 linii prostego kodu. Przepis dodania technologii: `decod
 ## 9. Testowanie
 
 - `python -m pytest tests/unit` - cały zestaw, bez sieci, w kilka sekund, po każdym kroku.
-- `python -m tests.probe_llm --profile small` - diagnostyka modelu (Kwadrat i miasto).
+- `python -m tests.probe_llm --profile small` - diagnostyka modelu.
 - Ręczne przebiegi `python main.py --project <robot>` na robotach testowych w kamieniach milowych.
 - Ocena wiedzy: pytania kontrolne zadawane kilocode przez człowieka (krok 51 i faza I).
 
@@ -265,20 +265,14 @@ llm:
     small:
       provider: openai_compatible
       model: claude-haiku-5-5
-      # model: azure/genai4all/gpt-5-no-filter
       api_key_env: LLM_API_KEY
-      # api_key_env: BAZOOKA_KEY
       base_url_env: LLM_BASE_URL
-      # base_url_env: BAZOOKA_URL
       params: { max_tokens: 16000 }
     medium:
       provider: openai_compatible
       model: claude-sonnet-5-5
-      # model: azure/genai4all/gpt-5-no-filter
       api_key_env: LLM_API_KEY
-      # api_key_env: BAZOOKA_KEY
       base_url_env: LLM_BASE_URL
-      # base_url_env: BAZOOKA_URL
       params: { max_tokens: 16000 }
   agents:
     planner: medium

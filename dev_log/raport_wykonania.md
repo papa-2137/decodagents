@@ -14,9 +14,9 @@
 | E - Notatki (19-26) | ⬜ |
 | F - Pliki przekrojowe i index (27-31) | ⬜ |
 | G - Rozszerzalność i porządek (32-34) | ⬜ |
-| H - Miasto i zamknięcie (35-37) | ⬜ |
+| H - Wdrożenie i zamknięcie (35-37) | ⬜ |
 
-Kamienie milowe: M1 szkielet (krok 6) ⬜ · M2 model, szablony, prompty (11) ⬜ · M3 formaty i wiedza (14) ⬜ · M4 skan w grafie (18) ⬜ · M5 notatki (26) ⬜ · M6 komplet wyników i porównanie z v1 (31) ⬜ · M7 rozszerzalność i rozmiar kodu (34) ⬜ · M8 miasto, dokumentacja, zamknięcie (37) ⬜
+Kamienie milowe: M1 szkielet (krok 6) ⬜ · M2 model, szablony, prompty (11) ⬜ · M3 formaty i wiedza (14) ⬜ · M4 skan w grafie (18) ⬜ · M5 notatki (26) ⬜ · M6 komplet wyników i porównanie z v1 (31) ⬜ · M7 rozszerzalność i rozmiar kodu (34) ⬜ · M8 wdrożenie, dokumentacja, zamknięcie (37) ⬜
 
 Stan po ostatnim kroku (krok 2): `python -m pytest tests/unit` → 28 passed (17 ostrzeżeń `DeprecationWarning` z pluginu `langsmith` - zostawione) · linie pakietu `decodagents/` → 159 · linie testów `tests/` → 180
 

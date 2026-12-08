@@ -12,9 +12,9 @@ Podgląd poprzedników (tylko do odczytu, nie kopiujemy kodu): `development\doc-
 
 ---
 
-Kamienie milowe: **M1** szkielet programu (krok 6) · **M2** dostęp do modelu (10) · **M3** formaty, wiedza i prompty (17) · **M4** mapa robotów 01-03 bez modelu (29) · **M5** notatki zaakceptowane (40) · **M6** poziomy 0-1: index, agregaty, prompt, szkielety przebiegów (45) · **M7** komplet wyników i decyzja o poziomie 2 (51) · **M8** rozszerzalność i dokumentacja (55) · **M9** działa na mieście i jest oceniony przez zespół (60).
+Kamienie milowe: **M1** szkielet programu (krok 6) · **M2** dostęp do modelu (10) · **M3** formaty, wiedza i prompty (17) · **M4** mapa robotów 01-03 bez modelu (29) · **M5** notatki zaakceptowane (40) · **M6** poziomy 0-1: index, agregaty, prompt, szkielety przebiegów (45) · **M7** komplet wyników i decyzja o poziomie 2 (51) · **M8** rozszerzalność i dokumentacja (55) · **M9** wdrożony i oceniony przez zespół (60).
 
-Fazy: A Fundament (1-6) · B Dostęp do modelu (7-10) · C Formaty, wiedza i prompty (11-17) · D Mapa projektu bez modelu (18-29) · E Notatki (30-40) · F Mapa i agregaty (41-45) · G Przebiegi, synteza i pytania (46-51) · H Rozszerzalność i dokumentacja (52-55) · I Miasto (56-60).
+Fazy: A Fundament (1-6) · B Dostęp do modelu (7-10) · C Formaty, wiedza i prompty (11-17) · D Mapa projektu bez modelu (18-29) · E Notatki (30-40) · F Mapa i agregaty (41-45) · G Przebiegi, synteza i pytania (46-51) · H Rozszerzalność i dokumentacja (52-55) · I Wdrożenie (56-60).
 
 ---
 
@@ -31,8 +31,8 @@ Fazy: A Fundament (1-6) · B Dostęp do modelu (7-10) · C Formaty, wiedza i pro
 - **Sprawdzamy:** `python --version` → 3.14.x; `python -m pytest tests/unit` → 1 passed.
 
 **Krok 3. `config.yaml` + `config.py`** `[zgoda]`
-- **Funkcja:** jedno miejsce ustawień z przełączaniem Kwadrat/miasto; ten krok ustala też wzorzec wszystkich kolejnych testów (pierwszy prawdziwy test pytest).
-- **Robimy:** `config.yaml` z sekcjami `llm` (profile `small`, `medium` z liniami miejskimi, przypisanie agentów) i `paths` (szkic w `plan.md`, sekcja 10; pozostałe sekcje dochodzą w swoich krokach); `config.py`: `load_config(path)` → `@dataclass`-y albo słownik (warianty do decyzji), ścieżki względne od położenia configu, sprawdzenie: agent wskazuje istniejący profil, wymagane klucze profilu są obecne - czytelny błąd z listą dozwolonych wartości; `tests/unit/test_config.py` (poprawny config z `tmp_path`, zły profil agenta, brak klucza, ścieżki względne). Usunięcie `test_smoke.py`.
+- **Funkcja:** jedno miejsce ustawień z profilami modeli; ten krok ustala też wzorzec wszystkich kolejnych testów (pierwszy prawdziwy test pytest).
+- **Robimy:** `config.yaml` z sekcjami `llm` (profile `small`, `medium`, przypisanie agentów) i `paths` (szkic w `plan.md`, sekcja 10; pozostałe sekcje dochodzą w swoich krokach); `config.py`: `load_config(path)` → `@dataclass`-y albo słownik (warianty do decyzji), ścieżki względne od położenia configu, sprawdzenie: agent wskazuje istniejący profil, wymagane klucze profilu są obecne - czytelny błąd z listą dozwolonych wartości; `tests/unit/test_config.py` (poprawny config z `tmp_path`, zły profil agenta, brak klucza, ścieżki względne). Usunięcie `test_smoke.py`.
 - **Sprawdzamy:** `python -m pytest tests/unit`; użytkownik czyta `test_config.py` i potwierdza, że taki styl testów mu odpowiada.
 
 **Krok 4. Katalog wyników: `output.py`**
@@ -53,7 +53,7 @@ Fazy: A Fundament (1-6) · B Dostęp do modelu (7-10) · C Formaty, wiedza i pro
 ### Faza B - Dostęp do modelu
 
 **Krok 7. Biblioteki modelu**
-- **Funkcja:** klient modeli w protokole OpenAI, używany na Kwadracie i na mieście.
+- **Funkcja:** klient modeli w protokole OpenAI.
 - **Robimy:** `pip install langchain-core langchain-openai`, dopisanie do `requirements.txt`.
 - **Sprawdzamy:** `python -c "import langchain_openai"`.
 
@@ -63,9 +63,9 @@ Fazy: A Fundament (1-6) · B Dostęp do modelu (7-10) · C Formaty, wiedza i pro
 - **Sprawdzamy:** `python -m pytest tests/unit`.
 
 **Krok 9. `tests/probe_llm.py`**
-- **Funkcja:** diagnostyka endpointu na Kwadracie i na mieście - pierwsza rzecz po przerzuceniu kodu.
+- **Funkcja:** diagnostyka endpointu - pierwsza rzecz po przerzuceniu kodu.
 - **Robimy:** `python -m tests.probe_llm --profile <nazwa>`: proste wywołanie, system + user, długa odpowiedź Markdown według krótkiego szablonu (czy forma przetrwała, czy nie ucięło), tokeny i czas; podsumowanie OK/BŁĄD z podpowiedzią; bez testów structured output. Plik nie zaczyna się od `test_`, więc pytest go nie zbiera.
-- **Sprawdzamy:** `python -m tests.probe_llm --profile small` i `--profile medium` na Kwadracie.
+- **Sprawdzamy:** `python -m tests.probe_llm --profile small` i `--profile medium`.
 
 **Krok 10. Zużycie tokenów i koszt**
 - **Funkcja:** wiadomo, ile kosztuje i ile trwa przebieg - podstawa decyzji o profilach i o egzaminatorze (O4).
@@ -95,7 +95,7 @@ Fazy: A Fundament (1-6) · B Dostęp do modelu (7-10) · C Formaty, wiedza i pro
 - **Sprawdzamy:** użytkownik zatwierdza szablony; `python -m pytest tests/unit`.
 
 **Krok 15. Przykładowa warstwa zespołu** `[zgoda]`
-- **Funkcja:** działający przykład warstwy zespołu na Kwadracie - materiał dla wiedzy (krok 16), promptów (17), robota 03 (18) i notatek (faza E).
+- **Funkcja:** działający przykład warstwy zespołu - materiał dla wiedzy (krok 16), promptów (17), robota 03 (18) i notatek (faza E).
 - **Robimy:** `zespol/README.md` (szkic, pełna wersja w kroku 53); `zespol/uwagi/wszyscy.md` z uwagą „Nie traktuj dostępu do GIT-a jako wymaganego dostępu.”; `zespol/prompt_kilocode.md` - szkic promptu dla przyszłego modelu (W7) ze znacznikami `{nazwa_robota}`, `{data}`; `zespol/wiedza/frameworki/roboforge.md` - **szkic z kodu roboforge** (`roboforge/processing/flow.py`, `_worker.py`, `README.md`): cykl życia (`initialization` → `get_data` → `automation_process` dla każdej transakcji → `end_process`, `on_error` przy błędzie), punkty rozszerzenia z zakresem, transakcja (element listy słowników z `get_data`), wyjątki (`BusinessRuleException` a błąd techniczny, ponowienia), `Rozpoznanie:` (np. `import roboforge`, `from roboforge`); `zespol/wiedza/systemy/omni.md` i `crm.md` - fikcyjne opisy logowania i dostępów dopasowane do robota 03 (z `Rozpoznanie:`); `wiedza/python.md` (rdzeń); sekcja `team` w configu.
 - **Sprawdzamy:** użytkownik zatwierdza `roboforge.md` (O6) i prompt dla kilocode.
 
@@ -301,24 +301,24 @@ Fazy: A Fundament (1-6) · B Dostęp do modelu (7-10) · C Formaty, wiedza i pro
 
 **Krok 54. README projektu**
 - **Funkcja:** nowa osoba uruchamia narzędzie bez czytania kodu.
-- **Robimy:** `README.md`: po co, instalacja, zmienne środowiskowe, uruchomienie i tryby (`--tylko-skan`, `--od-notatek`, `--wyniki`), co jest w wynikach i jak użyć ich w kilocode, przejście Kwadrat → miasto, testy, odsyłacze do `formaty/README.md`, `technologies/README.md`, `zespol/README.md`.
+- **Robimy:** `README.md`: po co, instalacja, zmienne środowiskowe, uruchomienie i tryby (`--tylko-skan`, `--od-notatek`, `--wyniki`), co jest w wynikach i jak użyć ich w kilocode, testy, odsyłacze do `formaty/README.md`, `technologies/README.md`, `zespol/README.md`.
 - **Sprawdzamy:** użytkownik przechodzi README od zera w nowym oknie PowerShell.
 
 **Krok 55. Przebieg kontrolny**
-- **Funkcja:** znany koszt, czas i stabilność przed wyjazdem na miasto.
+- **Funkcja:** znany koszt, czas i stabilność przed użyciem na docelowym komputerze.
 - **Robimy:** pełne przebiegi robotów 01-03 z `zuzycie.md`; dobór `max_concurrency`, `chunk_lines`, profili agentów; zestawienie w raporcie.
 - **Sprawdzamy:** wszystkie przebiegi bez błędów; użytkownik akceptuje koszty. ✅ **M8**
 
-### Faza I - Miasto
+### Faza I - Wdrożenie
 
 **Krok 56. Przerzucenie i diagnostyka**
-- **Funkcja:** towar działa na mieście.
-- **Robimy:** lista kroków przerzucenia w raporcie (venv, `requirements.txt`, zmienne `BAZOOKA_*`, linie miejskie w configu, ścieżka warstwy zespołu); `python -m tests.probe_llm` na profilach miejskich; `python -m pytest tests/unit` na mieście.
+- **Funkcja:** narzędzie działa na docelowym komputerze.
+- **Robimy:** lista kroków przerzucenia w raporcie (venv, `requirements.txt`, zmienne środowiskowe z kluczem i adresem modelu, wartości profili w configu, ścieżka warstwy zespołu); `python -m tests.probe_llm` na profilach modeli; `python -m pytest tests/unit` na docelowym komputerze.
 - **Sprawdzamy:** probe OK; testy zielone.
 
-**Krok 57. Warstwa zespołu na mieście**
-- **Funkcja:** prawdziwa wiedza zespołu zamiast przykładów z Kwadratu.
-- **Robimy:** z zespołem: prawdziwe pliki `omni.md`, `crm.md` i innych systemów, `roboforge.md` (wersja miejska), uwagi, prompt dla kilocode; `--tylko-skan` na prawdziwym robocie - kontrola dopasowań.
+**Krok 57. Prawdziwa warstwa zespołu**
+- **Funkcja:** prawdziwa wiedza zespołu zamiast przykładów.
+- **Robimy:** z zespołem: prawdziwe pliki `omni.md`, `crm.md` i innych systemów, `roboforge.md` (wersja zespołu), uwagi, prompt dla kilocode; `--tylko-skan` na prawdziwym robocie - kontrola dopasowań.
 - **Sprawdzamy:** mapa prawdziwego robota z poprawnymi dopasowaniami.
 
 **Krok 58. Pełny przebieg na prawdziwym robocie**

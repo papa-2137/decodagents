@@ -4,7 +4,7 @@
 
 ## 0. Skąd v2
 
-- **Wersja 1.0 działa** (tag `v1.0`, katalog `..\decodagents-v1`). Na mieście przeszła za pierwszym razem po przełączeniu configu, także na złożonym robocie. Sprawdzone elementy, których v2 nie może zepsuć: konfiguracja Kwadrat/miasto, dostęp do modelu, równoległa analiza plików, długie pliki po kawałkach, bezpieczny katalog wyników, maskowanie sekretów.
+- **Wersja 1.0 działa** (tag `v1.0`, katalog `..\decodagents-v1`). Sprawdzone elementy, których v2 nie może zepsuć: konfiguracja z profilami modeli, dostęp do modelu, równoległa analiza plików, długie pliki po kawałkach, bezpieczny katalog wyników, maskowanie sekretów.
 - **Powody przebudowy:** struktura, złożoność (16 węzłów grafu, 6 834 linii pakietu, moduły po kilkaset linii z ręcznymi algorytmami), zależności (`formats.py` importowany przez 18 modułów, `model.py` z 27 klasami przez 29) i styl kodu (gołe funkcje zamiast klas).
 - **Diagnoza:** v1 odeszła od tezy projektu - notatki są produktem, a agregację robi przyszły model w chwili pytania. W v1 większość kodu to deterministyczna agregacja i sklejanie, która wymusiła sztywną składnię notatek i mini-język szablonów. **v2 wraca do tezy: model pisze, kod układa pliki i sprawdza nagłówki.**
 - **v2 piszemy od nowa** w tym samym repo, na gałęzi `v2`; logikę z v1 przenosimy tylko po przepisaniu na nowe zasady (A1). Cel orientacyjny: pakiet ok. 3 000-3 500 linii, testy nie większe niż kod.
@@ -28,7 +28,7 @@
 | W13 | Baza wiedzy w jednym katalogu `wiedza/` o dowolnej strukturze plików; ścieżka w configu; `wiedza/index.md` dostaje każdy agent (S1, S2, S6, S7). |
 | W14 | Nowa technologia = klucz w configu + pliki w `wiedza/` + jedna klasa w `technologies/<nazwa>.py` (R1-R4). |
 | W15 | Każde uruchomienie zostawia log, sumę tokenów i czas; awaria jednego pliku nie przerywa przebiegu. |
-| W16 | Działa na Kwadracie i na mieście; przejście to przełączenie linii w configu. |
+| W16 | Działa z różnymi modelami i adresami modeli; zmiana to zmiana wartości w configu. |
 
 ## 2. Ustalenia w skrócie
 
@@ -203,7 +203,7 @@ wiedza/
 ```
 
 - Dowolna struktura plików; kod ich nie parsuje (S2). Pusty plik = brak wiedzy.
-- Na Kwadracie treść mają tylko `roboforge.md` i `python.md` (przeniesione z v1 jako wolny tekst) oraz `index.md` (spis + zasada ogólna „Nie traktuj dostępu do GIT-a jako wymaganego dostępu.”). Pozostałe pliki puste (B10) - robot 03 korzysta z OMNI i CRM, więc przy okazji sprawdza `braki_wiedzy.md`.
+- Początkowo treść mają tylko `roboforge.md` i `python.md` (przeniesione z v1 jako wolny tekst) oraz `index.md` (spis + zasada ogólna „Nie traktuj dostępu do GIT-a jako wymaganego dostępu.”). Pozostałe pliki puste (B10) - robot 03 korzysta z OMNI i CRM, więc przy okazji sprawdza `braki_wiedzy.md`.
 - `KnowledgeBase` daje: treść `index.md`, listę ścieżek plików (dla plannera), treść wskazanego pliku (tylko z katalogu wiedzy).
 
 ## 8. Kontrakt technologii (`technologies/base.py`)
@@ -278,9 +278,9 @@ Roboty testowe i wzorce (poza repo, `C:\Users\jankiwoj_box\Documents\projects\cl
 | **01k** `01_rpa_challange_roboforge_kopia` | roboforge, transakcje, sekret `certs/client.pfx`, `test-venv` do pominięcia (kopia z prawem zapisu; oryginał `01_rpa_challange_roboforge` nietknięty) |
 | **02** `02_robot_bez_frameworku` | brak frameworka, `run.bat`, funkcja na ok. 370 linii |
 | **03** `03_robot_transakcje` | roboforge, OMNI i CRM, błędy biznesowe i techniczne, wiele modułów; puste pliki wiedzy OMNI/CRM → `braki_wiedzy.md` |
-| **wzorce** `wzorce_v1\01k`, `\02`, `\03` (+ `\miasto` na mieście) | wyniki v1.0 do porównania jakości w krokach 26, 31 i 35 |
+| **wzorce** `wzorce_v1\01k`, `\02`, `\03` | wyniki v1.0 do porównania jakości w krokach 26, 31 i 35 |
 
-Do testu kawałków na Kwadracie (żaden robot testowy nie ma pliku > 1000 linii) przebieg na robocie 02 z tymczasowo obniżonym `chunk_lines` (np. 150) - polecenie i przywrócenie wartości w raporcie kroku 22.
+Do testu kawałków (żaden robot testowy nie ma pliku > 1000 linii) przebieg na robocie 02 z tymczasowo obniżonym `chunk_lines` (np. 150) - polecenie i przywrócenie wartości w raporcie kroku 22.
 
 ## 11. `config.yaml`
 
@@ -290,20 +290,14 @@ llm:
     small:
       provider: openai_compatible
       model: claude-haiku-5-5
-      # model: azure/genai4all/gpt-5-no-filter
       api_key_env: LLM_API_KEY
-      # api_key_env: BAZOOKA_KEY
       base_url_env: LLM_BASE_URL
-      # base_url_env: BAZOOKA_URL
       params: { max_tokens: 16000 }
     medium:
       provider: openai_compatible
       model: claude-sonnet-5-5
-      # model: azure/genai4all/gpt-5-no-filter
       api_key_env: LLM_API_KEY
-      # api_key_env: BAZOOKA_KEY
       base_url_env: LLM_BASE_URL
-      # base_url_env: BAZOOKA_URL
       params: { max_tokens: 64000 }
   agents:
     planner: medium
@@ -320,7 +314,6 @@ llm:
 
 paths:
   wiedza: wiedza
-  # wiedza: C:\Users\<uzytkownik>\projects\wiedza_rpa
 
 technologies: [python]
 

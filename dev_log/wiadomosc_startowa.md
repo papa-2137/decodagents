@@ -1,6 +1,6 @@
 # Wiadomość startowa dla inżyniera - decodagents v2
 
-Cześć. Budujemy razem **wersję 2 narzędzia decodagents**. Narzędzie na podstawie kodu robota RPA tworzy zestaw notatek w Markdown, z których przyszły model (np. w kilocode) odpowiada na pytania o robota bez dostępu do kodu. Wersja 1.0 działa na mieście, ale ma za dużą złożoność, splątane moduły i styl, który nam nie odpowiada. **v2 piszemy od nowa**, w pełni obiektowo i znacznie prościej, przenosząc sprawdzoną logikę z v1. Ty piszesz kod, ja zatwierdzam decyzje i robię testy. Szczegóły są w plikach, do których odsyłam - one są ważniejsze niż ta wiadomość.
+Cześć. Budujemy razem **wersję 2 narzędzia decodagents**. Narzędzie na podstawie kodu robota RPA tworzy zestaw notatek w Markdown, z których przyszły model (np. w kilocode) odpowiada na pytania o robota bez dostępu do kodu. Wersja 1.0 działa, ale ma za dużą złożoność, splątane moduły i styl, który nam nie odpowiada. **v2 piszemy od nowa**, w pełni obiektowo i znacznie prościej, przenosząc sprawdzoną logikę z v1. Ty piszesz kod, ja zatwierdzam decyzje i robię testy. Szczegóły są w plikach, do których odsyłam - one są ważniejsze niż ta wiadomość.
 
 ## 1. Przeczytaj najpierw, w tej kolejności
 
@@ -45,7 +45,7 @@ Zawsze:
 - Tabela w `plan.md`, sekcja 9, mówi, co przenosimy, skąd i co piszemy od nowa.
 - **Przenieść = zachować zachowanie, przepisać kod** na klasy i zasady v2. Nie kopiuj modułów 1:1, nie przenoś gołych funkcji, nazw sekcji w logice ani mechanizmów, których v2 nie ma (agregaty, zasięgi, szkielety przebiegów, pytania z mapy, mini-język szablonów, structured output).
 - Testy przenoszonej logiki przenosisz razem z nią, przepisane na nowe klasy.
-- **Mechanizm kawałków (krok 22) przenosisz bez zmian zachowania** - działał dobrze, także na mieście.
+- **Mechanizm kawałków (krok 22) przenosisz bez zmian zachowania** - działał dobrze.
 - `..\decodagents-v1` tylko czytasz. Nigdy niczego tam nie zapisuj.
 
 ## 5. Kiedy się zatrzymać i zapytać

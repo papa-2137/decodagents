@@ -15,9 +15,9 @@
 | F - Mapa i agregaty (41-45) | 🟡 |
 | G - Przebiegi, synteza i pytania (46-51) | 🟡 |
 | H - Rozszerzalność i dokumentacja (52-55) | ⬜ |
-| I - Miasto (56-60) | ⬜ |
+| I - Wdrożenie (56-60) | ⬜ |
 
-Kamienie milowe: M1 szkielet (krok 6) ✅ · M2 model (10) ✅ · M3 formaty, wiedza, prompty (17) ✅ · M4 mapa robotów 01-03 (29) ✅ · M5 notatki (40) ✅ · M6 poziomy 0-1 (45) ⬜ · M7 komplet wyników i decyzja o poziomie 2 (51) ⬜ · M8 rozszerzalność i dokumentacja (55) ⬜ · M9 miasto i ocena zespołu (60) ⬜
+Kamienie milowe: M1 szkielet (krok 6) ✅ · M2 model (10) ✅ · M3 formaty, wiedza, prompty (17) ✅ · M4 mapa robotów 01-03 (29) ✅ · M5 notatki (40) ✅ · M6 poziomy 0-1 (45) ⬜ · M7 komplet wyników i decyzja o poziomie 2 (51) ⬜ · M8 rozszerzalność i dokumentacja (55) ⬜ · M9 wdrożenie i ocena zespołu (60) ⬜
 
 Otwarte sprawy z `plan.md`, sekcja 11: O1 ⬜ · O2 ✅ (`AGENTS.md`, krok 44) · O3 ✅ (bez diagramów, dane przejść, krok 45) · O4 🟡 (egzaminator włączony domyślnie, wyłączany `questions.examiner`; koszt w kroku 50: 12 wywołań `small` na robota 03 - ocena w kroku 51) · O5 ✅ (`@dataclass`, decyzja przed krokiem 1) · O6 ✅ (`roboforge.md` zatwierdzony w kroku 15)
 

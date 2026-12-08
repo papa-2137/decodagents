@@ -54,7 +54,7 @@ Jeden krok = jedna rzecz = jeden test = jeden commit. Nie łącz kroków, nawet 
 
 ## 5. Bezpieczeństwo - bez wyjątków
 
-- Klucze i adresy endpointów modelu są w zmiennych środowiskowych użytkownika (na Kwadracie `LLM_API_KEY`, `LLM_BASE_URL`). Config trzyma **wyłącznie nazwy zmiennych**, nigdy wartości. Odczyt zmiennych tylko przez `os`.
+- Klucze i adresy endpointów modelu są w zmiennych środowiskowych użytkownika (`LLM_API_KEY`, `LLM_BASE_URL`). Config trzyma **wyłącznie nazwy zmiennych**, nigdy wartości. Odczyt zmiennych tylko przez `os`.
 - Pliki sekretów (`*.pfx`, `*.p12`, `*.pem`, `*.key`, `*.crt`, `.env*`) trafiają do modelu wyłącznie jako metadane, nigdy jako treść. Hasła i tokeny w kodzie i plikach konfiguracyjnych robota są maskowane (`***`) przed wysłaniem do modelu.
 - W analizowanym projekcie narzędzie pisze wyłącznie do katalogu wyników i czyści tylko katalog ze znacznikiem `.decodagents_output`.
 - Nie otwieraj, nie wypisuj i nie kopiuj treści `certs/client.pfx` robota 01 - jest tam celowo jako test wykrywania sekretów.

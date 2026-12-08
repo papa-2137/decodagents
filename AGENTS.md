@@ -6,11 +6,9 @@ Instrukcje dla modeli i asystentów AI, które piszą kod w tym repozytorium. Pr
 
 **decodagents** to zespół agentów (LangGraph), który na podstawie kodu robota RPA (najpierw Python, później UiPath i NICE) tworzy **zestaw notatek w Markdown**. Przyszły model (np. w kilocode) odpowiada na pytania o robota **na podstawie samych notatek, bez kodu**. Wynik: `index.md`, `starting_prompt.md` i katalog `notatki/` (notatka na każdy plik robota, przebiegi, przekroje, pytania kontrolne, braki wiedzy, uwagi recenzji).
 
-**To jest wersja 2, pisana od nowa** na gałęzi `v2`. Wersja 1.0 działa na mieście i leży obok, w `..\decodagents-v1` (git worktree tagu `v1.0`) - **tylko do odczytu, nigdy jej nie zmieniaj**. Logikę z v1 wolno przenieść **wyłącznie po przepisaniu** na zasady z tego pliku; tabela „co skąd” jest w `dev_log/plan.md`, sekcja 9. Dziennik v1 jest w `dev_log/v1/`.
+**To jest wersja 2, pisana od nowa** na gałęzi `v2`. Wersja 1.0 działa i leży obok, w `..\decodagents-v1` (git worktree tagu `v1.0`) - **tylko do odczytu, nigdy jej nie zmieniaj**. Logikę z v1 wolno przenieść **wyłącznie po przepisaniu** na zasady z tego pliku; tabela „co skąd” jest w `dev_log/plan.md`, sekcja 9. Dziennik v1 jest w `dev_log/v1/`.
 
 Zakres, wymagania i ustalenia: `dev_log/plan.md`. Kroki: `dev_log/plan_kroki.md`. Postęp: `dev_log/raport_wykonania.md`.
-
-Gryps: **„towar”** = ten projekt, **„Kwadrat”** = miejsce, w którym towar powstaje, **„miasto”** = praca (środowisko firmowe, w którym towar będzie używany).
 
 ### Konwencje struktury
 
@@ -51,9 +49,11 @@ Kod (klasy, metody, atrybuty, moduły) po angielsku. Dane, szablony, prompty, wy
 
 ## Konfiguracja
 
-Jeden `config.yaml`. **Każda wartość, która na mieście jest inna, ma pod spodem zakomentowaną linię z wartością na miasto** (osobna linia, nigdy komentarz za wartością). Config trzyma wyłącznie *nazwy* zmiennych środowiskowych (`LLM_API_KEY`, `LLM_BASE_URL`; na mieście `BAZOOKA_KEY`, `BAZOOKA_URL`) i nazwy modeli, nigdy wartości kluczy. Parametry modelu (`params`) przekazujemy tylko te, które są w profilu. Szkic: `dev_log/plan.md`, sekcja 11.
+Jeden `config.yaml`. Config trzyma wyłącznie *nazwy* zmiennych środowiskowych (`LLM_API_KEY`, `LLM_BASE_URL`) i nazwy modeli, nigdy wartości kluczy. Parametry modelu (`params`) przekazujemy tylko te, które są w profilu. Szkic: `dev_log/plan.md`, sekcja 11.
 
 ## Zasady programistyczne
+
+> Ogólne standardy programowania użytkownika, obowiązujące w każdym projekcie, są w `..\..\architecture\standardy-programowania.md` (kopia w projekcie claude.ai: `architecture/standardy-programowania.md`). Punkty 13-19 poniżej to ich wyciąg dla tego repozytorium; przy rozbieżności obowiązuje ten plik, a zmiany stylu wprowadzamy w obu miejscach.
 
 ### Kod w pełni obiektowy - zasada nadrzędna
 
@@ -165,6 +165,6 @@ class FileNote:
 - `.venv` z kropką, `src/` layoutu, `pyproject.toml`, instalowania pakietu.
 - Wektorowej bazy danych i embeddingów.
 - Analizowania plików frameworka; wyznaczania transakcji w robocie bez frameworka.
-- Zmian w mechanizmie kawałków względem v1 (poza przepisaniem na klasy) - działał dobrze, także na mieście.
+- Zmian w mechanizmie kawałków względem v1 (poza przepisaniem na klasy) - działał dobrze.
 - Implementacji UiPath i NICE (puste klasy z kontraktem).
 - Instalowania bibliotek „na zapas”.

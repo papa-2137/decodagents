@@ -1,6 +1,4 @@
 # decodagents - jedyny plik konfiguracyjny.
-# Wartość, która na mieście jest inna, ma pod spodem zakomentowaną linię z wartością na miasto.
-# Przejście Kwadrat -> miasto: zakomentuj linię z wartością i odkomentuj linię pod nią.
 # Config trzyma wyłącznie nazwy zmiennych środowiskowych, nigdy wartości kluczy.
 
 llm:
@@ -8,20 +6,14 @@ llm:
     small:
       provider: openai_compatible
       model: claude-haiku-5-5
-      # model: azure/genai4all/gpt-5-no-filter
       api_key_env: LLM_API_KEY
-      # api_key_env: BAZOOKA_KEY
       base_url_env: LLM_BASE_URL
-      # base_url_env: BAZOOKA_URL
       params: { max_tokens: 16000 }
     medium:
       provider: openai_compatible
       model: claude-sonnet-5-5
-      # model: azure/genai4all/gpt-5-no-filter
       api_key_env: LLM_API_KEY
-      # api_key_env: BAZOOKA_KEY
       base_url_env: LLM_BASE_URL
-      # base_url_env: BAZOOKA_URL
       # Limit wyjścia obejmuje też rozumowanie modelu (ok. 40% wyjścia w przebiegach robotów 02-03),
       # stąd zapas: notatka długiego pliku zużyła w v1 prawie 16000 przy 416 liniach.
       params: { max_tokens: 64000 }
@@ -42,9 +34,8 @@ llm:
   form_fix_attempts: 2
 
 paths:
-  # Baza wiedzy zespołu. Ścieżka względna jest liczona od katalogu tego pliku.
+  # Baza wiedzy zespołu. Ścieżka względna jest liczona od katalogu tego pliku; może też być bezwzględna.
   wiedza: wiedza
-  # wiedza: C:\Users\<uzytkownik>\projects\wiedza_rpa
 
 # Włączone technologie: nazwa z listy = plik decodagents/technologies/<nazwa>.py.
 technologies: [python]
