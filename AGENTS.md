@@ -25,7 +25,7 @@ Kod (klasy, metody, atrybuty, moduły) po angielsku. Dane, szablony, prompty, wy
 | `prompts/<agent>/` | `system.md` + `user.md`; `prompts/zasady_formy.md`, `prompts/poprawa_formy.md` |
 | `wiedza/` | baza wiedzy zespołu w dowolnej formie: `index.md`, `frameworki/`, `systemy/`, `technologie/` (ścieżka w configu) |
 | `tests/` | `fakes.py`, `probe_llm.py`, `unit/test_<moduł>.py`, `przyklady/` |
-| `dev_log/` | `plan.md`, `plan_kroki.md`, `raport_wykonania.md`, `wiadomosc_startowa.md`, `v1/` (archiwum) |
+| `dev_log/` | `plan.md`, `plan_kroki.md`, `raport_wykonania.md`, `raport_wykonania_fazy_<litera>.md` (archiwa zamkniętych faz), `wiadomosc_startowa.md`, `v1/` (archiwum) |
 | `<robot>/decodagents_notes/` | wyniki uruchomienia |
 
 ## Sposób pracy
@@ -36,7 +36,7 @@ Kod (klasy, metody, atrybuty, moduły) po angielsku. Dane, szablony, prompty, wy
 4. Nie dodawaj plików, abstrakcji ani zależności spoza bieżącego kroku.
 5. Jeśli plan wymaga zmiany, zaproponuj ją z uzasadnieniem i poczekaj. Nie zmieniaj kierunku po cichu.
 6. **Git obsługuje użytkownik.** Nie wykonuj żadnych operacji git. Na końcu kroku zaproponuj treść commita („Krok N: …”).
-7. **Dziennik:** po każdym kroku uzupełnij `dev_log/raport_wykonania.md` (wzór w pliku). Plan zmieniaj tylko po decyzji użytkownika.
+7. **Dziennik:** po każdym kroku uzupełnij `dev_log/raport_wykonania.md` (wzór w pliku): wpis kroku na 15-25 linii (co zrobione, przeniesione z v1, decyzje, testy, wynik testu użytkownika, propozycja commita) i wiersze tabeli decyzji; szczegóły są w kodzie i w historii git. Zamknięta faza przechodzi do archiwum `dev_log/raport_wykonania_fazy_<litera>.md` (wpisy kroków bez zmian treści); w `raport_wykonania.md` zostają podsumowanie z odsyłaczem do archiwum, wpisy faz otwartych i pełna tabela decyzji. Kopię raportów w projekcie claude.ai (`development/decodagents/dev_log/`) robimy tylko przy zamknięciu fazy: archiwum fazy i bieżący raport. Plan zmieniaj tylko po decyzji użytkownika.
 8. Komunikacja po polsku. Przy pierwszym użyciu mechanizmu LangGraph (`Send`, reducery) wyjaśnij krótko, jak działa.
 9. **Nie zmieniaj niczego w `..\decodagents-v1`** ani w oryginale robota 01 (`tests\01_rpa_challange_roboforge`).
 
