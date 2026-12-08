@@ -1,337 +1,218 @@
-# decodagents - kroki planu
+# decodagents v2 - kroki planu
 
-Wymagania (W1-W14), ustalenia (U1-U19), wynik, przebieg, struktura, formaty, warstwa zespołu, kontrakt technologii, szkic `config.yaml` i otwarte sprawy: **`dev_log/plan.md`** - przeczytaj przed krokiem 1. Zasady: `AGENTS.md`. Postęp: `dev_log/raport_wykonania.md`.
+Wymagania, wynik, przebieg, struktura, formaty, wiedza, kontrakt technologii, **tabela przenoszenia z v1** i config: **`dev_log/plan.md`** - przeczytaj przed krokiem 1. Zasady: `AGENTS.md`. Postęp: `dev_log/raport_wykonania.md`.
 
-Każdy krok: **Funkcja** (co i po co), **Robimy**, **Sprawdzamy**. Krok oznaczony **`[zgoda]`**: najpierw propozycja (warianty, pliki), potem czekasz na decyzję użytkownika. Pozostałe kroki: wariant rekomendowany, opis po fakcie w raporcie (tryb mieszany, `AGENTS.md`, sposób pracy pkt 2).
+Każdy krok: **Funkcja** (co i po co), **Robimy**, **Sprawdzamy**. Krok **`[zgoda]`**: najpierw propozycja (warianty, pliki), potem czekasz na decyzję użytkownika. Pozostałe: wariant rekomendowany, opis po fakcie w raporcie.
 
-**Każdy krok kończy się zielonym `python -m pytest tests/unit`.** Krok, który dodaje lub zmienia logikę, dodaje lub zmienia testy w tym samym kroku (`AGENTS.md`, sekcja „Testy”). Po każdym kroku program działa.
+**Każdy krok kończy się zielonym `python -m pytest tests/unit`.** Krok z logiką dodaje albo zmienia testy w tym samym kroku: jeden plik testów na moduł, kilka funkcji testowych, testujemy zachowanie `run()` (i metod publicznych klas usługowych). „Przenieś” = zachowanie z v1 (`..\decodagents-v1`), kod i testy przepisane na zasady v2 (`plan.md`, sekcja 9).
 
-Roboty testowe (poza repo, `C:\Users\jankiwoj_box\Documents\projects\claude\tests\`): **01** = `01_rpa_challange_roboforge` (roboforge; **tylko do odczytu** - wyniki zawsze przez `--wyniki ...\tests\wyniki\01`), **02** = `02_robot_bez_frameworku`, **03** = `03_robot_transakcje` (powstaje w kroku 18).
-
-Podgląd poprzedników (tylko do odczytu, nie kopiujemy kodu): `development\doc-agents`, `development\dev-agents`. Framework roboforge (tylko do odczytu): `C:\Users\jankiwoj_box\Documents\projects\roboforge`.
+Roboty testowe (`C:\Users\jankiwoj_box\Documents\projects\claude\tests\`): **01k** = `01_rpa_challange_roboforge_kopia`, **02** = `02_robot_bez_frameworku`, **03** = `03_robot_transakcje`. Wzorce v1: `tests\wzorce_v1\01k`, `\02`, `\03`. Oryginał robota 01 i `..\decodagents-v1` - tylko do odczytu.
 
 ---
 
-Kamienie milowe: **M1** szkielet programu (krok 6) · **M2** dostęp do modelu (10) · **M3** formaty, wiedza i prompty (17) · **M4** mapa robotów 01-03 bez modelu (29) · **M5** notatki zaakceptowane (40) · **M6** poziomy 0-1: index, agregaty, prompt, szkielety przebiegów (45) · **M7** komplet wyników i decyzja o poziomie 2 (51) · **M8** rozszerzalność i dokumentacja (55) · **M9** działa na mieście i jest oceniony przez zespół (60).
+Kamienie milowe: **M1** szkielet programu (krok 6) · **M2** model, szablony i prompty (11) · **M3** formaty i wiedza (14) · **M4** skan robotów w grafie (18) · **M5** notatki zaakceptowane (26) · **M6** komplet wyników i porównanie z v1 (31) · **M7** rozszerzalność i rozmiar kodu (34) · **M8** miasto, dokumentacja, zamknięcie (37).
 
-Fazy: A Fundament (1-6) · B Dostęp do modelu (7-10) · C Formaty, wiedza i prompty (11-17) · D Mapa projektu bez modelu (18-29) · E Notatki (30-40) · F Mapa i agregaty (41-45) · G Przebiegi, synteza i pytania (46-51) · H Rozszerzalność i dokumentacja (52-55) · I Miasto (56-60).
+Fazy: A Fundament (1-6) · B Model, szablony i prompty (7-11) · C Formaty i wiedza (12-14) · D Skan i graf (15-18) · E Notatki (19-26) · F Pliki przekrojowe i index (27-31) · G Rozszerzalność i porządek (32-34) · H Miasto i zamknięcie (35-37).
 
 ---
 
 ### Faza A - Fundament
 
-**Krok 1. `.gitignore`, README, szkielet katalogów**
-- **Funkcja:** repozytorium gotowe do pierwszego commita; bez `.gitignore` do repo trafiłby venv albo klucze.
-- **Robimy:** `.gitignore` (szablon Pythona + `venv/`, `*.pfx`, `*.p12`, `*.pem`, `*.key`, `*.crt`, `.env*`, `Thumbs.db`, `desktop.ini`, `~$*`, `.pytest_cache/`); `README.md` - jedno zdanie o projekcie (rozbudowa w kroku 54); pusty `requirements.txt`; pakiet `decodagents/__init__.py`; `tests/__init__.py`, `tests/unit/` (pusty `__init__.py`); sprawdzenie, że `AGENTS.md` i `dev_log/` są na miejscu.
-- **Sprawdzamy:** `git status` pokazuje tylko zamierzone pliki, `venv/` jest ignorowany.
+**Krok 1. Start v2: szkielet katalogów**
+- **Funkcja:** gałąź `v2` gotowa do pisania kodu; potwierdzenie, że pytest widzi pakiet.
+- **Robimy:** sprawdzenie stanu repo (gałąź `v2`, brak kodu v1, `dev_log/v1/` na miejscu, `..\decodagents-v1` istnieje); `decodagents/__init__.py`, `decodagents/agents/__init__.py`, `decodagents/technologies/__init__.py` (pusty - technologie ładuje config), `tests/__init__.py`, `tests/unit/__init__.py`; `.gitignore` - dopisanie `decodagents_notes/`; `tests/unit/test_smoke.py` importujący `decodagents` (usuwany w kroku 2).
+- **Sprawdzamy:** `git status` (użytkownik) - tylko nowe pliki; `python -m pytest tests/unit` → 1 passed.
 
-**Krok 2. venv, pierwsze biblioteki i pierwszy test**
-- **Funkcja:** środowisko Pythona 3.14 z biblioteką do configu (PyYAML) i do testów (pytest); potwierdzenie, że testy uruchamiają się z katalogu głównego i widzą pakiet `decodagents`.
-- **Robimy:** `python -m pip install --upgrade pip`; `pip install pyyaml pytest`, dopisanie do `requirements.txt`; `tests/unit/test_smoke.py` z jednym testem importującym `decodagents` (usuwany w kroku 3). Krótkie wyjaśnienie pytest dla użytkownika: jak wykrywa testy, co robi `assert`, jak czytać raport.
-- **Sprawdzamy:** `python --version` → 3.14.x; `python -m pytest tests/unit` → 1 passed.
-
-**Krok 3. `config.yaml` + `config.py`** `[zgoda]`
-- **Funkcja:** jedno miejsce ustawień z przełączaniem Kwadrat/miasto; ten krok ustala też wzorzec wszystkich kolejnych testów (pierwszy prawdziwy test pytest).
-- **Robimy:** `config.yaml` z sekcjami `llm` (profile `small`, `medium` z liniami miejskimi, przypisanie agentów) i `paths` (szkic w `plan.md`, sekcja 10; pozostałe sekcje dochodzą w swoich krokach); `config.py`: `load_config(path)` → `@dataclass`-y albo słownik (warianty do decyzji), ścieżki względne od położenia configu, sprawdzenie: agent wskazuje istniejący profil, wymagane klucze profilu są obecne - czytelny błąd z listą dozwolonych wartości; `tests/unit/test_config.py` (poprawny config z `tmp_path`, zły profil agenta, brak klucza, ścieżki względne). Usunięcie `test_smoke.py`.
-- **Sprawdzamy:** `python -m pytest tests/unit`; użytkownik czyta `test_config.py` i potwierdza, że taki styl testów mu odpowiada.
-
-**Krok 4. Katalog wyników: `output.py`**
-- **Funkcja:** bezpieczny zapis w cudzym katalogu (reguła 14): nigdy nie kasujemy czegoś, co nie jest nasze.
-- **Robimy:** `prepare_output_dir(path)` - utworzenie z plikiem-znacznikiem `.decodagents_output`, czyszczenie tylko katalogu ze znacznikiem, katalog bez znacznika → błąd, sprawdzenie prawa zapisu na starcie; `write_text(relative_path, text)` - zapis w UTF-8 z tworzeniem podkatalogów (np. `notatki/common/x.py.md`), ochrona przed wyjściem poza katalog wyników (`..`); testy na `tmp_path` (nowy katalog, ponowne czyszczenie, katalog obcy, ścieżka z `..`).
+**Krok 2. `tools.py`**
+- **Funkcja:** jedyne miejsce na funkcje bezstanowe; odporny odczyt obcych plików i ochrona sekretów od pierwszego kroku.
+- **Robimy:** przenieś z v1: `read_text_safe(path)` (BOM UTF-8/UTF-16, ścisły UTF-8, cp1250, zamiana złych bajtów, `\n`), `number_lines(text, start)` (numery bezwzględne dla kawałków), `mask_secrets(text, patterns)` (maskowana tylko grupa `wartosc`, numeracja linii zachowana), `safe_join(root, relative)` (błąd przy wyjściu poza `root`); testy przeniesione z v1 (`parametrize` po kodowaniach i wzorcach). Usunięcie `test_smoke.py`.
 - **Sprawdzamy:** `python -m pytest tests/unit`.
 
-**Krok 5. Postęp i log przebiegu: `progress.py`**
-- **Funkcja:** każde uruchomienie zostawia ślad od pierwszej minuty (lekcja z dev-agents, gdzie log doszedł późno): linie postępu na ekranie i w `_robocze/run_log.txt`.
-- **Robimy:** linia `[godzina] etap: tekst`; zapis do pliku z opróżnieniem bufora po każdej linii (przerwany przebieg zostawia plik); pomiar czasu etapu (początek, koniec, czas); zapis tracebacku błędu; zwykły zapis do pliku, bez modułu `logging`; testy (format linii, plik po przerwaniu, traceback).
+**Krok 3. `config.yaml` i `Config`** `[zgoda]`
+- **Funkcja:** jedno miejsce ustawień z przełączaniem Kwadrat/miasto; **ten krok ustala wzorzec klasy-feature dla całego projektu** (atrybuty w `__init__`, `run()`, metody z czasownikiem, docstringi, sekcje pliku).
+- **Robimy:** `config.yaml` według `plan.md`, sekcja 11 (wzorce `secret_values` przepisane z v1); `decodagents/config.py` - klasa `Config(path)`: w `__init__` ścieżka i wszystkie atrybuty sekcji (`None`), `run()`: `_read_yaml` → `_read_llm` → `_read_paths` → `_read_technologies` → `_read_scan` → `_read_analysis` → `_check_agents_profiles` → `_resolve_paths`; czytelne błędy z listą dozwolonych wartości (nieznany profil agenta, brak klucza, zły typ, nieznany klucz sekcji); `tests/unit/test_config.py`. Propozycja do decyzji: jak `Config` udostępnia wynik po `run()` (atrybuty obiektu jako jedyny wyjątek od zasady „wynik zwraca `run()`”, bo config czytają wszyscy - rekomendacja) oraz pełny szkic pierwszej klasy.
+- **Sprawdzamy:** `python -m pytest tests/unit`; użytkownik czyta `config.py` i `test_config.py` i potwierdza, że wzorzec mu odpowiada.
+
+**Krok 4. `RunLog`**
+- **Funkcja:** każde uruchomienie zostawia ślad od pierwszej minuty.
+- **Robimy:** przenieś z v1 `progress.py` bez cennika: klasa `RunLog(output_dir)` - linia `[godzina] etap: tekst` na ekranie i w `notatki/_robocze/run_log.txt` (opróżnienie bufora po każdej linii), czas etapu, traceback błędu, zużycie tokenów i czasu per agent (`record_usage`), `write_usage()` → `_robocze/zuzycie.md`, blokada przy równoległych wpisach; testy.
 - **Sprawdzamy:** `python -m pytest tests/unit`.
 
-**Krok 6. `main.py`**
-- **Funkcja:** punkt wejścia uruchamiany z PowerShella - spis treści programu.
-- **Robimy:** `argparse`: `--project` (wymagany), `--config` (domyślnie `config.yaml` obok `main.py`), `--wyniki` (domyślnie `<project>/decodagents_notes`), `--tylko-skan`, `--od-notatek` (na razie komunikat „jeszcze niedostępne”); wczytanie configu, przygotowanie katalogu wyników, log, podsumowanie na końcu; czytelne błędy (brak katalogu projektu, zły config) bez tracebacku na ekranie (traceback w logu).
-- **Sprawdzamy:** `python main.py --project <robot 02>` → katalog `decodagents_notes` ze znacznikiem i `_robocze/run_log.txt`; uruchomienie spoza katalogu repo działa; `--project` nieistniejący → czytelny błąd. ✅ **M1**
-
-### Faza B - Dostęp do modelu
-
-**Krok 7. Biblioteki modelu**
-- **Funkcja:** klient modeli w protokole OpenAI, używany na Kwadracie i na mieście.
-- **Robimy:** `pip install langchain-core langchain-openai`, dopisanie do `requirements.txt`.
-- **Sprawdzamy:** `python -c "import langchain_openai"`.
-
-**Krok 8. `llm.py` i udawany model**
-- **Funkcja:** jedyne miejsce tworzenia modeli i jedno wspólne wywołanie dla wszystkich agentów: tekst albo czytelny błąd.
-- **Robimy:** `make_model(profile)` - `ChatOpenAI` z `base_url`, klucz i adres ze zmiennych środowiskowych (brak → błąd z nazwą zmiennej), tylko podane `params`; `model_for_agent(config, agent)`; `invoke_text(model, messages, log, target)` - zwraca tekst; pusta odpowiedź → jedno ponowienie; ucięcie na limicie (`finish_reason`) → błąd z końcówką odpowiedzi i podpowiedzią o `max_tokens`; każde wywołanie do logu (agent, cel, znaki promptu, tokeny wejścia i wyjścia, `finish_reason`, próba, czas); `tests/fakes.py` - `FakeChatModel` (gotowa odpowiedź albo funkcja od wiadomości, licznik wywołań, ostatnie wiadomości, symulacja ucięcia i pustej odpowiedzi); testy z `monkeypatch` dla zmiennych środowiskowych.
+**Krok 5. `OutputDir`**
+- **Funkcja:** bezpieczny zapis w katalogu robota (zasada architektury 8).
+- **Robimy:** przenieś z v1 `output.py`: klasa `OutputDir(project_root)` - `prepare()` (katalog `decodagents_notes/`, znacznik `notatki/.decodagents_output`, czyszczenie tylko katalogu ze znacznikiem, katalog bez znacznika → błąd z wyjaśnieniem, sprawdzenie prawa zapisu), `write_text(relative, text)` (przez `tools.safe_join`, podkatalogi), `copy_starting_prompt(template_path)`; testy na `tmp_path` (nowy, ponowny, obcy katalog - także katalog wyników v1 ze znacznikiem na górze, ścieżka z `..`).
 - **Sprawdzamy:** `python -m pytest tests/unit`.
 
-**Krok 9. `tests/probe_llm.py`**
-- **Funkcja:** diagnostyka endpointu na Kwadracie i na mieście - pierwsza rzecz po przerzuceniu kodu.
-- **Robimy:** `python -m tests.probe_llm --profile <nazwa>`: proste wywołanie, system + user, długa odpowiedź Markdown według krótkiego szablonu (czy forma przetrwała, czy nie ucięło), tokeny i czas; podsumowanie OK/BŁĄD z podpowiedzią; bez testów structured output. Plik nie zaczyna się od `test_`, więc pytest go nie zbiera.
-- **Sprawdzamy:** `python -m tests.probe_llm --profile small` i `--profile medium` na Kwadracie.
+**Krok 6. `main.py` i `DecodagentsRun`**
+- **Funkcja:** punkt wejścia z jednym argumentem (W1).
+- **Robimy:** `main.py` - odczyt jednego argumentu pozycyjnego (bez `argparse`-owych opcji; brak argumentu → instrukcja użycia), `DecodagentsRun(project_path).run()`; `decodagents/run.py` - `DecodagentsRun`: `_check_project` → `_load_config` (config obok `main.py`) → `_prepare_output` → `_open_log` → (graf od kroku 18) → `_print_summary`; czytelne błędy bez tracebacku na ekranie (traceback w logu); `tests/unit/test_run.py`.
+- **Sprawdzamy:** `python main.py <robot 02>` → `decodagents_notes\notatki\.decodagents_output` i `_robocze\run_log.txt`; brak argumentu i nieistniejąca ścieżka → czytelny komunikat. ✅ **M1**
 
-**Krok 10. Zużycie tokenów i koszt**
-- **Funkcja:** wiadomo, ile kosztuje i ile trwa przebieg - podstawa decyzji o profilach i o egzaminatorze (O4).
-- **Robimy:** zbieranie danych z `invoke_text` per agent (wywołania, tokeny, czas, największy prompt); sekcja `pricing` w configu (opcjonalna); `_robocze/zuzycie.md` (tabela) i podsumowanie w konsoli na końcu przebiegu; testy na udawanym modelu.
-- **Sprawdzamy:** `python -m pytest tests/unit`; `probe_llm` dopisuje zużycie do swojego podsumowania. ✅ **M2**
+### Faza B - Model, szablony i prompty
 
-### Faza C - Formaty, wiedza i prompty
+**Krok 7. `ModelClient` i udawany model**
+- **Funkcja:** jedyne miejsce tworzenia modeli i wywołań: tekst albo czytelny błąd.
+- **Robimy:** przenieś z v1 `llm.py`: klasa `ModelClient(config, log)` - `for_agent(name)` (model z profilu, klucz i adres ze zmiennych środowiskowych, brak → błąd z nazwą zmiennej, tylko podane `params`), `invoke(agent, messages, target)` → tekst (pusta odpowiedź → jedno ponowienie; ucięcie → błąd z końcówką odpowiedzi; zapis tokenów i czasu do `RunLog`); przenieś `tests/fakes.py`; `tests/unit/test_llm.py` z `monkeypatch`.
+- **Sprawdzamy:** `python -m pytest tests/unit`.
 
-**Krok 11. Format notatki: `formaty/notatka.md`** `[zgoda]`
-- **Funkcja:** kontrakt całego projektu - z tego formatu korzystają analityk, recenzent, kontrola formy, agregaty, indeks i przyszły model. Zmiana później kosztuje dużo, więc zatwierdzamy go teraz.
-- **Robimy:** szablon według `plan.md`, sekcja 6.1: nagłówek pisany przez kod (`Plik:`, `Zakres:`, `Punkty frameworka:`, `Wygenerowano:`), sekcje pisane przez model, pod każdą komentarz `<!-- wymagane | opcjonalne: instrukcja -->`; **składnia linii czytanych przez kod** (`- Czyta:`, `- Zapisuje:`, `- System:`, `- Pewność:`, ustawienia, błędy z rodzajem biznesowy/techniczny, terminy, odwołania do bazy wiedzy `(źródło: baza wiedzy, X)`); `formaty/README.md` - spis szablonów, kto pisze każdy plik, wskazanie `decodagents/model.py` jako miejsca struktur w pamięci; **notatka wzorcowa** napisana ręcznie dla `raport.py` robota 02 w `tests/przyklady/notatki/raport.py.md`. Warianty do decyzji: nazwy i kolejność sekcji, składnia linii (np. tabela czy lista).
+**Krok 8. `tests/probe_llm.py`**
+- **Funkcja:** diagnostyka endpointu - pierwsza rzecz na mieście.
+- **Robimy:** przenieś z v1 na klasę `LlmProbe` (`run()`: proste wywołanie, system + user, długa odpowiedź Markdown według krótkiego szablonu, tokeny, czas, podsumowanie OK/BŁĄD); `python -m tests.probe_llm --profile <nazwa>` (jedyny skrypt z opcją - narzędzie diagnostyczne, nie program).
+- **Sprawdzamy:** `python -m tests.probe_llm --profile small` i `--profile medium`.
+
+**Krok 9. `Template`**
+- **Funkcja:** szablony w jednym miejscu - kod zna sekcje tylko z szablonu (zasada architektury 3).
+- **Robimy:** `decodagents/formats.py` - klasa `Template(path)`: odczyt nagłówków `##` w kolejności, wymagalności z komentarzy (`wymagane`, `opcjonalne`, `wymagane dla: <rola>`) i instrukcji; metody: `required_sections(role)`, `check_headings(text, role)` → lista problemów (brak wymaganej, sekcja spoza szablonu, zła kolejność), `cut_section(text, name)`, `fill_empty_sections(text)` („Brak.”), `for_prompt()`; ok. 100 linii; testy na szablonie w `tmp_path`.
+- **Sprawdzamy:** `python -m pytest tests/unit`.
+
+**Krok 10. `PromptBuilder`**
+- **Funkcja:** prompty bazowe z danymi w znacznikach, wspólne zasady formy i ogólna wiedza zespołu dla każdego agenta (S7).
+- **Robimy:** przenieś z v1 `prompts.py` bez uwag zespołu: klasa `PromptBuilder(prompts_dir, knowledge_index_text)` - `build(agent, data)` → wiadomości: `system.md` + `prompts/zasady_formy.md`; `user.md` przez Jinja2 (`StrictUndefined`) z dodanym blokiem `<wiedza_ogolna>` (treść `wiedza/index.md`, pominięty, gdy pusty); brak promptu albo zmiennej → czytelny błąd; przenieś `prompts/zasady_formy.md` i `prompts/poprawa_formy.md` (dostosowane: bez składni linii v1); testy.
+- **Sprawdzamy:** `python -m pytest tests/unit`.
+
+**Krok 11. `Generation`**
+- **Funkcja:** jedno wywołanie z kontrolą formy dla wszystkich agentów (zasada architektury 4).
+- **Robimy:** przenieś z v1 `generate.py`: klasa `Generation(client, prompts, attempts)` - `generate(agent, data, template, role, extra_checks, target)` → tekst i problemy, które zostały: wywołanie → `Template.check_headings` + kontrole dodatkowe (lista obiektów z metodą `check(text)`) → przy problemach ponowienie z ostatnią odpowiedzią i listą problemów (`poprawa_formy.md`) → lepsza z wersji; testy na udawanym modelu (od razu dobrze, dobrze po poprawce, źle po limicie, kontrola dodatkowa). ✅ **M2**
+- **Sprawdzamy:** `python -m pytest tests/unit`.
+
+### Faza C - Formaty i wiedza
+
+**Krok 12. Szablon notatki i notatka wzorcowa** `[zgoda]`
+- **Funkcja:** kontrakt produktu - z tego formatu korzystają analityk, redaktor, recenzent, kontrola linii, autorzy plików przekrojowych i przyszły model.
+- **Robimy:** `formaty/notatka.md` według `plan.md`, sekcja 6.1 (sekcje, wymagalność C1, instrukcje w komentarzach, składnia „Funkcji” i odwołań B2, oznaczanie faktów z wiedzy, sekcja „Braki wiedzy”); `formaty/README.md` - spis szablonów, kto pisze każdy plik, gdzie są klasy wymiany; `tests/przyklady/notatki/raport.py.md` - notatka wzorcowa robota 02 przepisana z v1 na nowy format (wolny tekst zamiast składni linii); test: wzorcowa notatka przechodzi `Template.check_headings`.
 - **Sprawdzamy:** użytkownik zatwierdza szablon i notatkę wzorcową.
 
-**Krok 12. `formats.py`, część 1: szablon i kontrola formy**
-- **Funkcja:** jedna implementacja reguły „formaty w jednym miejscu” - kod zna sekcje tylko z szablonu.
-- **Robimy:** `load_template(name)` → sekcje w kolejności z wymagalnością i instrukcją; `split_sections(text)` → nagłówek i sekcje dokumentu; `check_form(text, template)` → lista problemów (brak wymaganej sekcji, sekcja spoza szablonu, zła kolejność, pusta wymagana sekcja, linia o złej składni w sekcjach czytanych przez kod); `template_for_prompt(name)` - szablon do wklejenia w prompt (bez komentarzy technicznych albo z nimi - do decyzji w raporcie); testy na notatce wzorcowej i jej zepsutych kopiach (`parametrize`).
-- **Sprawdzamy:** `python -m pytest tests/unit`.
+**Krok 13. Pozostałe szablony i `starting_prompt.md`** `[zgoda]`
+- **Funkcja:** komplet kontraktów przed agentami.
+- **Robimy:** szablony w `formaty/` według `plan.md`, sekcje 6.2-6.3: `plan.md`, `recenzja.md`, `przebieg_frameworku.md`, `przebieg_transakcji.md`, `przebieg.md`, `przekroje.md`, `pytania_kontrolne.md`, `index.md`; `formaty/starting_prompt.md` - z `zespol/prompt_kilocode.md` v1, dostosowany do nowej struktury wyników (zacznij od `index.md`, notatki w `notatki/pliki/`, odpowiadaj tylko z notatek, cytuj plik:linia, czego nie ma - tego nie wiesz, braki wiedzy w `notatki/braki_wiedzy.md`); aktualizacja `formaty/README.md`; test: każdy szablon wczytuje się przez `Template`.
+- **Sprawdzamy:** użytkownik zatwierdza szablony i `starting_prompt.md`.
 
-**Krok 13. `formats.py`, część 2: wpisy i scalanie**
-- **Funkcja:** kod wyciąga z notatek dane do agregatów i scala notatki kawałków długich plików bez modelu.
-- **Robimy:** `extract_entries(note_text)` → wpisy `@dataclass` (zasoby czytane i zapisywane z plik:linia, systemy, ustawienia, błędy z rodzajem, terminy, funkcje z zakresami); `merge_notes(notes)` - scalenie notatek tego samego pliku sekcja po sekcji (listy dopisywane, numeracja czynności ciągła, `Cel` złożony z celów kawałków); testy na notatce wzorcowej i dwóch kawałkach.
-- **Sprawdzamy:** `python -m pytest tests/unit`.
-
-**Krok 14. Pozostałe formaty** `[zgoda]`
-- **Funkcja:** komplet kontraktów dla wszystkich plików, zanim powstaną agenci i kod, który je pisze.
-- **Robimy:** szablony w `formaty/` według `plan.md`, sekcja 6.2: `plan.md`, `recenzja.md`, `index.md`, `dane.md`, `bledy.md`, `ustawienia.md`, `slowniczek.md`, `przebieg_frameworku.md`, `przebieg_transakcji.md`, `przebieg.md`, `przeglad.md`, `pytania_kontrolne.md`, `wiedza.md` (nagłówek: `Rodzaj:`, `Kiedy użyć:`, `Rozpoznanie:`, `Pliki frameworka:`), `wiedza_frameworku.md` (`Cykl życia`, `Punkty rozszerzenia` z zakresem przebieg/transakcja/błąd, `Transakcja`, `Wyjątki`); aktualizacja `formaty/README.md`; testy: każdy szablon wczytuje się przez `load_template`.
-- **Sprawdzamy:** użytkownik zatwierdza szablony; `python -m pytest tests/unit`.
-
-**Krok 15. Przykładowa warstwa zespołu** `[zgoda]`
-- **Funkcja:** działający przykład warstwy zespołu na Kwadracie - materiał dla wiedzy (krok 16), promptów (17), robota 03 (18) i notatek (faza E).
-- **Robimy:** `zespol/README.md` (szkic, pełna wersja w kroku 53); `zespol/uwagi/wszyscy.md` z uwagą „Nie traktuj dostępu do GIT-a jako wymaganego dostępu.”; `zespol/prompt_kilocode.md` - szkic promptu dla przyszłego modelu (W7) ze znacznikami `{nazwa_robota}`, `{data}`; `zespol/wiedza/frameworki/roboforge.md` - **szkic z kodu roboforge** (`roboforge/processing/flow.py`, `_worker.py`, `README.md`): cykl życia (`initialization` → `get_data` → `automation_process` dla każdej transakcji → `end_process`, `on_error` przy błędzie), punkty rozszerzenia z zakresem, transakcja (element listy słowników z `get_data`), wyjątki (`BusinessRuleException` a błąd techniczny, ponowienia), `Rozpoznanie:` (np. `import roboforge`, `from roboforge`); `zespol/wiedza/systemy/omni.md` i `crm.md` - fikcyjne opisy logowania i dostępów dopasowane do robota 03 (z `Rozpoznanie:`); `wiedza/python.md` (rdzeń); sekcja `team` w configu.
-- **Sprawdzamy:** użytkownik zatwierdza `roboforge.md` (O6) i prompt dla kilocode.
-
-**Krok 16. Baza wiedzy: `knowledge.py`**
-- **Funkcja:** zespół rozszerza wiedzę samymi plikami Markdown (W10); kod wie z nagłówków, czego dotyczy każdy plik.
-- **Robimy:** wczytanie `wiedza/` z rdzenia i `zespol/wiedza/` (plik zespołu o tej samej nazwie zastępuje plik rdzenia); nagłówki według `formaty/wiedza.md`; kontrola formatu (brak `Rodzaj:` albo `Kiedy użyć:`, framework bez sekcji z `formaty/wiedza_frameworku.md`) → czytelny błąd z nazwą pliku na starcie; spis dla plannera; dla frameworka - punkty rozszerzenia z zakresem i wzorce plików frameworka jako dane; `match_patterns(text)` - które pliki wiedzy pasują do tekstu (wzorce `Rozpoznanie:`) z numerami linii; testy na plikach w `tmp_path` i na przykładowej warstwie zespołu.
-- **Sprawdzamy:** `python -m pytest tests/unit`.
-
-**Krok 17. Prompty: `prompts.py`**
-- **Funkcja:** prompty bazowe oddzielone od uwag zespołu (W11); zespół zmienia zachowanie agentów jednym plikiem.
-- **Robimy:** `pip install jinja2` (+ `requirements.txt`); `build_messages(agent, data)` - `system.md` + doklejone uwagi `zespol/uwagi/wszyscy.md` i `zespol/uwagi/<agent>.md` w znaczniku `<uwagi_zespolu>` z informacją o pierwszeństwie (puste pliki → brak znacznika); `user.md` przez Jinja2 ze `StrictUndefined`; brakujący prompt → czytelny błąd; testy (uwagi doklejone, brak uwag, brak zmiennej w szablonie → błąd).
+**Krok 14. `wiedza/` i `KnowledgeBase`**
+- **Funkcja:** baza wiedzy w jednym miejscu, w dowolnej formie (S1, S2, S6-S8, B10).
+- **Robimy:** katalog `wiedza/` według `plan.md`, sekcja 7: `frameworki/roboforge.md` i `technologie/python.md` przeniesione z v1 jako wolny tekst; `pythomation_v1.md`, `rpy.md`, `reframework.md`, `systemy/omni.md`, `crm_fix.md`, `crm_mobile.md` puste; `index.md` - spis plików z jednym zdaniem „czego dotyczy” i sekcja „Zasady ogólne” z „Nie traktuj dostępu do GIT-a jako wymaganego dostępu.”; `decodagents/knowledge.py` - klasa `KnowledgeBase(wiedza_dir)`: `index_text()`, `file_paths()` (ścieżki względne z `/`, bez `index.md`), `read(path)` (tylko z katalogu wiedzy, pusty plik = pusty tekst), brak katalogu → czytelny błąd; testy na `tmp_path`.
 - **Sprawdzamy:** `python -m pytest tests/unit`. ✅ **M3**
 
-### Faza D - Mapa projektu bez modelu
+### Faza D - Skan i graf
 
-**Krok 18. Robot testowy 03: `03_robot_transakcje`**
-- **Funkcja:** materiał, którego brakuje robotom 01 i 02: roboforge z prawdziwym podziałem na przebieg i transakcje, systemy z bazy wiedzy (OMNI, CRM), błędy biznesowe i techniczne, kilka modułów i plik konfiguracyjny. Reguły stylu z `AGENTS.md` go **nie dotyczą** - to materiał testowy.
-- **Robimy:** `C:\Users\jankiwoj_box\Documents\projects\claude\tests\03_robot_transakcje\`: `main.py` z klasą dziedziczącą po workerze roboforge (`initialization` loguje do OMNI i CRM, `get_data` czyta zgłoszenia z pliku Excel albo CSV, `automation_process` obsługuje jedno zgłoszenie z kilkoma wariantami i `BusinessRuleException` dla złych danych, `end_process` zamyka systemy i zapisuje raport, `on_error` z ponowieniem); `src/omni_page.py`, `src/crm_api.py` (atrapy z adresami zgodnymi z `Rozpoznanie:` z kroku 15), `src/reguly.py` (logika biznesowa, wywoływana tylko z transakcji), `src/raport.py` (wywoływany tylko z `end_process`), `src/wspolne.py` (używany w obu zasięgach), `config.yml`, `run.bat`, `requirements.txt` z `roboforge`; razem ok. 400-700 linii. Robot nie musi być uruchamiany (roboforge nie jest instalowany), ale musi być poprawny składniowo i realistyczny.
-- **Sprawdzamy:** `python -m py_compile` dla każdego pliku (polecenie w raporcie); użytkownik ogląda strukturę.
-
-**Krok 19. Odczyt obcych plików: `files.py`**
-- **Funkcja:** jedna funkcja do czytania plików analizowanego projektu - problemy kodowań nie wracają w każdym module.
-- **Robimy:** `read_text_safe(path)`: BOM (UTF-8, UTF-16 LE/BE), bez BOM ścisły UTF-8, potem cp1250, na końcu UTF-8 z zamianą złych bajtów; końce linii `\n`; `number_lines(text, start=1)` - numerowanie linii dla modelu (numery bezwzględne także dla kawałków); testy z `parametrize` na plikach w `tmp_path` (przykład z rozmowy z 2026-12-03).
+**Krok 15. Kontrakt technologii**
+- **Funkcja:** rdzeń nie zna żadnego języka; autor UiPath i NICE pisze jedną klasę (R1-R4).
+- **Robimy:** `technologies/base.py` - `Technology` z kontraktem z `plan.md`, sekcja 8 (wymagane metody rzucają `NotImplementedError` z nazwą metody; domyślne `find_units` i `prepare_code`; helper `read_file`), `EntryPoint`, `Unit`; ładowanie technologii z listy w configu (klasa `TechnologyLoader(config, root, files)` w `base.py`: import `decodagents.technologies.<nazwa>`, jedna klasa dziedzicząca po `Technology`, pierwsza z `detect() == True`; nieznana nazwa albo żadna technologia → czytelny błąd); `uipath.py`, `nice.py` - puste klasy z opisem potrzeb kontraktu (UiPath: punkty wejścia z `project.json`, `prepare_code` kompresujący XAML; NICE: do opisania przez autora); przenieś `tests/przyklady/python/`; `tests/unit/test_technology_contract.py` - sparametryzowany po technologiach z projektem przykładowym; na tym etapie Python jeszcze nie zaimplementowany (test w kroku 16).
 - **Sprawdzamy:** `python -m pytest tests/unit`.
 
-**Krok 20. Maskowanie sekretów**
-- **Funkcja:** hasła i tokeny wpisane w kod lub config robota nie trafiają do modelu (reguła 15).
-- **Robimy:** sekcja `scan.secret_files` i `scan.secret_values` w configu; `mask_secrets(text, patterns)` w `files.py` - zamiana wartości na `***` z zachowaniem numeracji linii; testy (hasło w stałej, w YAML, w napisie połączenia; tekst bez sekretów bez zmian).
+**Krok 16. Technologia Python**
+- **Funkcja:** pewne fakty o kodzie Pythona: źródła, jednostki z liniami (kawałki, kontrola linii), punkty wejścia.
+- **Robimy:** przenieś z v1 `technologies/python.py`: klasa `Python(Technology)` - `detect`, `is_source`, `find_units` (`ast`: funkcje, metody `Klasa.metoda`, klasy jako jednostki; wyciszony `SyntaxWarning`; błąd składni → `[]`), `find_entrypoints` (`if __name__ == "__main__"`, pliki wołane z `.bat`); `tests/unit/test_python.py` + test kontraktu dla Pythona.
 - **Sprawdzamy:** `python -m pytest tests/unit`.
 
-**Krok 21. Struktury danych: `model.py`** `[zgoda]`
-- **Funkcja:** jedno miejsce struktur w pamięci, przekazywanych między skanerem, agentami i kodem składającym wyniki.
-- **Robimy:** decyzja O5 (`@dataclass` czy Pydantic - rekomendacja: `@dataclass`); klasy: `FileEntry` (ścieżka, rola, rozmiar, technologia, czy framework), `Unit` (nazwa, linie), `References` (pliki, pakiety), `KnowledgeMatch` (plik wiedzy, plik projektu, linie), `Hook` (punkt rozszerzenia, zakres, plik, jednostka), `ProjectMap` (nazwa, katalog, technologia, framework, pliki, jednostki, odwołania, punkty wejścia, punkty frameworka, dopasowania wiedzy, kolejność czytania, zasięgi), `Plan` (podsumowanie, wskazówki, pliki wiedzy); wpis w `formaty/README.md`; testy tworzenia i wartości domyślnych.
-- **Sprawdzamy:** użytkownik zatwierdza; `python -m pytest tests/unit`.
-
-**Krok 22. Kontrakt technologii**
-- **Funkcja:** rdzeń nie zna żadnego języka (W9); kolega od UiPath dopisze technologię bez dotykania reszty.
-- **Robimy:** `technologies/base.py` - klasa `Technology` z docstringiem-kontraktem (`plan.md`, sekcja 8): metody wymagane (`NotImplementedError`) i opcjonalne (odpowiedź „brak danych”), zasada 40 linii; `technologies/__init__.py` - słownik `TECHNOLOGIES = {"python": ..., "uipath": ..., "nice": ...}` i `detect_technology(root, files)`; `uipath.py`, `nice.py` - puste klasy z opisem, czego potrzebuje kontrakt w tej technologii (np. punkty rozszerzenia REFramework jako pliki workflow, kompresja XAML w `prepare_code`); `tests/przyklady/python/` - mini robot (5-6 plików: punkt wejścia, worker roboforge, moduł pomocniczy, config, `.bat`); `tests/unit/test_technology_contract.py` - sparametryzowany po słowniku, pomija technologie bez projektu przykładowego (na razie Python nie jest jeszcze zaimplementowany - test oczekuje `NotImplementedError` do kroku 23).
+**Krok 17. `ProjectScanner` i klasy wymiany**
+- **Funkcja:** mapa projektu bez modelu.
+- **Robimy:** `decodagents/model.py` - `SourceFile` (ścieżka, rola, rozmiar, liczba linii, jednostki), `ProjectMap` (nazwa, katalog, technologia, pliki, punkty wejścia, pominięte: sekrety i puste pliki), `Plan` i `NoteResult` (pola według `plan.md`, sekcje 4 i 6.2; uzupełniane w krokach 19-20); przenieś z v1 `scanner.py`: klasa `ProjectScanner(config, root)` - `run()`: `_list_files` (`scan.ignore`, katalogi z `pyvenv.cfg`, `decodagents_notes/`) → `_detect_technology` → `_assign_roles` (sekret, kod, uruchamiający, konfiguracja, zależności, dokumentacja, inne) → `_read_units` → `_find_entrypoints` → `_build_map`; testy na `tests/przyklady/python/` i `tmp_path`.
 - **Sprawdzamy:** `python -m pytest tests/unit`.
 
-**Krok 23. `python.py`: wykrycie, źródła, jednostki, punkty wejścia**
-- **Funkcja:** pewne fakty o kodzie Pythona: które pliki są kodem, gdzie są funkcje (dla podziału długich plików i kontroli linii w notatkach), skąd robot startuje.
-- **Robimy:** `detect`, `is_source`; `units` przez `ast` (funkcje i metody `Klasa.metoda` z zakresami linii; wyciszony `SyntaxWarning`; błąd składni → „brak danych”); `find_entrypoints` (`if __name__ == "__main__"`, pliki wywoływane z `.bat`); testy na `tests/przyklady/python/` i na plikach w `tmp_path` (błąd składni, ścieżka Windows w zwykłym napisie).
-- **Sprawdzamy:** `python -m pytest tests/unit` (w tym test kontraktu dla Pythona).
-
-**Krok 24. `python.py`: odwołania**
-- **Funkcja:** graf zależności między plikami - podstawa kolejności czytania i zasięgów przebieg/transakcja.
-- **Robimy:** `references` - importy rozwiązane do plików projektu (także względne i pakiety z `__init__.py`) oraz pakiety zewnętrzne; testy na projekcie przykładowym.
-- **Sprawdzamy:** `python -m pytest tests/unit`.
-
-**Krok 25. `python.py`: punkty frameworka i kod dla modelu**
-- **Funkcja:** technologia wskazuje, gdzie robot implementuje punkty rozszerzenia frameworka (U12); kod trafia do modelu w ustalonej postaci.
-- **Robimy:** `find_hooks(root, files, hook_names)` - metody o nazwach z pliku wiedzy frameworka w klasach robota (np. `MinimalWebWorker.automation_process` w robocie 01) → plik, jednostka, linie; `prepare_code` - numerowane linie (domyślna implementacja w `base.py`, Python jej nie nadpisuje, jeśli nie trzeba); testy na projekcie przykładowym z nazwami z `zespol/wiedza/frameworki/roboforge.md`.
-- **Sprawdzamy:** `python -m pytest tests/unit`.
-
-**Krok 26. Skaner, część 1: pliki i role**
-- **Funkcja:** lista plików projektu z rolami - bez śmieci (venv, wyniki poprzedniego przebiegu) i bez treści sekretów.
-- **Robimy:** sekcja `scan` w configu (`ignore`, `roles`); `scanner.py`: lista plików z pominięciem katalogów z `ignore`, **każdego katalogu z `pyvenv.cfg`** (robot 01 ma `test-venv`), katalogu wyników (nasz i `dev_agents_doc` poprzednika - na liście `ignore`); role: source (technologia), config, launch, dependency, doc, secret (tylko metadane), other; testy na `tmp_path`.
-- **Sprawdzamy:** `python -m pytest tests/unit`.
-
-**Krok 27. Skaner, część 2: technologia, wiedza, framework**
-- **Funkcja:** mapa projektu kompletna bez modelu: co to za technologia, jaki framework, jakie systemy, które pliki pominąć, gdzie są punkty frameworka.
-- **Robimy:** wykrycie technologii; dopasowania bazy wiedzy (`knowledge.match_patterns`) dla każdego pliku z numerami linii; framework = plik wiedzy `Rodzaj: framework` z dopasowaniem; pliki pasujące do `Pliki frameworka:` oznaczone jako framework i pomijane w analizie; jednostki, odwołania, punkty wejścia, punkty frameworka (`find_hooks` z nazwami z pliku wiedzy); `build_project_map(config, root, knowledge)` → `ProjectMap`; testy na projekcie przykładowym.
-- **Sprawdzamy:** `python -m pytest tests/unit`.
-
-**Krok 28. Graf zależności i zasięgi: `dependencies.py`**
-- **Funkcja:** rozdział przebiegu frameworka i transakcji liczony kodem (U12): każdy plik procesu wie, czy działa raz na przebieg, w każdej transakcji, czy w obu.
-- **Robimy:** krawędzie między plikami procesu; kolejność czytania (od punktów wejścia w głąb, bez powtórzeń); zasięg: osiągalne z punktów `transakcja` → transakcja, z punktów `przebieg` → przebieg, z obu → oba, nieosiągalne → brak; bez frameworka wszystko `brak`; testy na małych grafach (`parametrize`) i na projekcie przykładowym.
-- **Sprawdzamy:** `python -m pytest tests/unit`.
-
-**Krok 29. Mapa w wynikach i tryb `--tylko-skan`**
-- **Funkcja:** człowiek widzi mapę projektu przed wydaniem pieniędzy na model; pierwszy przegląd skanera na prawdziwych robotach.
-- **Robimy:** `_robocze/mapa.md` (drzewo z rolami, technologia, framework, punkty wejścia, punkty frameworka z zakresem, dopasowania wiedzy z plik:linia, kolejność czytania, zasięgi, pominięte pliki i sekrety jako metadane); `main.py --tylko-skan`.
-- **Sprawdzamy:** `--tylko-skan` na robotach 01 (z `--wyniki`), 02 i 03; użytkownik ocenia mapy (robot 01: `certs/client.pfx` tylko jako metadane, `test-venv` pominięty; robot 02: brak frameworka; robot 03: zasięgi `reguly.py` → transakcja, `raport.py` → przebieg, `wspolne.py` → oba, OMNI i CRM dopasowane). ✅ **M4**
+**Krok 18. Graf: stan, kontekst, węzeł `scan`**
+- **Funkcja:** szkielet LangGraph, do którego dochodzą kolejne feature'y.
+- **Robimy:** `state.py` (`RunState`: `project_map`, `plan`, `notes` z reducerem dopisującym, `questions` z reducerem, `problems`); `context.py` (`RunContext`: config, log, wiedza, katalog wyników, `ModelClient`, `PromptBuilder`, `Generation`); `graph.py` - `RunGraph(context)`: `run(project_root)` buduje graf `START → scan → END` i uruchamia go; węzeł `scan` = `ProjectScanner(...).run()`; `DecodagentsRun` uruchamia graf i wypisuje w podsumowaniu: technologię, liczbę plików według ról, punkty wejścia, pominięte sekrety; testy grafu.
+- **Sprawdzamy:** `python -m pytest tests/unit`; `python main.py` na robotach 01k, 02, 03 - podsumowanie zgodne z oczekiwaniem (01k: `certs/client.pfx` tylko jako sekret, `test-venv` pominięty; 02: `run.bat` i dwa skrypty; 03: kilka modułów `src/`). ✅ **M4**
 
 ### Faza E - Notatki
 
-**Krok 30. Graf: stan, kontekst, pierwszy węzeł**
-- **Funkcja:** szkielet LangGraph, do którego dochodzą agenci; stan chudy, zależności w kontekście (reguła 13).
-- **Robimy:** `pip install langgraph` (+ `requirements.txt`); `state.py` (`RunState` jako `TypedDict`); `context.py` (`RunContext`: config, modele, prompty, wiedza, formaty, zapis wyników, log); `graph.py`: `scan` → END; `main.py` uruchamia graf; wyjaśnienie użytkownikowi: stan, węzeł, krawędź, `Runtime[RunContext]`; test grafu z udawanym kontekstem.
-- **Sprawdzamy:** `python -m pytest tests/unit`; `python main.py --project <robot 02>` daje ten sam wynik co `--tylko-skan`.
+**Krok 19. Planner** `[zgoda]`
+- **Funkcja:** jedno wywołanie daje podsumowanie, framework, kolejność czytania i wiedzę dla każdego pliku (B9).
+- **Robimy:** `prompts/planner/` (mapa bez kodu, `wiedza/index.md` w bloku ogólnym, lista ścieżek plików wiedzy, szablon `formaty/plan.md`); `agents/planner.py` - `Planner(context, project_map)`: `run()`: `_build_prompt_data` → `_generate_plan` (`Generation` z kontrolą dodatkową: podsekcja dla każdego pliku z notatką, ścieżki wiedzy istnieją, ścieżki plików istnieją, linia Framework) → `_read_plan` (linie `Framework`, `Wskazówka`, `Wiedza`, lista kolejności) → `_save_plan` (`_robocze/plan.md`) → `Plan`; węzeł `planner`; testy na udawanym modelu. Warianty do decyzji: ile mapy trafia do promptu przy dużym robocie.
+- **Sprawdzamy:** `python -m pytest tests/unit`; przebieg na robocie 03 - użytkownik ocenia `_robocze/plan.md` (framework roboforge z `frameworki/roboforge.md`; OMNI i CRM przypisane plikom, które ich używają).
 
-**Krok 31. Wspólne wywołanie z kontrolą formy: `generate.py`**
-- **Funkcja:** jedna implementacja wariantu B (reguła 7): każdy agent dostaje tekst w założonej formie albo jasną listę problemów.
-- **Robimy:** `generate(ctx, agent, messages, template, extra_check=None)` - `invoke_text` → `check_form` (+ opcjonalna dodatkowa kontrola, np. linie z kodu w kroku 36) → przy problemach ponowienie z poprzednią wersją i listą problemów (limit `llm.form_fix_attempts`) → wynik i problemy, które zostały (lepsza z wersji, jeśli ostatnia ma więcej problemów); testy na udawanym modelu (od razu dobrze, dobrze po poprawce, źle po limicie, gorsza poprawka).
+**Krok 20. `FileNote`: analiza jednego pliku** `[zgoda]`
+- **Funkcja:** podstawowy produkt - notatka pliku w formacie z kroku 12.
+- **Robimy:** `prompts/analyst/` (szablon notatki, kod z numerami linii po maskowaniu, jednostki z zakresami, rola pliku, podsumowanie i wskazówka z planu, framework z planu, wiedza przypisana plikowi, zasady: tylko fakty z kodu i wiedzy, źródło faktów z wiedzy, braki wiedzy w sekcji „Braki wiedzy”); `agents/file_note.py` - `FileNote` z metodami `_read_code`, `_select_knowledge`, `_write_note` (na razie bez kawałków), `_save_note` (nagłówek od kodu, „Brak.” w pustych sekcjach opcjonalnych, zapis `notatki/pliki/<ścieżka>.md`) i `NoteResult`; recenzja i kontrola linii jako puste miejsca w `run()` do kroków 23-24 (bez kodu na zapas - tylko kolejność w `run()` opisana w raporcie); testy na udawanym modelu (prompt zawiera tylko wiedzę przypisaną plikowi, nagłówek od kodu, „Brak.”).
+- **Sprawdzamy:** `python -m pytest tests/unit`; wywołanie dla `raport.py` robota 02 (polecenie w raporcie) - porównanie z notatką wzorcową i z wzorcem v1 (`wzorce_v1\02\notatki\raport.py.md`).
+
+**Krok 21. Notatki wszystkich plików równolegle**
+- **Funkcja:** wszystkie pliki w jednym przebiegu; awaria jednego pliku nie przerywa całości (W15).
+- **Robimy:** węzeł `file_note` przez `Send` (jeden obiekt `FileNote` na plik z rolą kod, konfiguracja, uruchamiający; bez sekretów i pustych plików), limit `llm.max_concurrency`; wyjątek pliku → `NoteResult` z błędem i wpis w logu; reducer `notes`; wyjaśnienie `Send` i reducera użytkownikowi; testy grafu (3 pliki, jeden rzuca wyjątek).
+- **Sprawdzamy:** `python -m pytest tests/unit`; pełny przebieg robota 02 → komplet notatek w `notatki/pliki/`.
+
+**Krok 22. Długie pliki po kawałkach**
+- **Funkcja:** plik powyżej 1000 linii analizowany po kawałkach - **mechanizm z v1 bez zmian zachowania** (A3).
+- **Robimy:** przenieś z v1 (`plan.md`, sekcja 9, wiersz `chunks.py`): `decodagents/chunks.py` - `CodeChunks(units, total_lines, chunk_lines)`: cięcie po granicach jednostek, bez granicy w zasięgu - w środku z zakładką 5 linii; w `FileNote._write_note`: kawałki z numerami bezwzględnymi, każdy kawałek dostaje cel, czynności i błędy poprzednich kawałków; `prompts/editor/` - redaktor scala notatki kawałków i wie o zakładce; bezpiecznik `max_file_size_kb` bez wywołania modelu; testy z v1 przepisane (podział `parametrize`, scalanie na udawanym modelu).
+- **Sprawdzamy:** `python -m pytest tests/unit`; robot 02 z tymczasowo `chunk_lines: 150` (`przetwarzanie.py`, funkcja `run` ok. 370 linii) - użytkownik sprawdza, że scalona notatka nie gubi gałęzi; przywrócenie `chunk_lines: 1000`.
+
+**Krok 23. Kontrola linii**
+- **Funkcja:** funkcje i numery linii w notatkach są prawdziwe - przyszły model cytuje je jako dowód (U9).
+- **Robimy:** przenieś z v1 `note_check.py`: klasa `LineReferenceCheck(units, total_lines)` z metodą `check(text)` (pozycje „Funkcji” istnieją w jednostkach z tolerancją 2 linii zakresu, odwołania `funkcja:linia` w zakresie funkcji, linie w granicach pliku, klasy jako jednostki); użycie w `FileNote` jako kontrola dodatkowa `Generation`; problemy, które zostały → `NoteResult`; testy z v1 przepisane.
 - **Sprawdzamy:** `python -m pytest tests/unit`.
 
-**Krok 32. Planner** `[zgoda]`
-- **Funkcja:** jedno tanie wywołanie daje podsumowanie projektu (trafi do `index.md` - poziom 0) i wskazówki dla analityków.
-- **Robimy:** `prompts/planner/system.md` + `user.md` (mapa w skrócie, spis bazy wiedzy, szablon `formaty/plan.md`); `agents/planner.py` (logika + węzeł) przez `generate`; odczyt planu z Markdown do `Plan`; `_robocze/plan.md`; graf `scan` → `planner`; testy na udawanym modelu. Warianty do decyzji: co z mapy trafia do promptu (rozmiar), czy planner może pominąć plik.
-- **Sprawdzamy:** `python -m pytest tests/unit`; przebieg na robocie 02 - użytkownik ocenia `_robocze/plan.md`.
+**Krok 24. Recenzja jednej rundy** `[zgoda]`
+- **Funkcja:** notatka nie pomija istotnych czynności, wyjątków i ustawień (W4).
+- **Robimy:** `prompts/reviewer/` (cały kod, notatka, kontekst projektu, ta sama wiedza; uwagi tylko o brakach i błędach merytorycznych, format `formaty/recenzja.md`); w `FileNote`: `_review_note` → `_apply_remarks` (plik bez kawałków - analityk pisze notatkę od nowa z uwagami; plik po kawałkach - redaktor nanosi uwagi bez kodu) → bez kolejnej recenzji; uwagi zapisane w `NoteResult` (z informacją „poprawka naniesiona”); testy na udawanym modelu (brak uwag - bez poprawki; uwagi - poprawka; plik po kawałkach - poprawka redaktorem).
+- **Sprawdzamy:** `python -m pytest tests/unit`; przebieg robota 03 - użytkownik przegląda uwagi i poprawione notatki.
 
-**Krok 33. Analityk jednego pliku** `[zgoda]`
-- **Funkcja:** serce produktu - notatka jednego pliku w formacie z kroku 11.
-- **Robimy:** `prompts/analyst/system.md` + `user.md`: szablon notatki, kod z numerami linii (po maskowaniu), jednostki z zakresami, kontekst (podsumowanie, wskazówka, rola pliku, zasięg, punkty frameworka w tym pliku), wiedza dopasowana do pliku (systemy - z instrukcją „tylko aspekty, których dotyka ten plik, ze źródłem”), punkty rozszerzenia frameworka z pliku wiedzy (gdy plik je implementuje), wiedza technologii; zasada „czego nie ma w kodzie ani w wiedzy - nie pisz”; `agents/analyst.py` - `analyze_file(...)` przez `generate`, nagłówek notatki składa kod; test na udawanym modelu (prompt zawiera tylko wiedzę dopasowaną do pliku, nagłówek z kodu). Warianty do decyzji: ile kontekstu projektu dostaje analityk.
-- **Sprawdzamy:** `python -m pytest tests/unit`; ręczne wywołanie dla `raport.py` robota 02 (polecenie w raporcie) - porównanie z notatką wzorcową z kroku 11.
+**Krok 25. `braki_wiedzy.md` i `uwagi_recenzji.md`**
+- **Funkcja:** zespół widzi w jednym miejscu, czego brakuje w `wiedza/` i co recenzent poprawił (S2a, U8).
+- **Robimy:** `decodagents/reports.py` - `NoteReports(context, notes)`: `run()`: `_collect_knowledge_gaps` (sekcja „Braki wiedzy” z każdej notatki przez `Template.cut_section`, pomija „Brak.”) → `_collect_review_remarks` (z `NoteResult`) → `_write_reports` (`notatki/braki_wiedzy.md`, `notatki/uwagi_recenzji.md`, z odsyłaczami do notatek); wołany tymczasowo na końcu grafu (w kroku 30 przez `IndexWriter`); testy.
+- **Sprawdzamy:** `python -m pytest tests/unit`; przebieg robota 03 - `braki_wiedzy.md` wymienia OMNI i CRM (puste pliki wiedzy).
 
-**Krok 34. Analitycy równolegle w grafie**
-- **Funkcja:** notatki wszystkich plików procesu w jednym przebiegu; awaria jednego pliku nie przerywa całości (W13).
-- **Robimy:** `Send` - jeden analityk na plik (bez plików frameworka i sekretów), limit `llm.max_concurrency`; zapis `notatki/<ścieżka>.md`; błąd pliku → wpis w logu i na liście braków w stanie (trafi do pokrycia w `index.md`), przebieg idzie dalej; wyjaśnienie `Send` i reducera; testy grafu na udawanym modelu (3 pliki, jeden rzuca wyjątek).
-- **Sprawdzamy:** `python -m pytest tests/unit`; pełny przebieg robota 02 → komplet notatek.
-
-**Krok 35. Długie pliki po kawałkach: `chunks.py`**
-- **Funkcja:** plik na tysiące linii jest analizowany po kawałkach zamiast przekraczać limity modelu.
-- **Robimy:** sekcja `analysis` w configu (`chunk_lines`, `max_file_size_kb` jako bezpiecznik); `split_ranges` - cięcie po granicach jednostek, a gdy brak granicy w zasięgu - w środku z zakładką kilku linii; analityk dostaje kawałek z numerami bezwzględnymi i krótkie podsumowanie poprzednich kawałków; scalanie przez `formats.merge_notes`; testy podziału (`parametrize`) i scalania na udawanym modelu.
-- **Sprawdzamy:** `python -m pytest tests/unit`; robot 02 (`przetwarzanie.py`, funkcja `run` ~370 linii) z `chunk_lines: 150` - użytkownik sprawdza, czy scalona notatka nie gubi gałęzi.
-
-**Krok 36. Zgodność notatki z kodem**
-- **Funkcja:** numery linii i nazwy funkcji w notatkach są prawdziwe - przyszły model cytuje je jako dowód.
-- **Robimy:** dodatkowa kontrola dla `generate`: każda funkcja z sekcji `Funkcje` istnieje w jednostkach pliku, każde odwołanie `funkcja:linia` mieści się w zakresie tej funkcji, linie nie wychodzą poza plik; problemy idą do poprawki jak problemy formy; testy na notatce wzorcowej i zepsutych kopiach.
-- **Sprawdzamy:** `python -m pytest tests/unit`.
-
-**Krok 37. Recenzent kompletności** `[zgoda]`
-- **Funkcja:** notatka nie pomija istotnych czynności, wyjątków i ustawień (W8, U5).
-- **Robimy:** `prompts/reviewer/` (kod + notatka + szablon `formaty/recenzja.md`; uwagi tylko o brakach i błędach merytorycznych, nie o stylu); `agents/reviewer.py`; poprawka analityka z listą uwag (`prompts/analyst/` z sekcją poprawki); pętla w grafie z limitem `analysis.review_rounds`, wyłączana `analysis.review: false`; `_robocze/recenzje/<ścieżka>.md`; testy pętli na udawanym modelu (brak uwag, uwagi i poprawka, limit). Warianty do decyzji: recenzja w tym samym `Send` co analityk czy osobny etap.
-- **Sprawdzamy:** `python -m pytest tests/unit`; przebieg robota 03 - użytkownik przegląda recenzje i poprawione notatki.
-
-**Krok 38. Wiedza i uwagi zespołu w praktyce**
-- **Funkcja:** potwierdzenie W10 i W11 na prawdziwym przebiegu, zanim przejdziemy do agregatów.
-- **Robimy:** przebieg robota 03; sprawdzenie w notatkach: fakty o OMNI i CRM tylko w plikach, które ich dotykają, z oznaczeniem źródła; brak GIT-a w wymaganych dostępach; korekty promptów, jeśli trzeba (opis w raporcie); test jednostkowy: prompt analityka zawiera uwagi zespołu i tylko dopasowaną wiedzę.
-- **Sprawdzamy:** użytkownik potwierdza na notatkach robota 03; dopisuje własną uwagę do `zespol/uwagi/wszyscy.md` i widzi jej efekt w kolejnym przebiegu.
-
-**Krok 39. Tryb `--od-notatek`**
-- **Funkcja:** etapy po notatkach (fazy F-G) dopracowujemy tanio, bez ponownej analizy.
-- **Robimy:** `main.py --od-notatek`: skan (bez modelu), wczytanie notatek z `notatki/` (kontrola formy, problemy do logu), pominięcie plannera (podsumowanie z `_robocze/plan.md`), analizy i recenzji; czyszczenie katalogu wyników z wyjątkiem `notatki/` i `_robocze/plan.md`; testy grafu w tym trybie.
-- **Sprawdzamy:** `python -m pytest tests/unit`; `--od-notatek` na robocie 02 kończy się bez wywołań analityka (log).
-
-**Krok 40. Ocena notatek** `[zgoda]`
-- **Funkcja:** punkt kontrolny przed wszystkim, co z notatek wynika.
-- **Robimy:** pełne przebiegi robotów 01 (z `--wyniki`), 02, 03; zestawienie w raporcie: czas, koszt, problemy formy i zgodności, które zostały, liczba uwag recenzenta; propozycje zmian formatu, jeśli potrzebne (zmiana formatu = zgoda).
+**Krok 26. Ocena notatek** `[zgoda]`
+- **Funkcja:** punkt kontrolny przed plikami przekrojowymi.
+- **Robimy:** pełne przebiegi robotów 01k, 02, 03; porównanie z `wzorce_v1` (kompletność czynności, błędów, ustawień, trafność; różnice formy są zamierzone); zestawienie w raporcie: czas, tokeny, problemy formy i linii, które zostały, uwagi recenzenta, braki wiedzy; propozycje zmian szablonu notatki, jeśli potrzebne (zmiana formatu = zgoda).
 - **Sprawdzamy:** użytkownik ocenia notatki i decyduje, czy idziemy dalej. ✅ **M5**
 
-### Faza F - Mapa i agregaty (poziomy 0 i 1, bez modelu)
+### Faza F - Pliki przekrojowe i index
 
-**Krok 41. Agregat `dane.md`**
-- **Funkcja:** pochodzenie danych i łańcuchy między modułami w jednym miejscu - najczęstsze pytanie przekrojowe.
-- **Robimy:** `aggregates.py`: z wpisów `Czyta:` i `Zapisuje:` wszystkich notatek tabela według `formaty/dane.md` (zasób, rodzaj, kto zapisuje, kto czyta, odsyłacze plik:linia i do notatki); ujednolicenie nazw zasobów (tylko proste: wielkość liter, ukośniki); testy na dwóch notatkach w `tmp_path` (łańcuch zapis → odczyt).
-- **Sprawdzamy:** `python -m pytest tests/unit`; `--od-notatek` na robocie 02 - łańcuch `przetwarzanie.py` → `wyniki_*.json` → `raport.py` widoczny w jednym wierszu.
+**Krok 27. Przebiegi: `FlowWriter`** `[zgoda]`
+- **Funkcja:** opis przebiegu frameworka i transakcji albo całego uruchomienia robota bez frameworka (W7).
+- **Robimy:** `prompts/flow_writer/` - jeden prompt z rodzajem przebiegu (`frameworku`, `transakcji`, `bez_frameworka`) i odpowiednim szablonem; wejście: fragmenty notatek (Cel, Czynności, Błędy i wyjątki, Systemy i dostępy) w kolejności czytania, plik wiedzy frameworka z planu, `wiedza/index.md`; `agents/flow_writer.py` - `FlowWriter(context, plan, notes)`: `run()`: `_collect_fragments` → `_choose_flows` (framework z planu → dwa przebiegi; „brak” → `przebieg.md`) → `_write_flows` (`Generation`, kontrola nagłówków) → `_save_flows`; błąd jednego przebiegu nie blokuje drugiego (wpis w logu); węzeł `flows`; testy na udawanym modelu.
+- **Sprawdzamy:** `python -m pytest tests/unit`; przebiegi robotów 01k, 03 (dwa pliki) i 02 (`przebieg.md`) - użytkownik ocenia, porównuje z wzorcami v1.
 
-**Krok 42. Agregaty `bledy.md`, `ustawienia.md`, `slowniczek.md`**
-- **Funkcja:** gdzie robot się wywraca, co steruje jego zachowaniem i jakim językiem mówi domena - bez czytania wszystkich notatek.
-- **Robimy:** trzy funkcje w `aggregates.py` według szablonów (błędy pogrupowane: biznesowe, techniczne, z zasięgiem; ustawienia z modułami, które z nich korzystają; terminy scalone, duplikaty definicji zostawione obok siebie z odsyłaczami); testy.
-- **Sprawdzamy:** `python -m pytest tests/unit`; `--od-notatek` na robocie 03.
+**Krok 28. Przekroje: `CrossSectionWriter`** `[zgoda]`
+- **Funkcja:** dane, błędy, ustawienia, systemy i terminy przekrojowo, napisane przez model (W8, U2, C2).
+- **Robimy:** `prompts/cross_writer/` i `prompts/cross_merger/`; `agents/cross_writer.py` - `CrossSectionWriter(context, plan, notes)`: `run()`: `_collect_sections` (Cel, Dane, Błędy i wyjątki, Ustawienia, Systemy i dostępy, Terminy) → `_split_groups` (suma ≤ `analysis.cross_input_chars` → jedna grupa; więcej → grupy w kolejności czytania pod limit) → `_write_parts` → `_merge_parts` (tylko przy kilku grupach) → `_save`; węzeł `cross_sections`; testy (jedna grupa, kilka grup ze scaleniem - przy małym limicie w teście).
+- **Sprawdzamy:** `python -m pytest tests/unit`; przebieg robota 03 - użytkownik ocenia `przekroje.md` (łańcuch danych, błędy biznesowe i techniczne) i porównuje z agregatami `wzorce_v1\03`.
 
-**Krok 43. `index.md`**
-- **Funkcja:** mapa, od której przyszły model zaczyna (W2, poziom 0).
-- **Robimy:** `index.py` według `formaty/index.md`: o projekcie (podsumowanie plannera), data wygenerowania, technologia i framework, drzewo z rolami, punkty wejścia, punkty frameworka z zakresem, kolejność czytania, spis notatek z pierwszym zdaniem `Cel`, spis plików wyniku z jednym zdaniem „kiedy czytać”, pokrycie (pliki procesu bez notatki, notatki z problemami formy lub zgodności, pliki pominięte jako framework lub sekret), informacja, że `_robocze/` należy pominąć; testy.
-- **Sprawdzamy:** `python -m pytest tests/unit`; użytkownik czyta `index.md` robota 03.
+**Krok 29. Pytania kontrolne: `Examiner`**
+- **Funkcja:** pytania z kodu z miejscem odpowiedzi - człowiek sprawdza w kilocode, czy wiedza w notatkach wystarcza (W9).
+- **Robimy:** przenieś z v1 `agents/examiner.py` i prompt: `Examiner(context, file, plan)` - 3 pytania z kodu pliku (bez notatki), kontrola miejsc (`Gdzie w kodzie: plik:linia` w badanym pliku i jego liniach) jako kontrola dodatkowa `Generation`; węzeł `examiner` przez `Send` (pliki z notatką), reducer `questions`; profil `small`; testy (kontrola miejsc `parametrize`, poprawka po złej linii, błąd modelu → brak części i wpis w logu).
+- **Sprawdzamy:** `python -m pytest tests/unit`.
 
-**Krok 44. Prompt zespołu w wynikach**
-- **Funkcja:** przyszły model od pierwszej wiadomości wie, jak ma pracować (W7); treść należy do zespołu (U8).
-- **Robimy:** sprawdzenie O2 (który plik kilocode wczytuje automatycznie) i ustawienie `team.prompt_output_name`; kopiowanie `zespol/prompt_kilocode.md` do wyników z podstawieniem `{nazwa_robota}`, `{data}` (nieznany znacznik → ostrzeżenie w logu, tekst bez zmian); brak pliku → ostrzeżenie, przebieg idzie dalej; testy.
-- **Sprawdzamy:** `python -m pytest tests/unit`; plik w wynikach robota 03.
+**Krok 30. `index.md`: `IndexWriter`** `[zgoda]`
+- **Funkcja:** punkt wyjścia zestawu - przegląd i mapa wszystkich wyników (W10).
+- **Robimy:** `prompts/index_writer/` (wejście: podsumowanie planu, przebiegi, przekroje; wynik: sekcja Przegląd z odsyłaczami do notatek); `agents/index_writer.py` - `IndexWriter(context, project_map, plan, notes, questions)`: `run()`: `_write_questions` (części egzaminatorów w kolejności czytania → `notatki/pytania_kontrolne.md`) → `_write_reports` (`NoteReports`) → `_write_overview` (`Generation`; kontrola dodatkowa: odsyłacze do istniejących notatek) → `_build_index` (nagłówek, Jak czytać - stały tekst z szablonu, Kolejność czytania, Spis notatek z pierwszym zdaniem „Celu”, Pliki wyników, Drzewo plików z rolami, Pokrycie) → `_save`; węzeł `index` (zastępuje tymczasowe wołanie `NoteReports` z kroku 25); testy.
+- **Sprawdzamy:** `python -m pytest tests/unit`; przebieg robota 03 - na górze `decodagents_notes` tylko `index.md`, `starting_prompt.md`, `notatki/`; użytkownik czyta `index.md`.
 
-**Krok 45. Szkielety przebiegów i przejścia frameworka: `flows.py`**
-- **Funkcja:** część przebiegów, którą zna kod (U12, W4): etapy, podpięty kod, zasięgi i przejścia między etapami frameworka (dane do diagramu) - zawsze poprawne i powtarzalne.
-- **Robimy:** `przebieg_frameworku.md` - etapy z `Cykl życia`, przy każdym punkt rozszerzenia, plik i jednostka robota, systemy z notatek tych plików, przejścia między etapami jako lista krawędzi `- <z> -> <do> - <rodzaj> - <warunek>` ze `start` i `koniec` (bez rysowania diagramu - decyzja użytkownika); transakcja jako jeden etap z pętlą; szkielet `przebieg_transakcji.md` (struktura sekcji, pliki z zasięgiem transakcja/oba, błędy z `bledy.md` w zasięgu transakcji); szkielet `przebieg.md` dla robota bez frameworka (punkty wejścia, kolejność uruchamiania z `.bat` i odwołań); miejsca na opisy modelu oznaczone w szablonie; testy (robot z frameworkiem i bez).
-- **Sprawdzamy:** `python -m pytest tests/unit`; `--od-notatek` na robotach 02 i 03; przejścia robota 03 zgodne z cyklem życia frameworka. Ręczny test poziomów 0-1: użytkownik otwiera wyniki robota 03 w kilocode i zadaje kilka pytań przekrojowych. ✅ **M6**
+**Krok 31. Pełny przebieg i porównanie z v1** `[zgoda]`
+- **Funkcja:** komplet wyników v2 oceniony względem wersji, która działa na mieście.
+- **Robimy:** pełne przebiegi robotów 01k, 02, 03; zestawienie w raporcie (dla każdego robota): czas, tokeny i liczba wywołań v1 (z `wzorce_v1\...\_robocze\zuzycie.md`) i v2; porównanie treści (notatki, przebiegi, przekroje vs agregaty, pytania, index); lista różnic z oceną (zamierzone / do poprawy); instrukcja testu w kilocode: otworzyć sam `decodagents_notes` robota 03, wkleić `starting_prompt.md`, zadać pytania z `pytania_kontrolne.md` i kilka przekrojowych; poprawki - jako kroki 31a, 31b… po decyzji użytkownika.
+- **Sprawdzamy:** użytkownik wykonuje test w kilocode i akceptuje wyniki. ✅ **M6**
 
-### Faza G - Przebiegi, synteza i pytania
+### Faza G - Rozszerzalność i porządek
 
-**Krok 46. Opis przebiegu frameworka** `[zgoda]`
-- **Funkcja:** życie jednego uruchomienia opisane słowami: co robot robi w każdym etapie, jakie systemy, jakie ponowienia.
-- **Robimy:** `prompts/flow_writer/` (wejście: szkielet z kroku 45, notatki plików z zasięgiem przebieg/oba, plik wiedzy frameworka, `bledy.md` i `dane.md` przefiltrowane do zasięgu); `agents/flow_writer.py` uzupełnia opisy etapów w szkielecie przez `generate` (kod pilnuje, że szkielet i przejścia zostały nietknięte); testy na udawanym modelu.
-- **Sprawdzamy:** `python -m pytest tests/unit`; `--od-notatek` na robotach 01 i 03 - użytkownik ocenia.
-
-**Krok 47. Przebieg transakcji** `[zgoda]`
-- **Funkcja:** droga jednej transakcji: czym jest, kroki, decyzje, systemy, błąd biznesowy a techniczny, stany końcowe.
-- **Robimy:** flow_writer dla `przebieg_transakcji.md` z osobnym promptem `prompts/flow_writer_transakcja/` (ten sam profil modelu i zużycie `flow_writer`; wejście: szkielet, fragmenty notatek z zasięgiem transakcja/oba - cel, czynności, błędy, systemy - plik wiedzy frameworka, błędy z tego zasięgu); przejścia między krokami pisane przez model jako lista krawędzi `- <z> -> <do> - <rodzaj> - <warunek>` (O3 zamknięta w kroku 45: bez diagramów, tylko dane), sekcja `Przejścia` wymagana, z kontrolą kodem (kroki numerowane od 1 bez luk, węzły krawędzi to numery kroków albo `start`/`koniec`, dokładnie jedno wyjście ze `start`, do `start` nic nie wchodzi, z `koniec` nic nie wychodzi, każdy krok ma wyjście, do `koniec` prowadzi co najmniej jedna krawędź; problemy wracają do modelu); gotowy plik w katalogu wyników z węzła `flow_writer` (drugie wywołanie); testy kontroli (`parametrize`) i agenta na udawanym modelu.
-- **Sprawdzamy:** `python -m pytest tests/unit`; `--od-notatek` na robotach 01 i 03.
-
-**Krok 48. Przebieg robota bez frameworka**
-- **Funkcja:** robot taki jak 02 też ma opis całego uruchomienia (U13), bez zgadywania transakcji.
-- **Robimy:** flow_writer dla `przebieg.md` z osobnym promptem `prompts/flow_writer_bez_frameworku/` (wejście: szkielet - kolejność uruchamiania i wszystkie błędy - oraz fragmenty wszystkich notatek w kolejności uruchamiania: cel, czynności, błędy, systemy; bez pliku wiedzy); instrukcja w prompcie: nie wprowadzaj pojęcia transakcji; kontrola kodem: kroki od 1 bez luk, odsyłacz kroku do pliku robota z notatką i właściwej notatki (ta sama kontrola odsyłaczy w przebiegu transakcji); testy na udawanym modelu.
-- **Sprawdzamy:** `python -m pytest tests/unit`; `--od-notatek` na robocie 02.
-
-**Krok 49. Przegląd: `przeglad.md` (poziom 2)**
-- **Funkcja:** szeroki obraz, od którego przyszły model zaczyna (rola `final.md` z testu zespołu), za cenę jednego wywołania.
-- **Robimy:** `prompts/overview_writer/` (wejście: tekst `index.md`, przebiegi, `bledy.md` i `dane.md`, lista ścieżek notatek - bez kodu i bez notatek); `agents/overview_writer.py` - węzeł przed `index` (żeby `przeglad.md` był w spisie plików wyniku; tekst indeksu z `index.build_index`); odsyłacze do notatek obowiązkowe (kontrola: każdy odsyłacz wskazuje istniejącą notatkę albo plik wyniku, opis ma odsyłacz do notatki, każda pozycja przepływu i ryzyk też); testy na udawanym modelu. Uwzględnienie wyniku O1, jeśli jest.
-- **Sprawdzamy:** `python -m pytest tests/unit`; `--od-notatek` na robotach 02 i 03.
-
-**Krok 50. Pytania kontrolne** `[zgoda]`
-- **Funkcja:** człowiek sprawdza, czy wiedza w notatkach wystarcza (W6) - pytania z kodu, więc luki w notatkach wychodzą na jaw.
-- **Robimy:** część z kodu (bez modelu, `questions.py`): pytania z mapy - każdy punkt wejścia, każdy punkt frameworka (transakcja osobno), każde dopasowanie systemu z bazy wiedzy (plik:linia, najwyżej 3 linie), każdy plik konfiguracyjny; pliki zapisywane przez robota - pytania egzaminatora w grupie Dane (skaner nie wykrywa zapisów, a `dane.md` pochodzi z notatek - decyzja w kroku 50); `prompts/examiner/` + `agents/examiner.py` - na plik z notatką najwyżej `questions.per_file` pytań z kodu całego pliku z miejscem odpowiedzi (plik:linia), kontrola kodem: od 1 do limitu pytań, miejsca tylko w badanym pliku i w zakresie jego linii; egzaminatorzy równolegle (`Send`), węzeł `questions` scala obie części (w grupie najpierw pytania z mapy, numeracja od 1), przed `index`; wyłączany `questions.examiner: false` (O4); działa także w `--od-notatek`; `pytania_kontrolne.md` według szablonu, w grupach; testy (część z kodu na projekcie przykładowym, agent na udawanym modelu).
-- **Sprawdzamy:** `python -m pytest tests/unit`; pełny przebieg robota 03 - użytkownik ocenia pytania.
-
-**Krok 51. Test zestawów i decyzja o poziomie 2** `[zgoda]`
-- **Funkcja:** rozstrzygnięcie U14 na danych: czy `przeglad.md` (i które agregaty) naprawdę poprawiają odpowiedzi.
-- **Robimy:** dla robotów 02 i 03 trzy kopie wyników: (1) notatki + `index.md` + prompt, (2) + agregaty i przebiegi, (3) + `przeglad.md`; instrukcja dla użytkownika (te same pytania kontrolne w kilocode na każdej kopii, tabela ocen w raporcie); podsumowanie z rekomendacją.
-- **Sprawdzamy:** użytkownik wykonuje test i decyduje; ewentualne zmiany jako kroki 51a, 51b… ✅ **M7**
-
-### Faza H - Rozszerzalność i dokumentacja
-
-**Krok 52. Przepis dodania technologii**
-- **Funkcja:** kolega od UiPath albo NICE dopisuje technologię sam (W9).
-- **Robimy:** `decodagents/technologies/README.md` - kontrakt w praktyce: co zwraca każda metoda, przykłady dla UiPath (punkty rozszerzenia REFramework jako pliki workflow, `Invoke Workflow File` jako odwołania, kompresja XAML w `prepare_code`), jedna linia w słowniku, plik wiedzy technologii, projekt przykładowy w `tests/przyklady/<technologia>/`, test kontraktu; **sucha próba** w teście: technologia-zabawka (np. pliki `.txt` jako kod) podstawiona przez `monkeypatch` do słownika przechodzi skaner i graf do notatek na udawanym modelu - dowód, że nie trzeba dotykać reszty.
+**Krok 32. Przepis dla autora technologii**
+- **Funkcja:** kolega od UiPath i NICE dopisuje technologię sam, dotykając tylko configu, `wiedza/` i jednej klasy (R1).
+- **Robimy:** `decodagents/technologies/README.md`: co dokładnie napisać (szkielet klasy), kontrakt (wymagane i opcjonalne metody, co zwracają, zachowanie domyślne), wymagania (R3), jak włączyć (lista w configu), jakie pliki dodać do `wiedza/` (technologia, framework), jak sprawdzić (przebieg na robocie, opcjonalnie projekt przykładowy i test kontraktu); **sucha próba w teście**: klasa-zabawka (np. pliki `.txt` jako kod) podstawiona przez `monkeypatch` przy ładowaniu technologii przechodzi skan i notatki na udawanym modelu - dowód, że reszta kodu się nie zmienia.
 - **Sprawdzamy:** `python -m pytest tests/unit`; użytkownik czyta przepis.
 
-**Krok 53. Przepis warstwy zespołu**
-- **Funkcja:** zespół dopisuje wiedzę i uwagi bez pytania autorów (W10, W11).
-- **Robimy:** pełny `zespol/README.md`: wiedza a uwagi (U9), format nagłówka i sekcji frameworka (odsyłacz do `formaty/`), jak działa `Rozpoznanie:`, jak przetestować nowy plik wiedzy (`--tylko-skan` i dopasowania w `_robocze/mapa.md`), uwagi wspólne i per agent (nazwy agentów), prompt dla kilocode i znaczniki; czytelne błędy formatu plików wiedzy sprawdzone na zepsutych przykładach (test).
-- **Sprawdzamy:** `python -m pytest tests/unit`; użytkownik dopisuje nowy plik wiedzy według przepisu, bez pomocy.
-
-**Krok 54. README projektu**
-- **Funkcja:** nowa osoba uruchamia narzędzie bez czytania kodu.
-- **Robimy:** `README.md`: po co, instalacja, zmienne środowiskowe, uruchomienie i tryby (`--tylko-skan`, `--od-notatek`, `--wyniki`), co jest w wynikach i jak użyć ich w kilocode, przejście Kwadrat → miasto, testy, odsyłacze do `formaty/README.md`, `technologies/README.md`, `zespol/README.md`.
+**Krok 33. README projektu**
+- **Funkcja:** nowa osoba uruchamia narzędzie i rozwija bazę wiedzy bez czytania kodu.
+- **Robimy:** `README.md`: po co, instalacja (`venv`, `requirements.txt`), zmienne środowiskowe, uruchomienie (`python main.py <robot>`), co jest w wynikach i jak użyć ich w kilocode (`starting_prompt.md`), baza wiedzy (`wiedza/index.md`, dowolna forma plików, zasady ogólne, jak czytać `braki_wiedzy.md`), przejście Kwadrat → miasto, `probe_llm`, testy, odsyłacze do `formaty/README.md` i `technologies/README.md`.
 - **Sprawdzamy:** użytkownik przechodzi README od zera w nowym oknie PowerShell.
 
-**Krok 55. Przebieg kontrolny**
-- **Funkcja:** znany koszt, czas i stabilność przed wyjazdem na miasto.
-- **Robimy:** pełne przebiegi robotów 01-03 z `zuzycie.md`; dobór `max_concurrency`, `chunk_lines`, profili agentów; zestawienie w raporcie.
-- **Sprawdzamy:** wszystkie przebiegi bez błędów; użytkownik akceptuje koszty. ✅ **M8**
+**Krok 34. Przebieg kontrolny i rozmiar kodu**
+- **Funkcja:** znany koszt, czas i rozmiar przed wyjazdem na miasto.
+- **Robimy:** pełne przebiegi robotów 01k, 02, 03; dobór `max_concurrency` i profili; zestawienie w raporcie: linie pakietu (cel ok. 3 000-3 500), linie testów (cel: nie więcej niż kod), liczba węzłów grafu, klas wymiany, szablonów; porównanie z v1 (6 834 / 6 244 linii, 16 węzłów, 27 klas danych, 17 szablonów); propozycje uproszczeń, jeśli cel przekroczony (zmiany = zgoda).
+- **Sprawdzamy:** wszystkie przebiegi bez błędów; użytkownik akceptuje. ✅ **M7**
 
-### Faza I - Miasto
+### Faza H - Miasto i zamknięcie
 
-**Krok 56. Przerzucenie i diagnostyka**
-- **Funkcja:** towar działa na mieście.
-- **Robimy:** lista kroków przerzucenia w raporcie (venv, `requirements.txt`, zmienne `BAZOOKA_*`, linie miejskie w configu, ścieżka warstwy zespołu); `python -m tests.probe_llm` na profilach miejskich; `python -m pytest tests/unit` na mieście.
-- **Sprawdzamy:** probe OK; testy zielone.
+**Krok 35. Miasto**
+- **Funkcja:** v2 działa na mieście tak jak v1.
+- **Robimy:** lista kroków w raporcie: ZIP gałęzi `v2` z GitHuba, `venv`, `requirements.txt`, zmienne `BAZOOKA_*`, linie miejskie w configu, ścieżka `paths.wiedza` (jeśli wiedza poza repo), prawdziwe pliki wiedzy zespołu; `python -m tests.probe_llm` na profilach miejskich; `python -m pytest tests/unit`; pełny przebieg na robocie miejskim i porównanie z `wzorce_v1\miasto` (robi użytkownik na mieście, inżynier przygotowuje listę punktów porównania); poprawki tylko konfiguracyjne (zmiany kodu = kroki 35a…).
+- **Sprawdzamy:** komplet wyników na robocie miejskim; użytkownik akceptuje porównanie.
 
-**Krok 57. Warstwa zespołu na mieście**
-- **Funkcja:** prawdziwa wiedza zespołu zamiast przykładów z Kwadratu.
-- **Robimy:** z zespołem: prawdziwe pliki `omni.md`, `crm.md` i innych systemów, `roboforge.md` (wersja miejska), uwagi, prompt dla kilocode; `--tylko-skan` na prawdziwym robocie - kontrola dopasowań.
-- **Sprawdzamy:** mapa prawdziwego robota z poprawnymi dopasowaniami.
+**Krok 36. Dokumentacja HTML**
+- **Funkcja:** dokumentacja v2 w tym samym układzie co dokumentacja v1 (S9).
+- **Robimy:** `docs/decodagents-dokumentacja.html` - na wzór `..\decodagents-v1\docs\decodagents-dokumentacja.html`: przegląd i uruchomienie, struktura projektu, przepływ z grafem, konfiguracja (każdy klucz), formaty, prompty, baza wiedzy, przepis technologii, przewodnik dewelopera (zasady obiektowe).
+- **Sprawdzamy:** użytkownik otwiera plik w przeglądarce i akceptuje.
 
-**Krok 58. Pełny przebieg na prawdziwym robocie**
-- **Funkcja:** pierwszy prawdziwy wynik.
-- **Robimy:** pełny przebieg, analiza logu i zużycia; poprawki tylko konfiguracyjne (zmiany kodu = nowe kroki 58a…).
-- **Sprawdzamy:** komplet wyników bez błędów.
-
-**Krok 59. Ocena zespołu**
-- **Funkcja:** zespół ocenia wiedzę w notatkach tak, jak będzie z nich korzystał.
-- **Robimy:** zespół zadaje pytania kontrolne i własne w kilocode; uwagi zapisane w `dev_log/uwagi_zespolu_01.md`.
-- **Sprawdzamy:** plik z uwagami.
-
-**Krok 60. Plan poprawek** `[zgoda]`
-- **Funkcja:** kolejna runda pracy wynika z uwag zespołu, a nie z domysłów.
-- **Robimy:** propozycja decyzji dla każdej uwagi i kroków od 61 (nowa sekcja w `plan.md` i w tym pliku po decyzji użytkownika).
-- **Sprawdzamy:** użytkownik zatwierdza plan poprawek. ✅ **M9**
+**Krok 37. Zamknięcie v2**
+- **Funkcja:** v2 staje się wersją główną.
+- **Robimy:** raport końcowy w `raport_wykonania.md` (wszystkie kamienie, liczby z kroku 34, decyzje); polecenia dla użytkownika: scalenie `v2` do `main`, tag `v2.0`, wypchnięcie, usunięcie `..\decodagents-v1` (`git worktree remove`), aktualizacja ZIP na mieście.
+- **Sprawdzamy:** użytkownik wykonuje polecenia; na GitHubie `main` = v2, tag `v2.0`. ✅ **M8**

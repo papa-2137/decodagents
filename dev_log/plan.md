@@ -1,263 +1,288 @@
-# decodagents - plan
+# decodagents v2 - plan
 
-> Wymagania, ustalenia i docelowy kształt narzędzia. Kroki: `dev_log/plan_kroki.md`. Zasady pracy i kodu: `AGENTS.md`. Postęp: `dev_log/raport_wykonania.md`. Plan zmieniamy tylko po decyzji użytkownika.
+> Wymagania, ustalenia i docelowy kształt wersji 2. Kroki: `dev_log/plan_kroki.md`. Zasady: `AGENTS.md`. Postęp: `dev_log/raport_wykonania.md`. Źródło ustaleń: rozmowa z 2026-12-08, zapisana w `C:\Users\jankiwoj_box\Documents\projects\claude\architecture\03_decodagents\ustalenia_v2.md` (numery S, U, R, K, A, B, C w nawiasach odsyłają do niej). Plan nie zostawia spraw otwartych - wszystkie decyzje są poniżej; zmiana planu tylko po decyzji użytkownika.
 
-## 0. Skąd ten projekt
+## 0. Skąd v2
 
-Po doc-agents (dokument `final.md`) i dev-agents (przewodnik HTML) zrobiliśmy z zespołem test: do IDE z wtyczką kilocode, podłączoną do naszych modeli, załadowaliśmy **same notatki analityków i `final.md`, bez kodu robota**, a do tego ręcznie napisany `index.md` z opisem notatek. Model bezbłędnie odpowiadał na pytania o robota.
+- **Wersja 1.0 działa** (tag `v1.0`, katalog `..\decodagents-v1`). Na mieście przeszła za pierwszym razem po przełączeniu configu, także na złożonym robocie. Sprawdzone elementy, których v2 nie może zepsuć: konfiguracja Kwadrat/miasto, dostęp do modelu, równoległa analiza plików, długie pliki po kawałkach, bezpieczny katalog wyników, maskowanie sekretów.
+- **Powody przebudowy:** struktura, złożoność (16 węzłów grafu, 6 834 linii pakietu, moduły po kilkaset linii z ręcznymi algorytmami), zależności (`formats.py` importowany przez 18 modułów, `model.py` z 27 klasami przez 29) i styl kodu (gołe funkcje zamiast klas).
+- **Diagnoza:** v1 odeszła od tezy projektu - notatki są produktem, a agregację robi przyszły model w chwili pytania. W v1 większość kodu to deterministyczna agregacja i sklejanie, która wymusiła sztywną składnię notatek i mini-język szablonów. **v2 wraca do tezy: model pisze, kod układa pliki i sprawdza nagłówki.**
+- **v2 piszemy od nowa** w tym samym repo, na gałęzi `v2`; logikę z v1 przenosimy tylko po przepisaniu na nowe zasady (A1). Cel orientacyjny: pakiet ok. 3 000-3 500 linii, testy nie większe niż kod.
 
-Wnioski:
-
-1. Pisarz, redaktor i recenzent w doc-agents i dev-agents **nie czytali kodu robota**. Dostawali notatki, mapę skanera, podsumowanie plannera i bazę wiedzy. Dokument nie zawierał więc żadnej informacji, której nie było w notatkach i mapie - pisarz wykonywał pracę (zbieranie, porządkowanie, streszczanie), a nie dostarczał wiedzy.
-2. Tę pracę przyszły model może wykonać w chwili pytania. **Produktem są notatki**, a dokument jest jednym z możliwych widoków na nie - powstaje na żądanie albo w osobnym projekcie (np. do audytu), poza zakresem decodagents.
-3. Prawdziwa luka bez dokumentu to **agregacja w chwili pytania**: pytania przekrojowe (skąd pochodzą dane, co się dzieje po kolei, gdzie robot się wywraca) wymagają zebrania wielu notatek. Lukę zapełniamy tanio: agregatami liczonymi kodem i jedną krótką syntezą (sekcja 3, poziomy 0-2).
-4. Najbardziej kruchy kod poprzedników (renderer HTML, układ diagramu, placeholdery przewodnika, pętla recenzji dokumentu) znika z zakresu.
-5. Testy ręczne w dev-agents zajmowały 43% linii pakietu (6 416 z 14 765). Przechodzimy na pytest z testami w osobnym katalogu.
-
-## 1. Wymagania produktu
+## 1. Wymagania
 
 | # | Wymaganie |
 |---|---|
-| W1 | Na podstawie kodu robota narzędzie tworzy notatkę Markdown dla każdego pliku procesu (kod, konfiguracja, skrypty uruchamiające) w jednym, stałym formacie dla wszystkich technologii. |
-| W2 | Powstaje `index.md` - mapa dla przyszłego modelu: o projekcie, drzewo plików z rolami, punkty wejścia, framework, kolejność czytania, spis notatek z celem każdej, spis plików wyniku, pokrycie (czego brakuje), data wygenerowania. |
-| W3 | Powstają agregaty liczone kodem z notatek: `dane.md`, `bledy.md`, `ustawienia.md`, `slowniczek.md`. |
-| W4 | Dla robota z frameworkiem powstają osobno `przebieg_frameworku.md` (życie jednego uruchomienia) i `przebieg_transakcji.md` (droga jednej transakcji), każdy z danymi do diagramu: sekcja `Przejścia` - graf jako lista krawędzi `- <z> -> <do> - <rodzaj> - <warunek>` (węzły: numery etapów albo kroków oraz `start` i `koniec`; rodzaj: zwykłe, warunek, wyjątek, ponowienie, pętla; rozgałęzienia i złączenia jako kilka krawędzi z jednego albo do jednego węzła). Samych diagramów (np. Mermaid) nie generujemy - z listy krawędzi kod albo inne narzędzie zrobi później dowolny diagram (decyzja użytkownika w kroku 45). Dla robota bez frameworka powstaje jeden `przebieg.md`, bez wyznaczania transakcji. |
-| W5 | Powstaje `przeglad.md` - krótka synteza (co robot robi, przepływ od początku do końca, najważniejsze ryzyka) z odsyłaczami do notatek. Czy zostaje na stałe, rozstrzyga test zestawów w kroku 51. |
-| W6 | Powstaje `pytania_kontrolne.md` - pytania do zadania przyszłemu modelowi, wygenerowane **z kodu, nie z notatek**, każde z podpowiedzią dla człowieka, gdzie w kodzie jest odpowiedź (plik:linia). Człowiek sprawdza odpowiedzi kilocode i ocenia, czy wiedza w notatkach wystarcza. |
-| W7 | Prompt zespołu dla przyszłego modelu jest utrzymywany przez zespół w warstwie zespołu i kopiowany do wyników. Mówi modelowi, że opisuje robota i odpowiada na pytania wyłącznie na podstawie notatek i mapy, cytuje plik i linię z notatek, a czego w nich nie ma - tego nie wie. |
-| W8 | Notatki są kompletne i mają założoną formę: formę sprawdza kod (szablon z `formaty/`), kompletność merytoryczną sprawdza agent-recenzent z poprawką analityka. |
-| W9 | Nowa technologia (UiPath, NICE) to nowy moduł technologii według kontraktu, bez zmian w grafie, agentach, formatach i agregatach. Test kontraktu sprawdza nowy moduł automatycznie. |
-| W10 | Zespół rozszerza bazę wiedzy własnymi plikami Markdown o systemach (OMNI, CRM: logowanie, dostępy) i frameworkach. Wiedza trafia do analizy plików, które jej dotyczą, a do notatek trafiają tylko aspekty, których robot dotyka, z oznaczeniem źródła. |
-| W11 | Zespół zmienia zachowanie agentów wyłącznie przez pliki uwag (np. „Nie traktuj dostępu do GIT-a jako wymaganego dostępu”), bez zmian w kodzie i w promptach bazowych. |
-| W12 | Pliki frameworka nie są analizowane w każdym robocie - framework jest opisany raz w bazie wiedzy, a notatki procesu wskazują, w który punkt frameworka się wpinają. |
-| W13 | Każde uruchomienie zostawia ślad: log przebiegu, zużycie tokenów i czas per agent; awaria jednego pliku nie przerywa przebiegu. |
-| W14 | Działa na Kwadracie i na mieście; przejście to przełączenie linii w `config.yaml`. |
+| W1 | Jedyny argument programu to ścieżka do robota: `python main.py C:\ścieżka\robota` (U10, B14). |
+| W2 | Wynik w `<robot>/decodagents_notes/`: na górze tylko `index.md`, `starting_prompt.md` i `notatki/` (S3). |
+| W3 | Notatka Markdown dla każdego pliku robota z rolą kod, konfiguracja albo plik uruchamiający - jeden format dla wszystkich technologii (C1). |
+| W4 | Każda notatka przechodzi jedną rundę recenzji (recenzja → poprawka, bez kolejnej recenzji); uwagi recenzenta trafiają do `uwagi_recenzji.md` (U8). |
+| W5 | Funkcje i numery linii w notatkach są zgodne z kodem - sprawdza kod (U9). |
+| W6 | Długie pliki (powyżej 1000 linii) są analizowane po kawałkach mechanizmem z v1, bez zmian zachowania (A3). |
+| W7 | Przebiegi: dla robota z frameworkiem `przebieg_frameworku.md` i `przebieg_transakcji.md`, bez frameworka `przebieg.md` - pisze model (U4). |
+| W8 | `przekroje.md` - dane, błędy, ustawienia, systemy, terminy przekrojowo - pisze model; przy dużym wejściu w częściach i scalenie (U2, C2). |
+| W9 | `pytania_kontrolne.md` - pytania z kodu (nie z notatek) z miejscem odpowiedzi plik:linia, od egzaminatora (U6). |
+| W10 | `index.md` - przegląd od modelu + spis i fakty od kodu (U7, B5). |
+| W11 | `braki_wiedzy.md` - czego agenci nie znaleźli w bazie wiedzy, z odsyłaczami (S2a). |
+| W12 | `starting_prompt.md` - kopia szablonu `formaty/starting_prompt.md` (S4, U11). |
+| W13 | Baza wiedzy w jednym katalogu `wiedza/` o dowolnej strukturze plików; ścieżka w configu; `wiedza/index.md` dostaje każdy agent (S1, S2, S6, S7). |
+| W14 | Nowa technologia = klucz w configu + pliki w `wiedza/` + jedna klasa w `technologies/<nazwa>.py` (R1-R4). |
+| W15 | Każde uruchomienie zostawia log, sumę tokenów i czas; awaria jednego pliku nie przerywa przebiegu. |
+| W16 | Działa na Kwadracie i na mieście; przejście to przełączenie linii w configu. |
 
-## 2. Ustalenia (rozmowa z 2026-12-03)
+## 2. Ustalenia w skrócie
 
-| # | Ustalenie |
-|---|---|
-| U1 | Produkt = notatki + mapa + agregaty + przebiegi + pytania + prompt zespołu. Dokument końcowy poza zakresem. |
-| U2 | **Wszystko w Markdown.** Model pisze Markdown według szablonu z `formaty/`, kod sprawdza formę i przy błędzie prosi o poprawkę (wariant B). Brak structured output, schematów JSON odpowiedzi i plików JSON w przepływie i w wynikach. |
-| U3 | **Jedno miejsce opisu formatów:** katalog `formaty/` z szablonem każdego pliku. Ten sam szablon czytają prompty (model wie, co pisać), kontrola formy (wymagane sekcje) i agregaty (składnia linii). |
-| U4 | Format notatki jest jeden dla wszystkich technologii. |
-| U5 | Forma notatek - kod. Kompletność merytoryczna - agent-recenzent, poprawka przez analityka, limit rund w configu. Zgodność funkcji i numerów linii z kodem - kod. |
-| U6 | Nieaktualność notatek nie jest problemem - po zmianie robota uruchamiamy program ponownie. Nagłówek indeksu ma datę wygenerowania. |
-| U7 | Pytania kontrolne z kodu (część liczona kodem ze skanera i część od agenta czytającego kod), z podpowiedzią plik:linia. |
-| U8 | **Warstwa zespołu** w osobnym katalogu, ścieżka w `config.yaml` (może być osobnym repo zespołu): wiedza o systemach i frameworkach, uwagi do agentów, prompt dla kilocode. Rdzeń podmieniamy przy aktualizacji, warstwa zespołu zostaje. |
-| U9 | Reguły (np. o GIT-cie) → `zespol/uwagi/`. Wiedza (np. jak loguje się OMNI) → `zespol/wiedza/`. |
-| U10 | Framework opisujemy raz w bazie wiedzy (stały format: cykl życia, punkty rozszerzenia z zakresem, transakcja, wyjątki). Plików frameworka nie analizujemy. |
-| U11 | Fakty z bazy wiedzy trafiają tylko do notatek i tylko te aspekty, których robot dotyka. Plików wiedzy nie kopiujemy do wyników. |
-| U12 | Rozdział przebiegu frameworka i transakcji: technologia znajduje punkty rozszerzenia w kodzie robota (nazwy z pliku wiedzy frameworka), zasięg „przebieg / transakcja / oba” liczy kod z grafu zależności. Nazwy plików: `przebieg_frameworku.md`, `przebieg_transakcji.md`, `przebieg.md` (bez frameworka). |
-| U13 | Robot bez frameworka: jeden `przebieg.md`, bez prób wyznaczania transakcji. |
-| U14 | Poziomy zapełniania luki: 0 - przeniesienie do wyników tego, co już powstaje (mapa, podsumowanie plannera); 1 - agregaty liczone kodem; 2 - jedno tanie wywołanie modelu (`przeglad.md`). Test trzech zestawów rozstrzyga, czy poziom 2 zostaje. |
-| U15 | Testy: pytest w prostej formie, testy w `tests/unit/`, diagnostyka w `tests/probe_llm.py`. |
-| U16 | Kod piszemy **od zera**; doc-agents i dev-agents tylko do podglądu. |
-| U17 | Tryb pracy mieszany od kroku 1 (zgoda tylko w krokach `[zgoda]`). |
-| U18 | Docstringi lżejsze: pełny format (CO, `Po co:`, `Uwaga:`) tylko w publicznych funkcjach; funkcje z podłogą - jedno zdanie. |
-| U19 | Struktury danych w pamięci jako `@dataclass` (biblioteka standardowa) - bez Pydantic, bo bez structured output nie jest potrzebny. *(propozycja architekta, do potwierdzenia w kroku 21)* |
+- Kod w pełni obiektowy: klasy-feature, atrybuty w `__init__`, `run()` jako spis treści, jedna metoda = jedna rzecz; kilka klas wymiany; funkcje tylko w `tools.py` (K1-K5, `AGENTS.md`).
+- Model pisze, kod układa i sprawdza nagłówki; wszystko w Markdown; bez JSON (U1-U3).
+- Graf 7 węzłów, bez gałęzi warunkowych i pętli (sekcja 4).
+- Recenzja: jedna runda na plik (U8). Kontrola linii zostaje (U9).
+- Bez agregatów, zasięgów, punktów frameworka, grafu zależności, pytań z mapy, osobnego przeglądu, trybów programu, cennika (U2-U11).
+- Framework rozpoznaje planner (z `wiedza/index.md` i listy plików wiedzy), a autor przebiegów opisuje go z pliku wiedzy - bez parsowania (B9, sekcja 6.2).
+- Uwagi zespołu są w plikach `wiedza/`, ogólne w `wiedza/index.md` (S5, S7).
 
 ## 3. Wynik działania
 
-Katalog `decodagents_notes/` w katalogu głównym robota (albo katalog z `--wyniki`). Zestaw ma być samowystarczalny: zespół otwiera w IDE sam ten katalog, bez kodu robota.
-
 ```
-decodagents_notes/
-  .decodagents_output          znacznik: katalog jest nasz (reguła 14)
-  AGENTS.md                    prompt zespołu (kopia zespol/prompt_kilocode.md; nazwa z configu)
-  index.md                     mapa - od niej przyszły model zaczyna        [poziom 0, kod]
-  przeglad.md                  krótka synteza                               [poziom 2, model]
-  przebieg_frameworku.md       życie jednego uruchomienia                   [szkielet: kod, opis: model]
-  przebieg_transakcji.md       droga jednej transakcji                      [szkielet: kod, opis: model]
-  przebieg.md                  zamiast dwóch powyższych, gdy brak frameworka
-  dane.md                      zasób → kto zapisuje, kto czyta (plik:linia) [poziom 1, kod]
-  bledy.md                     miejsca awarii i reakcje                     [poziom 1, kod]
-  ustawienia.md                ustawienia i moduły, które z nich korzystają [poziom 1, kod]
-  slowniczek.md                terminy scalone z notatek                    [poziom 1, kod]
-  pytania_kontrolne.md         pytania do sprawdzenia wiedzy (z kodu)
-  notatki/                     jedna notatka na plik, ścieżka jak w projekcie
-    przetwarzanie.py.md
-    common/omni_page.py.md
-  _robocze/                    do podglądu i diagnozy; index mówi, że przyszły model go pomija
-    mapa.md  plan.md  recenzje/  run_log.txt  zuzycie.md
+<robot>/decodagents_notes/
+├─ index.md                         przegląd (model) + spis i fakty (kod)        - IndexWriter
+├─ starting_prompt.md               kopia formaty/starting_prompt.md             - OutputDir
+└─ notatki/
+   ├─ .decodagents_output           znacznik: katalog jest nasz                  - OutputDir
+   ├─ pliki/                        notatka na plik robota, struktura jak w robocie (np. pliki/src/omni_page.py.md) - FileNote
+   ├─ przebieg_frameworku.md        robot z frameworkiem                         - FlowWriter
+   ├─ przebieg_transakcji.md        robot z frameworkiem                         - FlowWriter
+   ├─ przebieg.md                   robot bez frameworka (zamiast dwóch powyżej) - FlowWriter
+   ├─ przekroje.md                                                               - CrossSectionWriter
+   ├─ pytania_kontrolne.md                                                       - Examiner (części) + IndexWriter (składa, sekcja 4.2)
+   ├─ braki_wiedzy.md                                                            - NoteReports
+   ├─ uwagi_recenzji.md                                                          - NoteReports
+   └─ _robocze/   plan.md  run_log.txt  zuzycie.md                               - Planner, RunLog
 ```
 
 ## 4. Przebieg programu
 
 ```
-scan ─► planner ─► analyst (Send: jeden na plik; długie pliki po kawałkach)
-                      │  forma: kod (szablon) + zgodność z kodem: kod (funkcje, linie)
-                      ▼
-                   reviewer (kompletność, Send: jeden na notatkę) ─► analyst_fix (gdy są uwagi; limit rund)
-                      ▼
-                   aggregate (kod: dane, bledy, ustawienia, slowniczek, zasięgi)
-                      ▼
-                   flow_writer (przebieg_frameworku + przebieg_transakcji albo przebieg)
-                      ▼
-                   overview_writer (przeglad.md)
-                      ▼
-                   examiner (pytania kontrolne: część z kodu + agent czytający kod)
-                      ▼
-                   finalize (kod: index.md, prompt zespołu, zuzycie.md) ─► END
+START → scan → planner → file_note×N → flows → cross_sections → examiner×N → index → END
 ```
 
-- `scan` - bez modelu: pliki, role, technologia, frameworki i systemy rozpoznane z nagłówków bazy wiedzy, pliki frameworka do pominięcia, jednostki z zakresami linii, odwołania, punkty wejścia, punkty frameworka, graf zależności i zasięgi.
-- `planner` - jedno wywołanie: podsumowanie projektu, wskazówka dla każdego pliku, pliki wiedzy wybrane uzupełniająco do tych, które dopasował kod.
-- Tryb `--od-notatek` zaczyna od istniejących notatek (pomija analizę i recenzję) - do taniego dopracowywania etapów po notatkach.
-- Tryb `--tylko-skan` kończy po skanerze i zapisuje `_robocze/mapa.md`.
+| Węzeł | Feature | Co robi |
+|---|---|---|
+| `scan` | `ProjectScanner` | bez modelu: pliki (pomija `scan.ignore`, katalogi z `pyvenv.cfg`, `decodagents_notes/`), role, sekrety jako metadane, technologia, jednostki z zakresami linii, punkty wejścia → `ProjectMap` |
+| `planner` | `Planner` | jedno wywołanie: podsumowanie, framework (nazwa i plik wiedzy albo „brak”), kolejność czytania, wskazówka i pliki wiedzy dla każdego pliku robota → `Plan`, `_robocze/plan.md` |
+| `file_note` | `FileNote` (×N, `Send`) | analiza (dla pliku > `chunk_lines`: kawałki → redaktor) → recenzja (1×) → poprawka → kontrola linii → zapis `notatki/pliki/<ścieżka>.md` → `NoteResult` |
+| `flows` | `FlowWriter` | z frameworkiem: dwa wywołania (przebieg frameworka, przebieg transakcji); bez frameworka: jedno (`przebieg.md`) |
+| `cross_sections` | `CrossSectionWriter` | `przekroje.md`; wejście większe niż `analysis.cross_input_chars` → przekroje częściowe + scalenie |
+| `examiner` | `Examiner` (×N, `Send`) | 3 pytania z kodu pliku z miejscem plik:linia (kontrola miejsc kodem) |
+| `index` | `IndexWriter` (+ `NoteReports`) | `pytania_kontrolne.md` (złożone z części egzaminatorów), `braki_wiedzy.md`, `uwagi_recenzji.md`, `index.md` (przegląd od modelu + reszta od kodu) |
 
-## 5. Struktura repozytorium (docelowa)
+`DecodagentsRun` (wołany z `main.py`): wczytuje config, przygotowuje katalog wyników (`OutputDir`, kopia `starting_prompt.md`), tworzy log, buduje i uruchamia graf (`RunGraph`), wypisuje podsumowanie (pliki, notatki, problemy, tokeny, czas).
+
+### 4.1 Szczegóły `FileNote`
+
+1. `_read_code` - odczyt przez `tools.read_text_safe`, maskowanie sekretów, kod dla modelu przez `Technology.prepare_code`; plik większy niż `analysis.max_file_size_kb` - bez wywołania modelu, `NoteResult` z problemem.
+2. `_select_knowledge` - `wiedza/index.md` + pliki przypisane przez planner.
+3. `_write_note` - plik ≤ `chunk_lines`: jedno wywołanie analityka; dłuższy: kawałki według mechanizmu z v1 (sekcja 9, A3) i redaktor scalający.
+4. `_review_note` - recenzent dostaje cały kod, notatkę, kontekst projektu (mapa, plan) i tę samą wiedzę; zwraca uwagi albo „Brak uwag.” (`formaty/recenzja.md`).
+5. `_apply_remarks` - przy uwagach: plik bez kawałków - analityk pisze notatkę od nowa z uwagami; plik po kawałkach - redaktor nanosi uwagi bez kodu (jak v1, krok 40a). Bez kolejnej recenzji.
+6. `_check_line_references` - `LineReferenceCheck`; problemy idą do poprawki przez `Generation` (limit `form_fix_attempts`); te, które zostały, trafiają do `NoteResult`.
+7. `_save_note` - nagłówek notatki od kodu, puste sekcje opcjonalne uzupełnione „Brak.”, zapis.
+8. Wyjątek w dowolnym etapie (poza przerwaniem Ctrl+C) - zapis w logu i `NoteResult` z błędem; przebieg idzie dalej.
+
+### 4.2 Pytania kontrolne
+
+Egzaminator na plik zwraca część w formacie `formaty/pytania_kontrolne.md` (sekcja pliku z trzema pytaniami); `IndexWriter` składa części w kolejności czytania w jeden plik. Kontrola kodem: miejsce odpowiedzi w badanym pliku i w zakresie jego linii (jak v1).
+
+## 5. Struktura repozytorium
 
 ```
-decodagents/                     repo
-  AGENTS.md  README.md  config.yaml  main.py  requirements.txt  .gitignore
-  decodagents/
-    config.py        wczytanie i sprawdzenie configu
-    model.py         struktury danych w pamięci (@dataclass) - jedno miejsce
-    formats.py       szablony z formaty/: sekcje, wymagalność, kontrola formy, wyciąganie wpisów, scalanie sekcji
-    files.py         bezpieczny odczyt obcych plików, numerowanie linii, maskowanie sekretów
-    knowledge.py     baza wiedzy rdzenia i zespołu: nagłówki, spis, dopasowania
-    prompts.py       prompty Jinja2 + uwagi zespołu
-    llm.py           fabryka modeli, invoke_text
-    generate.py      wspólne wywołanie: model → kontrola formy → poprawka
-    output.py        katalog wyników, znacznik, zapis plików
-    progress.py      linie postępu, run_log.txt, zużycie tokenów
-    scanner.py       mapa projektu (bez modelu)
-    dependencies.py  graf zależności, kolejność czytania, zasięgi
-    chunks.py        podział długich plików i scalanie notatek kawałków
-    aggregates.py    dane, bledy, ustawienia, slowniczek
-    flows.py         szkielety przebiegów i przejścia między etapami frameworka (kod)
-    index.py         index.md
-    state.py  context.py  graph.py
-    agents/
-      planner.py  analyst.py  reviewer.py  flow_writer.py  overview_writer.py  examiner.py
-    technologies/
-      __init__.py (słownik technologii)  base.py  python.py  uipath.py  nice.py  README.md
-  formaty/
-    README.md  notatka.md  plan.md  recenzja.md  index.md  dane.md  bledy.md  ustawienia.md
-    slowniczek.md  przebieg_frameworku.md  przebieg_transakcji.md  przebieg.md  przeglad.md
-    pytania_kontrolne.md  wiedza.md  wiedza_frameworku.md
-  prompts/
-    planner/  analyst/  reviewer/  flow_writer/  overview_writer/  examiner/   (system.md + user.md)
-  wiedza/
-    python.md
-  zespol/                        przykładowa warstwa zespołu (na mieście: ścieżka z configu)
-    README.md  prompt_kilocode.md
-    uwagi/wszyscy.md
-    wiedza/frameworki/roboforge.md
-    wiedza/systemy/omni.md  crm.md   (fikcyjne przykłady na Kwadracie)
-  tests/
-    __init__.py  fakes.py  probe_llm.py
-    unit/test_*.py
-    przyklady/python/...  przyklady/notatki/...
-  dev_log/
+decodagents/                              repo (gałąź v2)
+├─ main.py  config.yaml  requirements.txt  README.md  AGENTS.md  .gitignore
+├─ decodagents/
+│  ├─ run.py                DecodagentsRun     przebieg programu
+│  ├─ graph.py              RunGraph           graf 7 węzłów
+│  ├─ state.py              RunState           stan grafu (TypedDict) + reducery list wyników
+│  ├─ context.py            RunContext         config, log, wiedza, katalog wyników, klient modeli
+│  ├─ config.py             Config             wczytanie i sprawdzenie config.yaml
+│  ├─ model.py              SourceFile · ProjectMap · Plan · NoteResult   (klasy wymiany)
+│  ├─ tools.py              read_text_safe · number_lines · mask_secrets · safe_join
+│  ├─ llm.py                ModelClient        model z profilu, wywołanie → tekst, tokeny
+│  ├─ generate.py           Generation         wywołanie → nagłówki (+ kontrole dodatkowe) → poprawka
+│  ├─ formats.py            Template           nagłówki i wymagalność z szablonu, wycinanie sekcji
+│  ├─ prompts.py            PromptBuilder      system + zasady formy + user (Jinja2)
+│  ├─ knowledge.py          KnowledgeBase      wiedza/index.md, lista plików, treść
+│  ├─ output.py             OutputDir          znacznik, czyszczenie, zapis, kopia starting_prompt
+│  ├─ progress.py           RunLog             linie postępu, run_log.txt, zuzycie.md
+│  ├─ scanner.py            ProjectScanner
+│  ├─ chunks.py             CodeChunks         podział długiego pliku (v1)
+│  ├─ note_check.py         LineReferenceCheck
+│  ├─ reports.py            NoteReports        braki_wiedzy.md + uwagi_recenzji.md
+│  ├─ agents/
+│  │  ├─ planner.py         Planner
+│  │  ├─ file_note.py       FileNote           (prompty: analyst, editor, reviewer)
+│  │  ├─ flow_writer.py     FlowWriter
+│  │  ├─ cross_writer.py    CrossSectionWriter (prompty: cross_writer, cross_merger)
+│  │  ├─ examiner.py        Examiner
+│  │  └─ index_writer.py    IndexWriter
+│  └─ technologies/
+│     ├─ README.md  base.py (Technology · EntryPoint · Unit)  python.py  uipath.py  nice.py
+├─ formaty/
+│  ├─ README.md  notatka.md  plan.md  recenzja.md
+│  ├─ przebieg_frameworku.md  przebieg_transakcji.md  przebieg.md
+│  ├─ przekroje.md  pytania_kontrolne.md  index.md  starting_prompt.md
+├─ prompts/
+│  ├─ planner/  analyst/  editor/  reviewer/  flow_writer/
+│  ├─ cross_writer/  cross_merger/  examiner/  index_writer/
+│  └─ zasady_formy.md  poprawa_formy.md
+├─ wiedza/
+│  ├─ index.md
+│  ├─ frameworki/   roboforge.md  pythomation_v1.md  rpy.md  reframework.md
+│  ├─ systemy/      omni.md  crm_fix.md  crm_mobile.md
+│  └─ technologie/  python.md
+├─ tests/
+│  ├─ __init__.py  fakes.py  probe_llm.py
+│  ├─ unit/__init__.py  test_<moduł>.py
+│  └─ przyklady/  python/  notatki/
+├─ docs/                    dokumentacja HTML (krok 36)
+└─ dev_log/  plan.md  plan_kroki.md  raport_wykonania.md  wiadomosc_startowa.md  v1/
 ```
 
-## 6. Formaty (szkic - szczegóły powstają w `formaty/` w krokach 11 i 14)
+## 6. Formaty
+
+Szablony to zwykły Markdown: nagłówki `##` sekcji, pod każdym komentarz `<!-- wymagane: instrukcja -->` albo `<!-- opcjonalne: instrukcja -->` (dla notatki: `<!-- wymagane dla: kod -->` przy sekcjach wymaganych tylko dla kodu). `Template` czyta nagłówki, kolejność i wymagalność; ten sam szablon trafia do promptu.
 
 ### 6.1 Notatka (`formaty/notatka.md`)
 
-Nagłówek pisze kod, sekcje pisze model. Szablon zawiera pod każdą sekcją komentarz `<!-- ... -->` z instrukcją i znacznikiem `wymagane` albo `opcjonalne`.
+Nagłówek pisze kod:
 
 ```markdown
-# Notatka: common/omni_page.py
+# Notatka: src/omni_page.py
 
-Plik: `common/omni_page.py`
-Zakres: transakcja
-Punkty frameworka: brak
-Wygenerowano: 2026-12-03
-
-## Cel
-## Rola w przepływie
-## Funkcje
-- `OmniPage.login` (12-48) - loguje się do OMNI kontem technicznym
-## Czynności
-1. **Zaloguj do OMNI** (`OmniPage.login`:15)
-   Otwiera stronę logowania i wpisuje dane konta technicznego.
-   - Czyta: `OMNI_USER` (zmienna środowiskowa)
-   - Zapisuje: brak
-   - System: OMNI
-   - Pewność: z kodu
-## Ustawienia
-- `OMNI_URL` (stała w kodzie, linia 8) - adres OMNI
-## Błędy i wyjątki
-- `OmniPage.login`:40 - brak elementu formularza - ponowienie 3 razy, potem wyjątek - rodzaj: techniczny
-## Systemy i dostępy
-- OMNI - logowanie przez formularz WWW - wymagane: rola OMNI_RPA_READ (źródło: baza wiedzy, OMNI)
-## Wymagania środowiska
-## Terminy
-## Uwagi utrzymaniowe
-## Niepewne
+Plik: `src/omni_page.py`
+Rola: kod
+Wygenerowano: 2026-12-08
 ```
 
-Składnia linii czytanych przez kod (`- Czyta:`, `- Zapisuje:`, `- System:`, ustawienia, błędy, terminy) jest zdefiniowana w szablonie i zatwierdzana w kroku 11. Agregaty opierają się wyłącznie na tych liniach.
+Sekcje (model): **Cel** (wymagane) · **Rola w przepływie** (wymagane) · **Funkcje** (wymagane dla kodu) · **Czynności** (wymagane dla kodu) · Dane · Ustawienia · Błędy i wyjątki · Systemy i dostępy · Wymagania środowiska · Terminy · **Braki wiedzy** (wymagane; „Brak.” gdy niczego nie brakowało) · Uwagi utrzymaniowe · Niepewne. Pustą sekcję opcjonalną uzupełnia kod słowem „Brak.” (C1).
 
-### 6.2 Pozostałe formaty
+Jedyna sztywna składnia (B2), na potrzeby kontroli linii:
+- w „Funkcjach” każda pozycja: `` - `nazwa` (start-koniec) - opis `` (metody jako `Klasa.metoda`),
+- odwołania w tekście: `` `funkcja`:linia `` albo `` `funkcja`:start-koniec ``.
 
-| Szablon | Kto pisze | Uwagi |
-|---|---|---|
-| `plan.md` | planner | podsumowanie projektu, wskazówka per plik, dodatkowe pliki wiedzy |
-| `recenzja.md` | reviewer | lista uwag `- [sekcja] opis` albo `Brak uwag.` |
-| `index.md` | kod | sekcje z W2 |
-| `dane.md`, `bledy.md`, `ustawienia.md`, `slowniczek.md` | kod | tabele z odsyłaczami do notatek |
-| `przebieg_frameworku.md` | kod (szkielet, przejścia) + flow_writer (opisy etapów) | etapy z cyklu życia, kod podpięty w każdym etapie, systemy, zasady ponawiania |
-| `przebieg_transakcji.md` | kod (szkielet) + flow_writer (kroki, przejścia) | struktura transakcji, kroki, decyzje, błąd biznesowy a techniczny, stany końcowe |
-| `przebieg.md` | kod (szkielet) + flow_writer | robot bez frameworka |
-| `przeglad.md` | overview_writer | z odsyłaczami do notatek; przy sprzeczności wygrywa notatka |
-| `pytania_kontrolne.md` | kod + examiner | grupy: przebieg, transakcja, dane, błędy, ustawienia, systemy, pliki; przy każdym pytaniu „Gdzie w kodzie: plik:linia” |
-| `wiedza.md` | zespół | nagłówek: `Rodzaj:` (technologia / framework / system), `Kiedy użyć:`, `Rozpoznanie:` (wzorce szukane w kodzie), dla frameworka `Pliki frameworka:` (wzorce ścieżek do pominięcia) |
-| `wiedza_frameworku.md` | zespół | sekcje: `Cykl życia`, `Punkty rozszerzenia` (tabela: metoda lub workflow, zakres: przebieg / transakcja / błąd, rola), `Transakcja`, `Wyjątki` |
+Reszta to wolny tekst. Fakt z bazy wiedzy ma oznaczone źródło, np. `(wiedza: systemy/omni.md)`.
 
-## 7. Warstwa zespołu
+### 6.2 Plan (`formaty/plan.md`)
+
+Sekcje: **Podsumowanie** (kilka zdań o robocie) · **Framework** (jedna linia: `nazwa - wiedza: frameworki/<plik>.md` albo `brak`) · **Kolejność czytania** (lista ścieżek plików robota) · **Pliki** (dla każdego pliku robota z notatką podsekcja `### <ścieżka>` z liniami `Wskazówka: …` i `Wiedza: <ścieżka>, <ścieżka>` albo `Wiedza: brak`). Kod czyta te linie (`Template` wycina sekcje, `Planner` czyta linie `Framework`, `Wskazówka`, `Wiedza` i listę ścieżek) i sprawdza: każdy plik z notatką ma podsekcję, ścieżki wiedzy istnieją w `wiedza/`, ścieżki plików istnieją w mapie - problemy idą do poprawki przez `Generation`.
+
+### 6.3 Pozostałe szablony
+
+| Szablon | Sekcje |
+|---|---|
+| `recenzja.md` | Uwagi (lista `- [sekcja notatki] opis` albo `Brak uwag.`) |
+| `przebieg_frameworku.md` | Framework (nazwa, źródło wiedzy) · Etapy (każdy etap: co robi robot, kod robota z odsyłaczem do notatki, systemy) · Ponowienia i błędy |
+| `przebieg_transakcji.md` | Czym jest transakcja · Kroki (numerowane, z odsyłaczami do notatek) · Decyzje i rozgałęzienia · Błędy biznesowe i techniczne · Stany końcowe |
+| `przebieg.md` | Uruchomienie (skąd startuje robot) · Kroki (numerowane, z odsyłaczami) · Pętle i rozgałęzienia · Drogi zakończenia |
+| `przekroje.md` | Dane i łańcuchy · Błędy (biznesowe i techniczne) · Ustawienia · Systemy i dostępy · Terminy (B4) |
+| `pytania_kontrolne.md` | sekcja na plik: `## <ścieżka>`, pytania numerowane, przy każdym `Gdzie w kodzie: <plik>:<linia>` |
+| `index.md` | nagłówek (robot, data, technologia, framework) · Przegląd (model: co robi robot, przepływ, ryzyka) · Jak czytać ten zestaw (stały tekst) · Kolejność czytania · Spis notatek (ścieżka + pierwsze zdanie „Celu”) · Pliki wyników · Drzewo plików (z rolami) · Pokrycie (pliki bez notatki z powodem, problemy kontroli linii, pliki pominięte jako sekrety) (B5) |
+| `starting_prompt.md` | prompt dla przyszłego modelu: struktura katalogu, zacznij od `index.md`, odpowiadaj tylko z notatek, cytuj plik:linia z notatek, czego nie ma w notatkach - tego nie wiesz; na start treść `zespol/prompt_kilocode.md` z v1, dostosowana (B6) |
+
+Dane dla autorów plików przekrojowych (bez kodu, wycinane z notatek po nagłówkach):
+- autor przebiegów: Cel, Czynności, Błędy i wyjątki, Systemy i dostępy + plik wiedzy frameworka z planu + `wiedza/index.md` (C3),
+- autor przekrojów: Cel, Dane, Błędy i wyjątki, Ustawienia, Systemy i dostępy, Terminy,
+- autor indeksu (Przegląd): Podsumowanie planu, przebiegi, przekroje.
+
+## 7. Baza wiedzy
 
 ```
-zespol/
-  README.md               jak dopisać wiedzę i uwagi (dla zespołu)
-  prompt_kilocode.md      prompt dla przyszłego modelu; znaczniki: {nazwa_robota}, {data}
-  uwagi/
-    wszyscy.md            uwagi dla wszystkich agentów, np. „Nie traktuj dostępu do GIT-a jako wymaganego dostępu.”
-    analyst.md            uwagi tylko dla analityka (opcjonalne; nazwa = nazwa agenta)
-  wiedza/
-    frameworki/roboforge.md
-    systemy/omni.md  crm.md
+wiedza/
+├─ index.md          spis plików i zasady ogólne zespołu - dostaje go każdy agent
+├─ frameworki/       roboforge.md (z v1)  pythomation_v1.md  rpy.md  reframework.md
+├─ systemy/          omni.md  crm_fix.md  crm_mobile.md
+└─ technologie/      python.md (z v1)
 ```
 
-- Ścieżka w `config.yaml` (`team.dir`), z linią miejską pod spodem.
-- Baza wiedzy = `wiedza/` z rdzenia + `zespol/wiedza/`. Plik zespołu o tej samej nazwie co plik rdzenia zastępuje go.
-- Wybór wiedzy: (1) kod - wzorce z `Rozpoznanie:` znalezione w pliku dołączają plik wiedzy do analizy **tylko tego pliku**; (2) planner - uzupełniająco, według `Kiedy użyć:`.
-- Pliki wiedzy frameworka służą też skanerowi (punkty rozszerzenia, pliki do pominięcia) i flow_writerowi (cykl życia).
+- Dowolna struktura plików; kod ich nie parsuje (S2). Pusty plik = brak wiedzy.
+- Na Kwadracie treść mają tylko `roboforge.md` i `python.md` (przeniesione z v1 jako wolny tekst) oraz `index.md` (spis + zasada ogólna „Nie traktuj dostępu do GIT-a jako wymaganego dostępu.”). Pozostałe pliki puste (B10) - robot 03 korzysta z OMNI i CRM, więc przy okazji sprawdza `braki_wiedzy.md`.
+- `KnowledgeBase` daje: treść `index.md`, listę ścieżek plików (dla plannera), treść wskazanego pliku (tylko z katalogu wiedzy).
 
-## 8. Technologie - kontrakt (`technologies/base.py`)
+## 8. Kontrakt technologii (`technologies/base.py`)
 
-| Metoda | Wymagana | Co zwraca |
+```python
+class Technology:
+    def __init__(self, root: str, files: list[str]) -> None: ...   # katalog robota, ścieżki względne z "/"
+    def detect(self) -> bool: ...                                  # wymagana
+    def is_source(self, path: str) -> bool: ...                    # wymagana
+    def find_entrypoints(self) -> list[EntryPoint]: ...            # wymagana
+    def find_units(self, path: str) -> list[Unit]: ...             # opcjonalna; domyślnie []
+    def prepare_code(self, path: str, text: str) -> str: ...       # opcjonalna; domyślnie numerowane linie
+    def read_file(self, path: str) -> str: ...                     # helper: tools.read_text_safe względem root
+```
+
+- `EntryPoint(path, reason)`, `Unit(name, start, end)` - `@dataclass` w `base.py`.
+- Bez `find_units`: długie pliki dzielone po liczbie linii, kontrola linii tylko w granicach pliku.
+- Ładowanie: lista `technologies` w configu, nazwa = plik `technologies/<nazwa>.py` z jedną klasą dziedziczącą po `Technology`; pierwsza technologia z listy, której `detect()` zwraca `True`, obsługuje projekt; żadna → czytelny błąd z listą sprawdzonych.
+- Wymagania dla autora (w `technologies/README.md`): bez modelu, bez zapisu plików, z rdzenia importuje tylko `base`, pliki czyta przez `read_file`, ścieżki względne z `/`, zły plik = pusty wynik, nie wyjątek, każda metoda krótka i prosta. Projekt przykładowy w `tests/przyklady/<nazwa>/` - zalecany (test kontraktu), nie wymagany.
+
+## 9. Tabela przenoszenia z v1
+
+Źródła w `..\decodagents-v1`. „Przenieś” = zachowanie z v1, kod przepisany na zasady v2 (klasy, atrybuty, `run()`), testy przeniesione i przepisane.
+
+| Moduł v2 | Skąd | Uwagi |
 |---|---|---|
-| `name` | tak | nazwa technologii (= klucz w słowniku i nazwa pliku wiedzy) |
-| `detect(root, files)` | tak | czy projekt jest w tej technologii |
-| `is_source(path)` | tak | czy plik jest kodem źródłowym |
-| `find_entrypoints(root, files)` | tak | punkty wejścia |
-| `units(root, path)` | nie | jednostki (funkcje, metody, workflow) z zakresami linii |
-| `references(root, path)` | nie | pliki projektu i pakiety, do których plik się odwołuje |
-| `find_hooks(root, files, hook_names)` | nie | gdzie w kodzie robota są zaimplementowane punkty rozszerzenia frameworka (nazwy z pliku wiedzy) |
-| `prepare_code(root, path, text)` | nie | kod w postaci dla modelu; domyślnie numerowane linie, UiPath np. skompresowany XAML |
+| `tools.py` | `files.py` (`read_text_safe`, `number_lines`, `mask_secrets`), `output.py` (ochrona przed `..`) | przenieś; funkcje bezstanowe |
+| `config.py` (`Config`) | `config.py`, klasy configu z `model.py` | przenieś część: bez `team`, `questions`, `pricing`, `review_rounds`; nowe `paths.wiedza`, `technologies`, `analysis.cross_input_chars` |
+| `progress.py` (`RunLog`) | `progress.py` | przenieś bez cennika |
+| `output.py` (`OutputDir`) | `output.py`, `team_prompt.py` | przenieś; znacznik w `notatki/`; kopia `starting_prompt.md` bez znaczników |
+| `llm.py` (`ModelClient`) | `llm.py` | przenieś |
+| `tests/fakes.py` | `tests/fakes.py` | przenieś |
+| `tests/probe_llm.py` | `tests/probe_llm.py` | przenieś |
+| `formats.py` (`Template`) | `formats.py` (tylko `split_sections`, odczyt wymagalności) | nowy, ok. 100 linii; bez wzorców, atrybutów, klasyfikacji linii, wypełniania, wyciągania wpisów, składania sekcji |
+| `prompts.py` (`PromptBuilder`) | `prompts.py`; `prompts/zasady_formy.md`, `prompts/poprawa_formy.md` | przenieś bez uwag zespołu; dodaj `wiedza/index.md` dla każdego agenta |
+| `generate.py` (`Generation`) | `generate.py` | przenieś; kontrola tylko nagłówków + kontrole dodatkowe |
+| `knowledge.py` (`KnowledgeBase`) | - | nowy |
+| `technologies/base.py` | `technologies/base.py` | przenieś okrojony do kontraktu z sekcji 8; ładowanie z configu zamiast słownika |
+| `technologies/python.py` | `technologies/python.py` | przenieś `detect`, `is_source`, jednostki przez `ast` (z klasami jako jednostkami, krok 37a v1), punkty wejścia (`__main__`, wywołania z `.bat`); bez `references` i `find_hooks` |
+| `technologies/uipath.py`, `nice.py` | jak w v1 | puste klasy z opisem, czego kontrakt potrzebuje w tej technologii |
+| `model.py` | `model.py` | nowy, 4 klasy wymiany |
+| `scanner.py` (`ProjectScanner`) | `scanner.py` | przenieś: pliki, `ignore`, `pyvenv.cfg`, katalogi wyników, role, sekrety, technologia, jednostki, punkty wejścia; bez wiedzy, frameworka, punktów rozszerzenia |
+| `chunks.py` (`CodeChunks`) | `chunks.py` + część kawałkowa `agents/analyst.py` i `agents/editor.py`, prompty `analyst` (kawałek), `editor` | **przenieś bez zmian zachowania** (A3): cięcie po granicach jednostek, zakładka 5 linii, kawałek dostaje cel, czynności i błędy poprzednich, redaktor wie o zakładce, recenzja z całym kodem, poprawka redaktorem, bezpiecznik rozmiaru |
+| `note_check.py` (`LineReferenceCheck`) | `note_check.py` | przenieś (tolerancja 2 linii dla zakresu funkcji; klasy jako jednostki; nie-jednostki tylko w granicach pliku) |
+| `agents/planner.py` | `agents/planner.py`, prompt `planner` | przepisz: nowy format planu (framework, kolejność, wiedza na plik) |
+| `agents/file_note.py` | `agents/analyst.py`, `agents/editor.py`, `agents/reviewer.py`, pętla recenzji z `graph.py`; prompty `analyst`, `editor`, `reviewer` | przepisz w jedną klasę-feature; recenzja jedna runda w gałęzi pliku |
+| `agents/flow_writer.py` | prompty `flow_writer`, `flow_writer_transakcja`, `flow_writer_bez_frameworku` | nowy kod; jeden prompt z rodzajem przebiegu; bez szkieletów i kontroli grafu |
+| `agents/cross_writer.py` | - | nowy (C2) |
+| `agents/examiner.py` | `agents/examiner.py`, prompt `examiner` | przenieś (kontrola miejsc) |
+| `agents/index_writer.py` | `index.py` (drzewo, pokrycie, spis), `agents/overview_writer.py` | przepisz: przegląd + reszta indeksu, składanie pytań |
+| `reports.py` (`NoteReports`) | - | nowy |
+| `state.py`, `context.py`, `graph.py`, `run.py`, `main.py` | jak w v1 | nowe |
+| `formaty/*` | `formaty/*` | tylko podgląd; szablony piszemy od nowa |
+| `wiedza/frameworki/roboforge.md` | `zespol/wiedza/frameworki/roboforge.md` | przenieś treść jako wolny tekst |
+| `wiedza/technologie/python.md` | `wiedza/python.md` | przenieś |
+| `formaty/starting_prompt.md` | `zespol/prompt_kilocode.md` | przenieś i dostosuj do nowej struktury wyników |
+| `tests/przyklady/python/` | `tests/przyklady/python/` | przenieś |
+| `tests/przyklady/notatki/raport.py.md` | `tests/przyklady/notatki/raport.py.md` | przepisz na nowy format |
 
-Każda metoda do ok. 40 linii prostego kodu. Przepis dodania technologii: `decodagents/technologies/README.md` (krok 52).
+**Nie przenosimy:** `aggregates.py`, `flows.py`, `dependencies.py`, `questions.py`, `map_report.py`, `notes_reader.py`, `team_prompt.py` (poza kopiowaniem pliku), `agents/overview_writer.py` jako osobny agent, mini-języka z `formats.py`, katalogu `zespol/`, trybów `--tylko-skan`, `--od-notatek`, `--wyniki`.
 
-## 9. Testowanie
+## 10. Testowanie
 
-- `python -m pytest tests/unit` - cały zestaw, bez sieci, w kilka sekund, po każdym kroku.
-- `python -m tests.probe_llm --profile small` - diagnostyka modelu (Kwadrat i miasto).
-- Ręczne przebiegi `python main.py --project <robot>` na robotach testowych w kamieniach milowych.
-- Ocena wiedzy: pytania kontrolne zadawane kilocode przez człowieka (krok 51 i faza I).
+- `python -m pytest tests/unit` - po każdym kroku, bez sieci, w kilka sekund.
+- `python -m tests.probe_llm --profile small|medium` - diagnostyka modelu.
+- Ręczne przebiegi `python main.py <robot>` w krokach z przebiegiem i w kamieniach milowych.
 
-Roboty testowe (poza repo, `C:\Users\jankiwoj_box\Documents\projects\claude\tests\`):
+Roboty testowe i wzorce (poza repo, `C:\Users\jankiwoj_box\Documents\projects\claude\tests\`):
 
-| Robot | Co sprawdza | Wyniki |
-|---|---|---|
-| **01** `01_rpa_challange_roboforge` | roboforge, transakcje, sekret `certs/client.pfx` | tylko do odczytu → `--wyniki ...\tests\wyniki\01` |
-| **02** `02_robot_bez_frameworku` | brak frameworka, `run.bat`, funkcja na ~370 linii | w katalogu robota |
-| **03** `03_robot_transakcje` (krok 18) | roboforge, OMNI i CRM (atrapy), błędy biznesowe i techniczne, wiele modułów | w katalogu robota |
+| Robot | Co sprawdza |
+|---|---|
+| **01k** `01_rpa_challange_roboforge_kopia` | roboforge, transakcje, sekret `certs/client.pfx`, `test-venv` do pominięcia (kopia z prawem zapisu; oryginał `01_rpa_challange_roboforge` nietknięty) |
+| **02** `02_robot_bez_frameworku` | brak frameworka, `run.bat`, funkcja na ok. 370 linii |
+| **03** `03_robot_transakcje` | roboforge, OMNI i CRM, błędy biznesowe i techniczne, wiele modułów; puste pliki wiedzy OMNI/CRM → `braki_wiedzy.md` |
+| **wzorce** `wzorce_v1\01k`, `\02`, `\03` (+ `\miasto` na mieście) | wyniki v1.0 do porównania jakości w krokach 26, 31 i 35 |
 
-## 10. Szkic `config.yaml`
+Do testu kawałków na Kwadracie (żaden robot testowy nie ma pliku > 1000 linii) przebieg na robocie 02 z tymczasowo obniżonym `chunk_lines` (np. 150) - polecenie i przywrócenie wartości w raporcie kroku 22.
+
+## 11. `config.yaml`
 
 ```yaml
 llm:
@@ -279,69 +304,47 @@ llm:
       # api_key_env: BAZOOKA_KEY
       base_url_env: LLM_BASE_URL
       # base_url_env: BAZOOKA_URL
-      params: { max_tokens: 16000 }
+      params: { max_tokens: 64000 }
   agents:
     planner: medium
     analyst: medium
+    editor: medium
     reviewer: medium
     flow_writer: medium
-    overview_writer: small
+    cross_writer: medium
+    cross_merger: medium
     examiner: small
+    index_writer: medium
   max_concurrency: 4
   form_fix_attempts: 2
 
 paths:
-  prompts: prompts
-  formats: formaty
-  knowledge: wiedza
+  wiedza: wiedza
+  # wiedza: C:\Users\<uzytkownik>\projects\wiedza_rpa
 
-team:
-  dir: zespol
-  # dir: \\serwer\rpa\decodagents_zespol
-  prompt_file: prompt_kilocode.md
-  prompt_output_name: AGENTS.md
+technologies: [python]
 
 scan:
-  ignore: [venv, .venv, .git, __pycache__, node_modules, .idea, .vscode, dev_agents_doc]   # katalogi z pyvenv.cfg i katalog wyników pomijane zawsze
+  ignore: [venv, .venv, .git, __pycache__, .pytest_cache, node_modules, .idea, .vscode, decodagents_notes, dev_agents_doc, "*.pyc"]
   roles:
-    config: ["*.yaml", "*.yml", "*.ini", "*.json", "*.toml", "*.cfg"]
-    launch: ["*.bat", "*.cmd", "*.ps1"]
-    dependency: ["requirements*.txt", "pyproject.toml"]
-    doc: ["*.md", "*.txt"]
+    dependency: ["requirements*.txt", pyproject.toml, Pipfile, Pipfile.lock, poetry.lock, setup.cfg]
+    launch: ["*.bat", "*.cmd", "*.ps1", "*.sh"]
+    config: ["*.yml", "*.yaml", "*.json", "*.ini", "*.cfg", "*.toml", "*.conf", "*.config", "*.properties"]
+    doc: ["*.md", "*.txt", "*.rst", "*.docx", "*.pdf"]
   secret_files: ["*.pfx", "*.p12", "*.pem", "*.key", "*.crt", ".env*"]
-  secret_values: ['(?i)(password|passwd|haslo|token|secret|api_key)\s*[=:]\s*\S+']
+  secret_values: [ ...wzorce z v1, bez zmian... ]
 
 analysis:
-  chunk_lines: 400
-  max_file_size_kb: 2048
-  review: true
-  review_rounds: 1
-
-questions:
-  examiner: true
-  per_file: 3
-
-pricing:                      # opcjonalne; koszt w zuzycie.md
-  claude-haiku-5-5: { input_per_mtok: 0.0, output_per_mtok: 0.0 }
-  claude-sonnet-5-5: { input_per_mtok: 0.0, output_per_mtok: 0.0 }
+  chunk_lines: 1000
+  max_file_size_kb: 500
+  cross_input_chars: 200000
 ```
 
-Sekcje dochodzą w krokach, które ich potrzebują. Ceny w `pricing` to zera do uzupełnienia przez użytkownika (cennik dostawcy).
-
-## 11. Otwarte sprawy
-
-| # | Sprawa | Kiedy |
-|---|---|---|
-| O1 | Wynik testu zespołu z kilocode na samych notatkach z indeksem (bez `final.md`) - może zmienić priorytet poziomu 2. | przed krokiem 49 |
-| O2 | Nazwa pliku z promptem w wynikach (`AGENTS.md` czy inna) - sprawdzić, co kilocode wczytuje automatycznie w otwartym katalogu. | krok 44 |
-| O3 | ~~Diagram transakcji: model pisze Mermaid~~ - zamknięta w kroku 45 decyzją użytkownika: bez diagramów, model pisze graf transakcji jako listę krawędzi (`- <z> -> <do> - <rodzaj> - <warunek>`, z `start` i `koniec`); kod sprawdza: numery istnieją w Krokach, dokładnie jedno wyjście ze `start`, każdy krok ma wyjście. Rozważone i odrzucone: DOT (potrzebny parser), JSON (reguła 7), BPMN XML (rozwlekły). | krok 47 `[zgoda]` |
-| O4 | Agent egzaminator czyta kod ponownie (koszt: jedno wywołanie na plik) - domyślnie włączony, do oceny po kroku 50. | krok 50 |
-| O5 | `@dataclass` zamiast Pydantic (U19). | krok 21 |
-| O6 | Treść `zespol/wiedza/frameworki/roboforge.md` - inżynier pisze szkic z kodu roboforge, użytkownik zatwierdza. | krok 15 |
+Ścieżki `paths` względne liczone od katalogu `config.yaml`. Szablony i prompty są w stałych miejscach repo (`formaty/`, `prompts/`), bez kluczy w configu. Wzorce `secret_values` - przepisane dosłownie z `config.yaml` v1.
 
 ## 12. Poza zakresem
 
-- Dokument końcowy (Markdown, HTML, Word) z notatek - osobny projekt.
-- Implementacje UiPath i NICE (zostają puste klasy z kontraktem).
-- Generowanie przyrostowe tylko dla zmienionych plików.
-- Tryb tworzenia szkicu pliku wiedzy frameworka z kodu frameworka (zanotowane jako możliwość).
+- Dokument końcowy z notatek (osobny projekt).
+- Implementacje UiPath i NICE (puste klasy z kontraktem).
+- Generowanie przyrostowe.
+- Tryby programu i opcje poza ścieżką projektu.

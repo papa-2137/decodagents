@@ -1,173 +1,163 @@
-# AGENTS.md - zasady pracy w repozytorium decodagents
+# AGENTS.md - zasady pracy w repozytorium decodagents (v2)
 
 Instrukcje dla modeli i asystentów AI, które piszą kod w tym repozytorium. Przeczytaj przed pierwszą zmianą.
 
 ## Projekt w skrócie
 
-**decodagents** to zespół agentów (LangGraph), który na podstawie kodu robota RPA (najpierw Python, później UiPath i NICE) tworzy **zestaw notatek w Markdown** z mapą (`index.md`), agregatami, opisem przebiegu frameworka i transakcji oraz promptem zespołu dla przyszłego modelu. Przyszły model (np. w kilocode) odpowiada na pytania o robota **na podstawie samych notatek, bez kodu**. Dokument końcowy (np. do audytu) nie jest częścią tego projektu - powstaje osobno z notatek.
+**decodagents** to zespół agentów (LangGraph), który na podstawie kodu robota RPA (najpierw Python, później UiPath i NICE) tworzy **zestaw notatek w Markdown**. Przyszły model (np. w kilocode) odpowiada na pytania o robota **na podstawie samych notatek, bez kodu**. Wynik: `index.md`, `starting_prompt.md` i katalog `notatki/` (notatka na każdy plik robota, przebiegi, przekroje, pytania kontrolne, braki wiedzy, uwagi recenzji).
 
-Zakres, wymagania i ustalenia: `dev_log/plan.md`. Kroki: `dev_log/plan_kroki.md`. Tu są zasady obowiązujące od pierwszej linii kodu. Projekt jest pisany **od zera**. Poprzednicy (`development/doc-agents`, `development/dev-agents`) służą wyłącznie do podglądu: wolno sprawdzić, jak coś zostało rozwiązane, ale nie kopiujemy kodu.
+**To jest wersja 2, pisana od nowa** na gałęzi `v2`. Wersja 1.0 działa na mieście i leży obok, w `..\decodagents-v1` (git worktree tagu `v1.0`) - **tylko do odczytu, nigdy jej nie zmieniaj**. Logikę z v1 wolno przenieść **wyłącznie po przepisaniu** na zasady z tego pliku; tabela „co skąd” jest w `dev_log/plan.md`, sekcja 9. Dziennik v1 jest w `dev_log/v1/`.
 
-Gryps: **„towar”** = ten projekt (decodagents), **„Kwadrat”** = miejsce, w którym towar powstaje, **„miasto”** = praca (środowisko firmowe, w którym towar będzie używany). Towar powstaje na Kwadracie i jest wypychany na miasto.
+Zakres, wymagania i ustalenia: `dev_log/plan.md`. Kroki: `dev_log/plan_kroki.md`. Postęp: `dev_log/raport_wykonania.md`.
+
+Gryps: **„towar”** = ten projekt, **„Kwadrat”** = miejsce, w którym towar powstaje, **„miasto”** = praca (środowisko firmowe, w którym towar będzie używany).
 
 ### Konwencje struktury
 
-Kod (moduły, funkcje, zmienne) po angielsku. Dane, szablony, prompty, wyniki i komunikaty dla użytkownika po polsku.
+Kod (klasy, metody, atrybuty, moduły) po angielsku. Dane, szablony, prompty, wyniki i komunikaty dla użytkownika po polsku.
 
 | Miejsce | Zawartość |
 |---|---|
-| `main.py` | argumenty → config → graf → uruchomienie |
-| `config.yaml` | jedyny plik konfiguracyjny (sekcje) |
-| `decodagents/` | rdzeń: config, model, formaty, wiedza, prompty, skaner, graf, zapis wyników |
-| `decodagents/agents/` | agenci, każdy w osobnym pliku |
-| `decodagents/technologies/` | technologie analizowanych projektów: `base.py` (kontrakt), `python.py`, puste `uipath.py` i `nice.py`, słownik technologii w `__init__.py`, przepis dodania technologii w `README.md` |
-| `formaty/` | **jedno miejsce opisu formatów**: szablon każdego pliku Markdown, który pisze model albo kod (notatka, plan, recenzja, index, agregaty, przebiegi, pytania, pliki wiedzy) |
-| `prompts/<agent>/` | `system.md` + `user.md` - prompty bazowe, ogólne, bez wiedzy o systemach zespołu |
-| `wiedza/` | baza wiedzy rdzenia: wiedza o technologiach (np. `python.md`) |
-| `zespol/` | **warstwa zespołu** (przykładowa; na mieście ścieżka z configu): `wiedza/systemy/`, `wiedza/frameworki/`, `uwagi/`, `prompt_kilocode.md`, `README.md` |
-| `tests/` | `probe_llm.py` (diagnostyka modelu), `fakes.py` (udawany model), `unit/test_<moduł>.py` (pytest), `przyklady/` (małe projekty i notatki wzorcowe do testów) |
-| `dev_log/` | `plan.md`, `plan_kroki.md`, `raport_wykonania.md`, `wiadomosc_startowa.md` |
-| `<projekt analizowany>/decodagents_notes/` | wyniki uruchomienia (szczegóły w regule 14) |
+| `main.py` | jeden argument (ścieżka projektu) → `DecodagentsRun(path).run()` |
+| `config.yaml` | jedyny plik konfiguracyjny |
+| `decodagents/` | rdzeń: klasy-feature, `model.py` (klasy wymiany), `tools.py` (funkcje bezstanowe) |
+| `decodagents/agents/` | feature'y wołające model, każdy w osobnym pliku |
+| `decodagents/technologies/` | `base.py` (kontrakt), `python.py`, puste `uipath.py` i `nice.py`, `README.md` (przepis dla autora technologii) |
+| `formaty/` | szablony Markdown wszystkich plików pisanych przez model i kod + `starting_prompt.md` |
+| `prompts/<agent>/` | `system.md` + `user.md`; `prompts/zasady_formy.md`, `prompts/poprawa_formy.md` |
+| `wiedza/` | baza wiedzy zespołu w dowolnej formie: `index.md`, `frameworki/`, `systemy/`, `technologie/` (ścieżka w configu) |
+| `tests/` | `fakes.py`, `probe_llm.py`, `unit/test_<moduł>.py`, `przyklady/` |
+| `dev_log/` | `plan.md`, `plan_kroki.md`, `raport_wykonania.md`, `wiadomosc_startowa.md`, `v1/` (archiwum) |
+| `<robot>/decodagents_notes/` | wyniki uruchomienia |
 
 ## Sposób pracy
 
 1. **Jeden krok = jedna rzecz = jeden test = jeden commit.** Nie przechodź dalej, dopóki test bieżącego kroku nie działa.
-2. **Tryb mieszany (od kroku 1).** Krok oznaczony w planie **`[zgoda]`**: najpierw napisz, co zrobimy, jaką funkcję realizuje krok, po co i które pliki się zmienią; gdy da się to zrobić na kilka sposobów, przedstaw warianty z zaletami i wadami (z punktu widzenia czytelności i utrzymania) i wskaż rekomendowany - **czekaj na decyzję**. Pozostałe kroki: wybierasz wariant rekomendowany, wykonujesz krok i opisujesz po fakcie, co zrobiłeś i jakie warianty przyjąłeś (tabela decyzji w raporcie); użytkownik testuje, robi commit i może cofnąć każdą decyzję. **Zmiana planu, nowa biblioteka albo odstępstwo od zasad zawsze wymagają zgody.**
-3. Po zakończeniu kroku podaj dokładne polecenia PowerShell do testu (pytest i, gdy dotyczy, uruchomienie programu) i oczekiwany wynik. Potem zatrzymaj się i poczekaj na potwierdzenie.
-4. Nie dodawaj plików, abstrakcji ani zależności spoza bieżącego kroku. Jeśli coś wydaje się potrzebne - zaproponuj i zapytaj.
-5. Jeśli plan wymaga zmiany, zaproponuj ją z uzasadnieniem i poczekaj na decyzję. Nie zmieniaj kierunku po cichu.
-6. Git (commit, push) obsługuje użytkownik. Nie wykonuj żadnych operacji git (także `git add`). Na końcu kroku możesz zaproponować treść commita.
-7. **Dziennik prac:** po każdym kroku uzupełnij `dev_log/raport_wykonania.md` - co zrobione, wynik testu, odstępstwa od planu z uzasadnieniem (tabela decyzji na końcu raportu). Gdy raport się rozrośnie, zamknięte fazy przenieś do `dev_log/raport_wykonania_fazy_*.md`. Plan (`plan.md`, `plan_kroki.md`) zmieniaj tylko po decyzji użytkownika.
-8. Komunikacja z użytkownikiem po polsku. Przy pierwszym użyciu mechanizmu LangGraph (stan, reducery, `Send`, krawędzie warunkowe) i pytest (`assert`, `tmp_path`, `parametrize`) wyjaśnij krótko, jak działa.
+2. **Tryb mieszany.** Krok oznaczony **`[zgoda]`**: najpierw napisz, co zrobimy, jaką funkcję realizuje krok, po co i które pliki się zmienią; gdy da się to zrobić na kilka sposobów, przedstaw warianty z zaletami i wadami (czytelność, utrzymanie) i wskaż rekomendowany - **czekaj na decyzję**. Pozostałe kroki: wybierasz wariant rekomendowany, wykonujesz krok i opisujesz po fakcie decyzje (tabela w raporcie); użytkownik może cofnąć każdą. **Zmiana planu, nowa biblioteka albo odstępstwo od zasad zawsze wymagają zgody.**
+3. Po zakończeniu kroku podaj dokładne polecenia PowerShell do testu (pytest i, gdy dotyczy, uruchomienie programu) i oczekiwany wynik. Zatrzymaj się i poczekaj na potwierdzenie.
+4. Nie dodawaj plików, abstrakcji ani zależności spoza bieżącego kroku.
+5. Jeśli plan wymaga zmiany, zaproponuj ją z uzasadnieniem i poczekaj. Nie zmieniaj kierunku po cichu.
+6. **Git obsługuje użytkownik.** Nie wykonuj żadnych operacji git. Na końcu kroku zaproponuj treść commita („Krok N: …”).
+7. **Dziennik:** po każdym kroku uzupełnij `dev_log/raport_wykonania.md` (wzór w pliku). Plan zmieniaj tylko po decyzji użytkownika.
+8. Komunikacja po polsku. Przy pierwszym użyciu mechanizmu LangGraph (`Send`, reducery) wyjaśnij krótko, jak działa.
+9. **Nie zmieniaj niczego w `..\decodagents-v1`** ani w oryginale robota 01 (`tests\01_rpa_challange_roboforge`).
 
 ## Środowisko
 
-- **Python 3.14.** Zakaz składni spoza 3.14.
-- Środowisko wirtualne w katalogu **`venv`** (bez kropki): `py -V:3.14 -m venv venv`.
-- Windows, PowerShell. Wszystko uruchamiamy z katalogu głównego repo: moduły przez `python -m ...`, testy przez `python -m pytest tests/unit`.
-- Zależności dopisujemy ręcznie do `requirements.txt`: tylko bezpośrednie, bez wersji, bez `pip freeze`, każda dochodzi w kroku, który jej potrzebuje.
-- Pliki tekstowe w repo zapisujemy w UTF-8. W kodzie i plikach repo zwykły myślnik `-`, bez półpauz i pauz.
+- **Python 3.14**, venv w katalogu **`venv`** (bez kropki), Windows, PowerShell.
+- Wszystko uruchamiamy z katalogu głównego repo: program `python main.py <ścieżka robota>`, testy `python -m pytest tests/unit`, diagnostyka `python -m tests.probe_llm --profile <nazwa>`.
+- Zależności w `requirements.txt`: tylko bezpośrednie, bez wersji. Na start są: `pyyaml`, `pytest`, `langchain-core`, `langchain-openai`, `jinja2`, `langgraph`. Nowa biblioteka wymaga zgody.
+- Pliki repo w UTF-8. W kodzie i plikach repo zwykły myślnik `-`, bez półpauz i pauz.
 
 ## Konfiguracja
 
-Jeden `config.yaml` w katalogu głównym, podzielony na sekcje. **Każda wartość, która na mieście jest inna, ma pod spodem zakomentowaną linię z wartością na miasto** - przejście Kwadrat → miasto to zakomentowanie jednej linii i odkomentowanie drugiej:
+Jeden `config.yaml`. **Każda wartość, która na mieście jest inna, ma pod spodem zakomentowaną linię z wartością na miasto** (osobna linia, nigdy komentarz za wartością). Config trzyma wyłącznie *nazwy* zmiennych środowiskowych (`LLM_API_KEY`, `LLM_BASE_URL`; na mieście `BAZOOKA_KEY`, `BAZOOKA_URL`) i nazwy modeli, nigdy wartości kluczy. Parametry modelu (`params`) przekazujemy tylko te, które są w profilu. Szkic: `dev_log/plan.md`, sekcja 11.
 
-```yaml
-llm:
-  profiles:
-    small:
-      provider: openai_compatible
-      model: claude-haiku-5-5
-      # model: azure/genai4all/gpt-5-no-filter
-      api_key_env: LLM_API_KEY
-      # api_key_env: BAZOOKA_KEY
-      base_url_env: LLM_BASE_URL
-      # base_url_env: BAZOOKA_URL
-      params: { max_tokens: 16000 }
+## Zasady programistyczne
+
+### Kod w pełni obiektowy - zasada nadrzędna
+
+1. **Każdy przebieg jest klasą-feature**, która go reprezentuje. Nie piszemy gołych funkcji z logiką. Dotyczy skanera, agentów, autorów plików wyników, całego przebiegu programu (`DecodagentsRun` zamiast `main()`), technologii, configu, katalogu wyników, logu.
+2. **Wszystkie atrybuty są zdefiniowane w `__init__`.** Wartości z zewnątrz przypisujemy od razu; wartości powstające w trakcie przebiegu mają w `__init__` przypisane `None` (albo pustą listę lub słownik). Czytając `__init__`, widać cały stan obiektu.
+3. **Metody odwołują się do stanu przez `self`.** Nie przekazujemy między metodami tej samej klasy wartości, które są atrybutami.
+4. **`run()` jest spisem treści.** Wywołuje kolejne metody po kolei i nie zawiera szczegółów.
+5. **Jedna metoda robi jedną rzecz.** Nazwa zaczyna się od czasownika i mówi, co metoda robi (`_read_code`, `_select_knowledge`, `_write_note`, `_check_line_references`, `_save_note`).
+6. **Jedyną metodą publiczną feature'a jest `run()`.** Wyjątki: metody kontraktu technologii (`technologies/base.py`) i metody usługowe klas używanych przez wiele feature'ów (`ModelClient`, `Generation`, `PromptBuilder`, `Template`, `KnowledgeBase`, `OutputDir`, `RunLog`) - te mają kilka metod publicznych, każda robi jedną rzecz. Pozostałe metody mają nazwę z podłogą.
+7. **Docstring metody mówi, który atrybut wypełnia i z których korzysta.** Atrybutów feature'a nie czytamy z zewnątrz przed zakończeniem `run()`; wynik to wartość zwrócona przez `run()` (zwykle klasa wymiany).
+8. **Węzeł LangGraph jest cienkim opakowaniem:** tworzy obiekt feature'a, woła `run()` i zwraca zmianę stanu. Logika nie siedzi w węźle.
+9. **Równoległość:** przy `Send` każdy element (np. plik robota) dostaje własny obiekt. Obiekty feature'ów nie są współdzielone między gałęziami.
+10. **Klasy wymiany danych:** między feature'ami i przez stan grafu przepływa kilka małych klas `@dataclass` z samymi danymi - w `model.py` (`SourceFile`, `ProjectMap`, `Plan`, `NoteResult`) i w `technologies/base.py` (`EntryPoint`, `Unit`). To jedyne, co jeden feature wie o drugim. Nie przekazujemy całych obiektów feature'ów. Poza klasami wymiany nie tworzymy klas z samymi danymi. Nowa klasa wymiany wymaga zgody.
+11. **`tools.py`:** jedyne miejsce na funkcje. Są tam tylko funkcje bezstanowe, bez wiedzy o projekcie, agentach i formatach, każda do kilkunastu linii. Coś, co ma stan, kroki albo zna pojęcia decodagents, jest klasą-feature w swoim module.
+
+```python
+class FileNote:
+    """Notatka jednego pliku robota: analiza, recenzja, poprawka i kontrola linii.
+
+    Po co: notatka pliku to podstawowy produkt narzędzia - z notatek przyszły model odpowiada na pytania o robota.
+    """
+
+    def __init__(
+        self,
+        ctx: _context.RunContext,
+        file: _model.SourceFile,
+        plan: _model.Plan,
+    ) -> None:
+        self.ctx = ctx
+        self.file = file
+        self.plan = plan
+        self.code = None
+        self.knowledge = None
+        self.note = None
+        self.remarks = None
+        self.problems = []
+
+    def run(self) -> _model.NoteResult:
+        """Tworzy notatkę pliku i zwraca jej wynik."""
+        self._read_code()
+        self._select_knowledge()
+        self._write_note()
+        self._review_note()
+        self._apply_remarks()
+        self._check_line_references()
+        self._save_note()
+        note_result = self._build_result()
+        return note_result
 ```
 
-- Alternatywa zawsze w osobnej linii, nigdy w komentarzu za wartością.
-- Config trzyma wyłącznie *nazwy* zmiennych środowiskowych i nazwy modeli, nigdy wartości kluczy.
-- Parametry modelu (`params`) są opcjonalne - kod przekazuje tylko te, które są podane w profilu.
-- Ustawienia, które zespół może chcieć zmieniać (wzorce ról plików, wzorce sekretów, limity, ścieżka warstwy zespołu), trzymamy w configu, a nie w kodzie.
-- Na mieście pierwszą rzeczą po przerzuceniu kodu jest `python -m tests.probe_llm` na profilu miejskim.
+### Pozostałe zasady kodu
 
-## Reguły kodu
+1. **Prostota zamiast formalizmów.** Konstrukcje czytelne dla każdego programisty Pythona; sprawdzenia zwykłym kodem, bez walidatorów i bibliotek do walidacji. Formalizm tylko wtedy, gdy bez niego grozi wyciek sekretu, utrata danych albo kosztowny, trudny do wykrycia błąd - wtedy zaproponuj go i uzasadnij.
+2. **Podłoga = „nie jest częścią interfejsu”.** Metody, klasy i stałe używane tylko wewnątrz modułu mają nazwę z `_`.
+3. **Moduły własnego projektu importujemy w całości, z aliasem z podłogą**, i wołamy przez nazwę modułu (`import decodagents.tools as _tools`; `_tools.read_text_safe(path)`). Nie importujemy pojedynczych nazw z modułów projektu. Adnotacje typów też przez alias. Biblioteki zewnętrzne i standardową importujemy normalnie.
+4. **Moduły uruchamiamy przez `-m`** z katalogu głównego; pakietu nie instalujemy.
+5. **Ścieżki tylko przez `os.path`**, jako `str`; bez `pathlib`. Zmienne środowiskowe tylko przez `os`.
+6. **Obce pliki** (analizowane projekty) czytamy wyłącznie przez `tools.read_text_safe` (BOM, UTF-8, cp1250, zamiana złych bajtów).
+7. **Modele tylko przez `langchain_openai.ChatOpenAI`**, importowany wyłącznie w `llm.py`. Wszystkie wywołania modelu idą przez `Generation`.
+8. **Każdy parametr definicji w osobnej linii** (także `self` i pojedynczy parametr), przecinek po każdym (także ostatnim), nawias z typem wyniku w osobnej linii. Metoda bez parametrów poza `self` - też w osobnych liniach (`self,`). Dotyczy tylko definicji.
+9. **Wynik przed `return` przypisany do zmiennej o opisowej nazwie.**
+10. **Bez stałych na poziomie modułu, jeśli używa ich tylko jedna metoda.**
+11. **Plik podzielony na sekcje** komentarzami-nagłówkami (np. `# --- Odczyt ---`, `# --- Wywołanie modelu ---`, `# --- Zapis ---`) w kolejności od podstaw do `run()`.
+12. **Docstringi:**
+    - moduł: co robi, **dlaczego istnieje** (jaki problem rozwiązuje), rola na poziomie warstwy (np. „używany przez agentów”), bez listy wywołujących,
+    - klasa i metody publiczne: pierwszy akapit - CO robi; akapit **`Po co:`**; opcjonalnie **`Uwaga:`** (niuans, który może zmylić utrzymaniowca),
+    - metody z podłogą: jedno zdanie CO plus atrybuty, które wypełnia i z których korzysta (zasada obiektowa 7),
+    - nie piszemy, gdzie coś jest wołane.
 
-**Zasada nadrzędna: prostota zamiast formalizmów.** Wybieraj konstrukcje czytelne dla każdego programisty Pythona: zwykłe funkcje, pętle, `if`, jawne przypisania. Struktury danych w pamięci to `@dataclass` z typami pól (biblioteka standardowa) - bez walidatorów, metaklas i sztuczek; sprawdzenia piszemy zwykłym kodem. Formalizm jest uzasadniony tylko wtedy, gdy bez niego realnie grozi wyciek sekretu, utrata danych albo kosztowny, trudny do wykrycia błąd - wtedy zaproponuj go i krótko uzasadnij.
+## Zasady architektury
 
-1. **Moduły uruchamiamy przez `-m`** z katalogu głównego. Importy modułów projektu działają wtedy bez instalowania pakietu.
-2. **Agent = czysta funkcja + cienki węzeł.** Logikę da się wywołać bez grafu; węzeł grafu tylko ją opakowuje:
-   ```python
-   def plan(                                  # logika
-       project_map: _model.ProjectMap,
-       ctx: _context.RunContext,
-   ) -> _model.Plan: ...
-
-   def plan_node(                             # węzeł
-       state: _state.RunState,
-       runtime: Runtime[_context.RunContext],
-   ) -> dict:
-       return {"plan": plan(state["project_map"], runtime.context)}
-   ```
-3. **Pliki czytamy zawsze z `encoding="utf-8"`**; obce pliki (analizowane projekty) wyłącznie przez wspólną funkcję z `decodagents/files.py` (BOM, UTF-8, cp1250, zamiana złych bajtów).
-4. **Ścieżki tylko przez `os.path`**, trzymane jako `str`. **Nie używamy `pathlib`.**
-5. **Zmienne środowiskowe tylko przez `os`** (`os.environ[...]` / `os.getenv(...)`). Na Kwadracie: `LLM_API_KEY`, `LLM_BASE_URL`; na mieście: `BAZOOKA_KEY`, `BAZOOKA_URL`.
-6. **Modele wyłącznie przez bibliotekę OpenAI:** `langchain_openai.ChatOpenAI` z `base_url`. **Tylko `decodagents/llm.py` importuje `langchain_openai`.** Wszyscy agenci wołają model przez jedną wspólną funkcję, która zwraca tekst albo czytelny błąd (`finish_reason`, tokeny, końcówka uciętej odpowiedzi).
-7. **Model pisze Markdown według szablonu z `formaty/`; kod sprawdza formę.** Nie używamy structured output ani schematów JSON odpowiedzi. Każda odpowiedź modelu przechodzi przez jedną wspólną funkcję: wywołanie → kontrola formy według szablonu → przy problemach ponowienie z listą problemów (limit z configu) → wynik z listą problemów, które zostały. Pliki zbiorcze (index, agregaty, szkielety przebiegów z przejściami między etapami) składa kod, nie model. Diagramów (np. Mermaid) nie generujemy - wyniki mają tylko dane do nich: sekcje `Przejścia` w przebiegach, graf jako lista krawędzi `- <z> -> <do> - <rodzaj> - <warunek>` z węzłami `start` i `koniec`.
-8. **Formaty w jednym miejscu.** Nagłówki sekcji, wymagalność sekcji i składnia linii (np. `- Czyta:`) są zdefiniowane wyłącznie w szablonach w `formaty/`. Kod czyta je z szablonów przez `decodagents/formats.py` - nie wpisuje nazw sekcji w logikę. Zmiana formatu to edycja szablonu, a kod, prompty i kontrola formy idą za nim.
-9. **Brak JSON w przepływie i w wynikach.** Artefakty pośrednie zapisujemy jako Markdown (do podglądu dla człowieka). Stan między etapami żyje w stanie grafu.
-10. **Rdzeń nie zna żadnego języka, frameworka ani systemu.**
-    - Wiedza o technologii jest wyłącznie w module tej technologii - np. **tylko `technologies/python.py` importuje `ast`**. Każda metoda technologii mieści się w ok. 40 liniach prostego kodu; jeśli się nie da, ta wiedza należy do agenta.
-    - Wiedza o frameworkach (cykl życia, punkty rozszerzenia, pliki frameworka, rozpoznanie) i o systemach (OMNI, CRM itp.) jest wyłącznie w plikach bazy wiedzy. Kod rozpoznaje je po nagłówkach tych plików.
-    - Technologie są zarejestrowane w zwykłym słowniku nazwa → klasa w `technologies/__init__.py`. Bez dekoratorów rejestrujących i automatycznego wykrywania. Dodanie technologii = nowy plik, jedna linia w słowniku, plik wiedzy i projekt przykładowy dla testu kontraktu.
-11. **Warstwa zespołu jest poza rdzeniem.** Kod i prompty bazowe nie zawierają wiedzy o systemach zespołu ani uwag zespołu. Uwagi z `zespol/uwagi/wszyscy.md` i `zespol/uwagi/<agent>.md` kod dokleja do promptu systemowego w znaczniku `<uwagi_zespolu>`. Prompt dla przyszłego modelu (`zespol/prompt_kilocode.md`) kod tylko kopiuje do wyników (z podstawieniem prostych znaczników) - nie generuje go.
-12. **Prompty:** `prompts/<agent>/system.md` (stałe instrukcje) + `user.md` (szablon Jinja2, `StrictUndefined`). Dane wejściowe zawsze w `user`, opakowane w znaczniki - ochrona przed prompt injection z analizowanego kodu.
-13. **Stan grafu:** `TypedDict`, chudy (ścieżki, metadane, krótkie teksty). Zależności (config, modele, prompty, wiedza, formaty, zapis wyników, log) są w `RunContext`, wstrzykiwanym przez `Runtime[RunContext]`.
-14. **Wyniki w `decodagents_notes/`** w katalogu głównym analizowanego projektu albo w katalogu z opcji `--wyniki`. Ponieważ piszemy w cudzym miejscu:
-    - skaner zawsze pomija `decodagents_notes/`,
-    - czyszczenie przy starcie tylko wtedy, gdy katalog zawiera plik-znacznik `.decodagents_output`; katalog bez znacznika → czytelny błąd, niczego nie kasujemy,
-    - narzędzie nie zmienia niczego poza katalogiem wyników (także `.gitignore` projektu),
-    - brak prawa zapisu → czytelny błąd na samym początku, przed wywołaniami modeli.
-15. **Sekrety:** pliki pasujące do `scan.secret_files` trafiają do modelu wyłącznie jako metadane, nigdy jako treść. Wartości pasujące do `scan.secret_values` (hasła, tokeny w kodzie i plikach konfiguracyjnych) są maskowane (`***`) przed wysłaniem do modelu.
-16. **Czego nie da się ustalić z kodu albo z bazy wiedzy, tego nie piszemy.** Dotyczy promptów, szablonów i recenzenta. Fakt z bazy wiedzy w notatce ma oznaczone źródło, np. `(źródło: baza wiedzy, OMNI)`. Zmyślona treść jest gorsza niż brak treści.
-
-### Podłoga = „nie jest częścią interfejsu tego modułu”
-
-17. **Funkcje, klasy i stałe używane tylko wewnątrz modułu** mają nazwę zaczynającą się od `_`. Bez podłogi zostaje tylko to, co wołają inne moduły (i testy). Gdy funkcja z podłogą okazuje się potrzebna w innym module, przemianuj ją - to świadoma zmiana interfejsu.
-18. **Moduły własnego projektu importujemy w całości, z aliasem z podłogą**, i wołamy przez nazwę modułu:
-    ```python
-    import decodagents.files as _files
-
-    tekst = _files.read_text_safe(path)
-    ```
-    - Nie importujemy pojedynczych nazw z modułów projektu.
-    - Adnotacje typów też przez alias: `def f(project_map: _model.ProjectMap)`.
-    - Biblioteka standardowa i biblioteki zewnętrzne importujemy normalnie.
-
-## Styl kodu
-
-1. **Oddzielaj logikę od wyświetlania.** Funkcje liczące zwracają wartości i niczego nie wypisują. `print` jest wyłącznie w funkcjach wyświetlających i w `main.py`.
-2. **`main()` jako spis treści.** Wywołuje kolejne kroki po kolei i nie zawiera szczegółów. `main()` mają tylko moduły uruchamiane jako program (`main.py`, `tests/probe_llm.py`).
-3. **Plik podzielony na sekcje** z komentarzami-nagłówkami, np. `# --- Odczyt ---`, `# --- Logika ---`, `# --- Wyświetlanie ---`, w kolejności od elementów podstawowych do najwyższego poziomu.
-4. **Wynik przed `return` przypisuj do zmiennej o opisowej nazwie**, zamiast zwracać długie wyrażenie lub f-string wprost.
-5. **Bez stałych na poziomie modułu, jeśli używa ich tylko jedna funkcja** - taka wartość jest zmienną lokalną tej funkcji.
-6. **Docstring modułu** na początku pliku: co moduł robi, **dlaczego istnieje** (jaki problem rozwiązuje) i jaką ma rolę na poziomie warstwy (np. „używany przez agentów”) - bez listy wywołujących i bez opisu testów.
-7. **Docstringi funkcji:**
-   - **funkcje, klasy i metody publiczne (bez podłogi):** pierwszy akapit - CO robi (jedno-dwa zdania, bez powtarzania nazwy); akapit **`Po co:`** - jaką rolę pełni i jaki problem rozwiązuje; opcjonalnie **`Uwaga:`** - niuans, który może wprowadzić w błąd przyszłego utrzymaniowca,
-   - **funkcje z podłogą:** jedno zdanie CO robi; `Uwaga:` tylko gdy naprawdę potrzebna,
-   - nie piszemy, gdzie funkcja jest wołana.
-8. **Każdy parametr definicji funkcji w osobnej linii** - także gdy parametr jest jeden; po każdym parametrze przecinek (także po ostatnim), nawias zamykający z typem wyniku w osobnej linii. Funkcja bez parametrów zostaje w jednej linii. Dotyczy tylko definicji, nie wywołań.
-   ```python
-   def invoke_text(
-       model: BaseChatModel,
-       messages: list[BaseMessage],
-       log: Callable[[str], None],
-   ) -> str:
-   ```
+1. **Model pisze, kod układa pliki i sprawdza nagłówki.** Kod nie liczy agregatów, zasięgów ani grafów przejść i nie parsuje treści napisanej przez model poza: obecnością nagłówków, wycinaniem sekcji po nagłówku, listą „Funkcje” i odwołaniami `funkcja:linia` (kontrola linii) oraz sekcjami planu (sekcja 6 `plan.md`).
+2. **Wszystko w Markdown.** Bez structured output, schematów JSON odpowiedzi i plików JSON w przepływie i w wynikach. Stan między etapami żyje w stanie grafu.
+3. **Szablony w jednym miejscu (`formaty/`)** - zwykły Markdown z nagłówkami i komentarzami `<!-- wymagane | opcjonalne: instrukcja -->`. `Template` czyta z nich nagłówki i wymagalność; kod nie wpisuje nazw sekcji w logikę.
+4. **Jedno wspólne wywołanie modelu (`Generation`):** wywołanie → kontrola nagłówków (i kontrole dodatkowe, np. linii) → przy problemach ponowienie z listą problemów (limit `llm.form_fix_attempts`) → wynik z problemami, które zostały.
+5. **Baza wiedzy ma dowolną strukturę.** Kod niczego w plikach `wiedza/` nie parsuje ani nie wymusza; pusty plik = brak wiedzy, bez błędu. `wiedza/index.md` dostaje każdy agent; pozostałe pliki przypisuje planner. Czego agent nie znalazł w wiedzy, zapisuje w sekcji „Braki wiedzy”.
+6. **Rdzeń nie zna żadnego języka, frameworka ani systemu.** Wiedza o technologii jest tylko w `technologies/<nazwa>.py` (np. tylko `python.py` importuje `ast`). Frameworki i systemy istnieją wyłącznie w `wiedza/`. Technologie włącza lista `technologies` w configu; nazwa z listy = plik `technologies/<nazwa>.py` z jedną klasą dziedziczącą po `Technology`.
+7. **Prompty:** `system.md` (stałe instrukcje) + `user.md` (Jinja2, `StrictUndefined`). Dane wejściowe zawsze w `user`, w znacznikach - ochrona przed prompt injection z kodu robota.
+8. **Katalog wyników `<robot>/decodagents_notes/`:** na górze tylko `index.md`, `starting_prompt.md` i `notatki/`. Znacznik `notatki/.decodagents_output`; czyszczenie tylko katalogu ze znacznikiem, katalog bez znacznika → czytelny błąd, niczego nie kasujemy; zapis tylko w katalogu wyników; brak prawa zapisu → błąd przed wywołaniami modelu; skaner zawsze pomija `decodagents_notes/`.
+9. **Sekrety:** pliki z `scan.secret_files` trafiają do modelu tylko jako metadane; wartości z `scan.secret_values` są maskowane (`***`) przed wysłaniem do modelu.
+10. **Czego nie da się ustalić z kodu ani z bazy wiedzy, tego nie piszemy.** Brak wiedzy zgłaszamy wprost. Zmyślona treść jest gorsza niż brak treści.
 
 ## Testy
 
-1. **pytest, w prostej formie.** Tylko zwykłe funkcje `test_*`, `assert`, `tmp_path`, `@pytest.mark.parametrize` i `monkeypatch` (np. do zmiennych środowiskowych). Bez klas testowych, bez rozbudowanego `conftest.py`, bez bibliotek do mockowania i bez pluginów pytest.
-2. **Testy są oddzielone od kodu.** Moduł `decodagents/x.py` ma test w `tests/unit/test_x.py` (agenci: `tests/unit/test_agent_<nazwa>.py`). W modułach nie ma bloków `if __name__ == "__main__":` z testami.
-3. **Testy nie wołają prawdziwego modelu i nie potrzebują sieci ani kluczy.** Agentów testujemy na udawanym modelu z `tests/fakes.py`. Prawdziwy model: `tests/probe_llm.py` i ręczne przebiegi `main.py` na robotach testowych.
-4. **Testy są krótkie i sprawdzają zachowanie**, nie implementację. Dane testowe tworzymy w `tmp_path` albo bierzemy z `tests/przyklady/`. Roboty testowe spoza repo (`C:\Users\jankiwoj_box\Documents\projects\claude\tests\`) nie są używane w testach jednostkowych - tylko w ręcznych przebiegach.
-5. **Każdy krok, który dodaje lub zmienia logikę, dodaje lub zmienia testy** w tym samym kroku. Cały zestaw `python -m pytest tests/unit` przechodzi po każdym kroku.
-6. **Test kontraktu technologii** (`tests/unit/test_technology_contract.py`) jest sparametryzowany po słowniku technologii i uruchamia każdą technologię, która ma projekt przykładowy w `tests/przyklady/<technologia>/`.
+1. **pytest, w prostej formie:** funkcje `test_*`, `assert`, `tmp_path`, `@pytest.mark.parametrize`, `monkeypatch`. Bez klas testowych, rozbudowanego `conftest.py`, bibliotek do mockowania i pluginów.
+2. **Jeden plik testów na jeden moduł:** `tests/unit/test_<moduł>.py` (agenci: `test_<nazwa_pliku_agenta>.py`), w środku kilka funkcji testowych, nie jedna długa.
+3. **Testujemy zachowanie `run()` feature'a** (i metod publicznych klas usługowych), a nie każdą metodę prywatną. Testy przenoszonej logiki przenosimy razem z nią, przepisane na nowe klasy.
+4. **Bez sieci i kluczy:** model udaje `tests/fakes.py`. Prawdziwy model tylko w `tests/probe_llm.py` i ręcznych przebiegach na robotach testowych.
+5. **Dane testowe** w `tmp_path` albo w `tests/przyklady/`. Roboty testowe spoza repo tylko w ręcznych przebiegach.
+6. **Każdy krok z logiką dodaje lub zmienia testy w tym samym kroku**; cały `python -m pytest tests/unit` przechodzi po każdym kroku.
+7. **Cel orientacyjny: testy nie większe niż kod.** W raporcie po kamieniach milowych podajemy liczbę linii pakietu i testów.
 
 ## Nie proponuj bez wyraźnej prośby
 
-- Rezygnacji z LangGraph na rzecz własnego pipeline'u.
-- Structured output, schematów JSON odpowiedzi, plików JSON w przepływie albo w wynikach.
-- Pydantic i bibliotek do walidacji danych.
-- `pathlib`.
-- Wielu plików konfiguracyjnych, plików `.env`, `python-dotenv`.
-- Natywnych SDK dostawców modeli (`anthropic`, `langchain-anthropic` itp.).
-- `.venv` z kropką, `src/` layoutu, `pyproject.toml`, instalowania pakietu (`pip install -e .`).
-- Podgrafów, pętli ReAct i tool callingu agentów.
-- Wektorowej bazy danych ani embeddingów dla bazy wiedzy.
-- Analizowania plików frameworka w każdym robocie - framework jest opisany raz w bazie wiedzy.
-- Generowania przez model plików, które składa kod (index, agregaty, szkielety przebiegów z przejściami), ani promptu zespołu dla przyszłego modelu.
-- Wyznaczania transakcji w robocie bez frameworka.
-- Implementacji UiPath i NICE - zostają pustymi klasami z opisem kontraktu; implementacje dopiszą osoby z tych zespołów według `technologies/README.md`.
+- Rezygnacji z LangGraph; podgrafów, pętli ReAct, tool callingu.
+- Gołych funkcji z logiką poza `tools.py`; klas z samymi danymi poza klasami wymiany.
+- Structured output, schematów JSON, plików JSON w przepływie albo w wynikach; Pydantic i bibliotek do walidacji.
+- Parsowania plików wiedzy albo wymuszania ich struktury.
+- Agregatów, zasięgów, grafów przejść i szkieletów przebiegów liczonych kodem.
+- Opcji wiersza poleceń poza ścieżką projektu; trybów pracy programu.
+- `pathlib`; wielu plików konfiguracyjnych, `.env`, `python-dotenv`; natywnych SDK dostawców modeli.
+- `.venv` z kropką, `src/` layoutu, `pyproject.toml`, instalowania pakietu.
+- Wektorowej bazy danych i embeddingów.
+- Analizowania plików frameworka; wyznaczania transakcji w robocie bez frameworka.
+- Zmian w mechanizmie kawałków względem v1 (poza przepisaniem na klasy) - działał dobrze, także na mieście.
+- Implementacji UiPath i NICE (puste klasy z kontraktem).
 - Instalowania bibliotek „na zapas”.
