@@ -1,0 +1,201 @@
+"""Testy `decodagents/run.py`: pełny przebieg na małym robocie, błędy użytkownika na starcie, błąd w trakcie i Ctrl+C."""
+
+import os
+import sys
+
+import decodagents.run as _run
+
+
+REPO_CONFIG = os.path.join(os.path.dirname(__file__), "..", "..", "config.yaml")
+
+
+def make_project(
+    tmp_path,
+) -> str:
+    """Tworzy w `tmp_path` mały katalog robota z jednym plikiem i zwraca jego ścieżkę."""
+    project_path = os.path.join(str(tmp_path), "robot")
+    os.makedirs(project_path)
+    with open(os.path.join(project_path, "main.py"), "w", encoding="utf-8") as robot_file:
+        robot_file.write("print('robot')\n")
+
+    return project_path
+
+
+def read_log_lines(
+    project_path: str,
+) -> list:
+    """Zwraca linie pliku `run_log.txt` z katalogu wyników robota `project_path`."""
+    log_file_path = os.path.join(project_path, "decodagents_notes", "notatki", "_robocze", "run_log.txt")
+    with open(log_file_path, encoding="utf-8") as log_file:
+        log_lines_lst = log_file.read().splitlines()
+
+    return log_lines_lst
+
+
+def capture_printed_lines(
+    monkeypatch,
+) -> list:
+    """Podmienia `print` na funkcję zbierającą wypisane linie jako pary (linia, strumień) i zwraca listę tych par.
+
+    Podmiana trwa do końca testu. Zastępuje `capsys`, bo wystarcza do sprawdzenia, co i na który strumień trafia.
+    """
+    # Lista par (linia, strumień) wypisanych w czasie testu
+    printed_lines_lst = []
+
+    # Funkcja zastępująca `print`: odkłada wypisaną linię i strumień na liście zamiast pokazać je na ekranie
+    def collect_printed_line(printed_line, file=None, flush=False):
+        printed_pair = (printed_line, file)
+        printed_lines_lst.append(printed_pair)
+
+    # Podmiana `print` na tę funkcję
+    monkeypatch.setattr("builtins.print", collect_printed_line)
+
+    return printed_lines_lst
+
+
+# --- Poprawny przebieg ---
+
+def test_run_creates_output_and_log_for_valid_project(tmp_path):
+    # Uruchomienie programu na małym robocie z domyślnym configiem repozytorium.
+    project_path = make_project(tmp_path)
+    decodagents_run = _run.DecodagentsRun(project_path)
+    exit_code = decodagents_run.run()
+
+    # Sprawdzenie, czy program zakończył się sukcesem i użył configu leżącego obok `main.py`.
+    assert exit_code == 0
+    assert os.path.samefile(decodagents_run.config_path, REPO_CONFIG)
+
+    # Sprawdzenie układu wyników: znacznik w `notatki/` oraz log i tabela zużycia w `_robocze/`.
+    notes_dir = os.path.join(project_path, "decodagents_notes", "notatki")
+    assert os.path.isfile(os.path.join(notes_dir, ".decodagents_output"))
+    assert os.path.isfile(os.path.join(notes_dir, "_robocze", "zuzycie.md"))
+
+    # Sprawdzenie logu: etap `main` z początkiem i końcem, parametry przebiegu i miejsce wyników.
+    log_lines_lst = read_log_lines(project_path)
+    assert log_lines_lst[0].endswith("main: start")
+    assert any(f"main: robot: {project_path}" in log_line for log_line in log_lines_lst)
+    assert any("main: agenci: planner=medium" in log_line for log_line in log_lines_lst)
+    assert any("main: koniec (" in log_line for log_line in log_lines_lst)
+    assert log_lines_lst[-1].endswith(f"main: gotowe - wyniki: {os.path.join(project_path, 'decodagents_notes')}")
+
+
+def test_run_again_on_same_project_succeeds(tmp_path):
+    # Dwa uruchomienia programu na tym samym robocie.
+    project_path = make_project(tmp_path)
+    first_exit_code = _run.DecodagentsRun(project_path).run()
+    second_exit_code = _run.DecodagentsRun(project_path).run()
+
+    # Sprawdzenie, czy drugi przebieg przeszedł nad wynikami pierwszego, a log zaczyna się od nowa.
+    log_lines_lst = read_log_lines(project_path)
+    assert first_exit_code == 0
+    assert second_exit_code == 0
+    assert log_lines_lst[0].endswith("main: start")
+    assert sum(1 for log_line in log_lines_lst if log_line.endswith("main: start")) == 1
+
+
+# --- Błędy użytkownika na starcie ---
+
+def test_run_refuses_missing_project_and_creates_nothing(tmp_path, monkeypatch):
+    # Zbieranie linii wypisywanych na ekran i uruchomienie programu na katalogu, którego nie ma.
+    printed_lines_lst = capture_printed_lines(monkeypatch)
+    missing_project_path = os.path.join(str(tmp_path), "nie_ma_takiego_robota")
+    exit_code = _run.DecodagentsRun(missing_project_path).run()
+
+    # Sprawdzenie, czy program zakończył się błędem z jedną czytelną linią na ekranie błędów i niczego nie utworzył.
+    assert exit_code == 1
+    assert printed_lines_lst == [(f"BŁĄD: Nie znaleziono katalogu robota: {missing_project_path}", sys.stderr)]
+    assert not os.path.exists(missing_project_path)
+
+
+def test_run_refuses_broken_config_before_touching_output(tmp_path, monkeypatch):
+    # Config z literówką w nazwie klucza najwyższego poziomu.
+    project_path = make_project(tmp_path)
+    broken_config_path = os.path.join(str(tmp_path), "config.yaml")
+    with open(broken_config_path, "w", encoding="utf-8") as config_file:
+        config_file.write("llmm: {}\n")
+
+    # Zbieranie linii wypisywanych na ekran i uruchomienie programu z tym configiem.
+    printed_lines_lst = capture_printed_lines(monkeypatch)
+    exit_code = _run.DecodagentsRun(project_path, broken_config_path).run()
+
+    # Sprawdzenie, czy błąd configu jest pokazany jedną linią i czy katalog wyników nie powstał.
+    printed_line, printed_stream = printed_lines_lst[0]
+    assert exit_code == 1
+    assert len(printed_lines_lst) == 1
+    assert printed_stream is sys.stderr
+    assert printed_line.startswith("BŁĄD: ")
+    assert "brak klucza 'llm'" in printed_line
+    assert not os.path.exists(os.path.join(project_path, "decodagents_notes"))
+
+
+def test_run_refuses_foreign_output_dir_and_keeps_it(tmp_path, monkeypatch):
+    # Katalog `decodagents_notes` z cudzym plikiem, bez znacznika.
+    project_path = make_project(tmp_path)
+    foreign_file_path = os.path.join(project_path, "decodagents_notes", "wazne.txt")
+    os.makedirs(os.path.dirname(foreign_file_path))
+    with open(foreign_file_path, "w", encoding="utf-8") as foreign_file:
+        foreign_file.write("nie kasować")
+
+    # Zbieranie linii wypisywanych na ekran i uruchomienie programu.
+    printed_lines_lst = capture_printed_lines(monkeypatch)
+    exit_code = _run.DecodagentsRun(project_path).run()
+
+    # Odczyt cudzego pliku po próbie uruchomienia programu.
+    with open(foreign_file_path, encoding="utf-8") as foreign_file:
+        foreign_text = foreign_file.read()
+
+    # Sprawdzenie, czy program odmówił jedną linią, a cudzy plik został nietknięty.
+    printed_line, printed_stream = printed_lines_lst[0]
+    assert exit_code == 1
+    assert printed_stream is sys.stderr
+    assert "nie został utworzony przez ten program" in printed_line
+    assert foreign_text == "nie kasować"
+
+
+# --- Błąd w trakcie przebiegu ---
+
+def test_run_logs_unexpected_error_with_traceback(tmp_path, monkeypatch):
+    # Funkcja zastępująca krok przebiegu: zgłasza nieoczekiwany błąd.
+    def fail_with_runtime_error(self):
+        raise RuntimeError("awaria")
+
+    # Podmiana kroku `_write_parameters` na tę funkcję na czas testu.
+    monkeypatch.setattr(_run.DecodagentsRun, "_write_parameters", fail_with_runtime_error)
+
+    # Zbieranie linii wypisywanych na ekran i uruchomienie programu.
+    printed_lines_lst = capture_printed_lines(monkeypatch)
+    project_path = make_project(tmp_path)
+    exit_code = _run.DecodagentsRun(project_path).run()
+
+    # Sprawdzenie, czy w logu jest linia błędu, traceback i przerwanie etapu, a tabela zużycia mimo to powstała.
+    log_lines_lst = read_log_lines(project_path)
+    assert exit_code == 1
+    assert any(log_line.endswith("main: BŁĄD: RuntimeError: awaria") for log_line in log_lines_lst)
+    assert any(log_line.startswith("Traceback") for log_line in log_lines_lst)
+    assert any("main: przerwany po" in log_line for log_line in log_lines_lst)
+    assert os.path.isfile(os.path.join(project_path, "decodagents_notes", "notatki", "_robocze", "zuzycie.md"))
+
+    # Sprawdzenie ekranu: jest linia błędu i wskazanie pliku logu, ale nie ma tracebacku.
+    screen_lines_lst = [printed_line for printed_line, printed_stream in printed_lines_lst]
+    assert any("BŁĄD: RuntimeError: awaria" in screen_line for screen_line in screen_lines_lst)
+    assert any("szczegóły w logu" in screen_line for screen_line in screen_lines_lst)
+    assert not any("Traceback" in screen_line for screen_line in screen_lines_lst)
+
+
+def test_run_reports_keyboard_interrupt_with_exit_code_130(tmp_path, monkeypatch):
+    # Funkcja zastępująca krok przebiegu: zgłasza przerwanie z klawiatury.
+    def interrupt_from_keyboard(self):
+        raise KeyboardInterrupt()
+
+    # Podmiana kroku `_write_parameters` na tę funkcję na czas testu.
+    monkeypatch.setattr(_run.DecodagentsRun, "_write_parameters", interrupt_from_keyboard)
+
+    # Uruchomienie programu na małym robocie.
+    project_path = make_project(tmp_path)
+    exit_code = _run.DecodagentsRun(project_path).run()
+
+    # Sprawdzenie kodu wyjścia i wpisu w logu; po przerwaniu nie ma linii "gotowe".
+    log_lines_lst = read_log_lines(project_path)
+    assert exit_code == 130
+    assert any(log_line.endswith("main: przerwano (Ctrl+C)") for log_line in log_lines_lst)
+    assert not any("gotowe" in log_line for log_line in log_lines_lst)
