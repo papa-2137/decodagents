@@ -135,7 +135,8 @@ def test_required_methods_raise_not_implemented_with_method_name(
 ) -> None:
     """Metoda wymagana bez implementacji rzuca `NotImplementedError` z nazwą klasy i metody."""
     # Technologia bez żadnej implementacji.
-    technology = _base.Technology("/robot", [])
+    no_files_lst = []
+    technology = _base.Technology("/robot", no_files_lst)
 
     # Wywołanie metody wymaganej kończy się błędem z nazwami klasy i metody.
     with pytest.raises(NotImplementedError, match=method_name) as error_info:
@@ -146,7 +147,8 @@ def test_required_methods_raise_not_implemented_with_method_name(
 def test_optional_methods_give_no_data_and_numbered_lines() -> None:
     """Metody opcjonalne bez implementacji dają „brak danych”, a kod dla modelu to tekst z numerami linii."""
     # Technologia bez implementacji metod opcjonalnych.
-    technology = _base.Technology("/robot", [])
+    no_files_lst = []
+    technology = _base.Technology("/robot", no_files_lst)
 
     # Wywołanie obu metod opcjonalnych.
     units_lst = technology.find_units("main.py")
@@ -166,7 +168,8 @@ def test_read_file_reads_file_inside_project(tmp_path) -> None:
         written_file.write("# zażółć\r\nx = 1\r\n".encode("utf-8"))
 
     # Odczyt przez technologię.
-    technology = _base.Technology(project_root, ["src/a.py"])
+    files_lst = ["src/a.py"]
+    technology = _base.Technology(project_root, files_lst)
     file_text = technology.read_file("src/a.py")
 
     # Tekst z polskimi znakami i końcami linii `\n`.
@@ -188,7 +191,8 @@ def test_read_file_raises_for_path_outside_project_and_missing_file(
 ) -> None:
     """`read_file` zgłasza `ValueError` dla ścieżki spoza katalogu robota i `OSError` dla brakującego pliku."""
     # Technologia dla pustego katalogu robota.
-    technology = _base.Technology(str(tmp_path), [])
+    no_files_lst = []
+    technology = _base.Technology(str(tmp_path), no_files_lst)
 
     # Odczyt kończy się odpowiednim błędem.
     with pytest.raises(expected_error):
