@@ -8,7 +8,7 @@
 | Faza | Status |
 |---|---|
 | A - Fundament (kroki 1-6) | ✅ |
-| B - Model, szablony i prompty (7-11) | 🟡 (krok 7 ✅) |
+| B - Model, szablony i prompty (7-11) | 🟡 (kroki 7-8 ✅) |
 | C - Formaty i wiedza (12-14) | ⬜ |
 | D - Skan i graf (15-18) | ⬜ |
 | E - Notatki (19-26) | ⬜ |
@@ -18,7 +18,7 @@
 
 Kamienie milowe: M1 szkielet (krok 6) ✅ · M2 model, szablony, prompty (11) ⬜ · M3 formaty i wiedza (14) ⬜ · M4 skan w grafie (18) ⬜ · M5 notatki (26) ⬜ · M6 komplet wyników i porównanie z v1 (31) ⬜ · M7 rozszerzalność i rozmiar kodu (34) ⬜ · M8 wdrożenie, dokumentacja, zamknięcie (37) ⬜
 
-Stan po ostatnim kroku (krok 7): `python -m pytest tests/unit` → 114 passed (ostrzeżenia `DeprecationWarning` z pluginu `langsmith` - zostawione) · linie pakietu `decodagents/` → 1968 (z tego `config.py` 548, `tools.py` 197, `progress.py` 406, `output.py` 240, `run.py` 205, `llm.py` 362) plus `main.py` 31 · linie testów `tests/` → 1796 (z tego `fakes.py` 108, `test_llm.py` 406) · ocena rozmiaru: moduły z regułami stylu są ok. 1,4-2,0 razy dłuższe od odpowiedników z v1 (`config.py` 548 vs 295, `progress.py` 406 vs 250, `output.py` 240 vs 148, `tools.py` 197 vs 123 w `files.py`, `llm.py` 362 vs 182), więc cel rozmiaru kodu (M7) liczymy względem v1 z tą poprawką
+Stan po ostatnim kroku (krok 8): `python -m pytest tests/unit` → 120 passed (ostrzeżenia `DeprecationWarning` z pluginu `langsmith` - zostawione) · linie pakietu `decodagents/` → 1968 (z tego `config.py` 548, `tools.py` 197, `progress.py` 406, `output.py` 240, `run.py` 205, `llm.py` 362) plus `main.py` 31 · linie `tests/` → 2502 (z tego `probe_llm.py` 443, `fakes.py` 108, testy jednostkowe 1951, w tym `test_llm.py` 406 i `test_probe_llm.py` 263) · ocena rozmiaru: moduły z regułami stylu są ok. 1,4-2,0 razy dłuższe od odpowiedników z v1 (`config.py` 548 vs 295, `progress.py` 406 vs 250, `output.py` 240 vs 148, `tools.py` 197 vs 123 w `files.py`, `llm.py` 362 vs 182, `probe_llm.py` 443 vs 248), więc cel rozmiaru kodu (M7) liczymy względem v1 z tą poprawką
 
 ---
 
@@ -101,6 +101,17 @@ Stan po ostatnim kroku (krok 7): `python -m pytest tests/unit` → 114 passed (o
 - Rozmiary: `llm.py` 362 linie (v1: 182), `tests/fakes.py` 108 (v1: 93), `tests/unit/test_llm.py` 406 (v1: 228); testy nieco większe od kodu (cel: nie większe) - każdy test ma bloki z komentarzami, a udawany model wymaga pomocniczych funkcji.
 - Propozycja commita: „Krok 7: ModelClient i udawany model”
 
+### Krok 8. `tests/probe_llm.py` - `LlmProbe` - ✅
+- Co zrobione: `tests/probe_llm.py` - klasa `LlmProbe(profile_name, config_path)` z `run()` jako spisem treści (`_load_config`, `_open_log`, `_open_model_client`, `_show_header`, `_run_checks`, `_write_usage`, a po nich `_show_results`) i trzema sprawdzeniami: `_check_simple` (`Odpowiedz jednym słowem: OK`), `_check_system` (instrukcja systemowa i pytanie o stolicę Polski, odpowiedź musi zawierać rdzeń `warszaw`), `_check_markdown` (długa odpowiedź według krótkiego szablonu: nagłówki w kolejności i co najmniej 40 pozycji listy, z pomocniczą `_find_markdown_problems`). Błąd wywołania modelu w jednym sprawdzeniu nie przerywa pozostałych. Wynik: wiersze `[OK]`/`[BŁĄD]`, podsumowanie `OK (3/3)` albo `BŁĄD (x/3 OK)` z podpowiedzią (zmienne środowiskowe, nazwa modelu, sieć, `max_tokens`) i kod wyjścia 0/1. Uruchomienie: `python -m tests.probe_llm --profile small` (opcje `--profile`, domyślnie `small`, i `--config`; blok `__main__` bez funkcji). `tests/unit/test_probe_llm.py` - 6 testów.
+- Przeniesione z v1 / napisane od nowa: z `tests/probe_llm.py` v1 przeniesione trzy sprawdzenia (te same pytania, szablon, liczba pozycji 40, ocena „Warszawa”, uwaga o bloku kodu), nagłówek bez wartości klucza i adresu oraz podpowiedź przy błędzie; napisane od nowa jako klasa, na `ModelClient`, `RunLog` i `Config` z v2 (v1: funkcje `run_checks`, `main`, `UsageStats` i cennik). Testy - z `test_probe_llm.py` v1 (poprawne odpowiedzi, za mało pozycji, błąd modelu nie zatrzymuje reszty) plus nowe (zła odpowiedź na pytanie systemowe, nieznany profil jedną linią, uruchomienie jako skrypt).
+- Warianty przyjęte bez zgody (tryb mieszany) - także w tabeli decyzji: patrz tabela niżej (wiersze „8”).
+- Odstępstwa od planu: brak.
+- Testy: `tests/unit/test_probe_llm.py` - 6 testów (trzy sprawdzenia OK, kod 0, trzy linie wywołań i linia zużycia na ekranie; za mało pozycji → błąd Markdown, kod 1 i podpowiedź; zła odpowiedź o stolicę; ucięta odpowiedź w każdym sprawdzeniu → trzy błędy z `max_tokens`, bez przerwania; nieznany profil → jedna linia na ekranie błędów i kod 1; to samo przez `python -m tests.probe_llm --profile ...` jako osobny proces). Pytest u inżyniera na stubach `langchain` poza repo: 120 passed (nowe 6).
+- Test użytkownika: `python -m pytest tests/unit` (oczekiwane 120 passed), `python -m tests.probe_llm --profile small` i `--profile medium` (oczekiwane `Podsumowanie: OK (3/3)`, kod 0) oraz `--profile nie_ma_takiego` (jedna linia błędu z listą profili, kod 1) - potwierdzone słownie: „Jest ok”.
+- Rozmiary: `probe_llm.py` 443 linie (v1: 248), `test_probe_llm.py` 263 (v1: 75); test większy od v1, bo sprawdza też ekran i uruchomienie jako skrypt.
+- Do rozstrzygnięcia: pomocnik podmieniający `print` (`capture_printed_lines`) ma już trzecią kopię (`test_progress.py`, `test_run.py`, `test_probe_llm.py`, każda z inną sygnaturą). Zgodnie z decyzją z kroku 6 pora na wspólne miejsce - propozycja: `tests/fakes.py` (jako „udawany ekran”) albo nowy `tests/helpers.py` (nowy plik poza planem wymaga zgody). Bez odpowiedzi użytkownika odłożone do fazy G (porządek).
+- Propozycja commita: „Krok 8: LlmProbe - diagnostyka modelu”
+
 ---
 
 ## Decyzje
@@ -149,3 +160,10 @@ Stan po ostatnim kroku (krok 7): `python -m pytest tests/unit` → 114 passed (o
 | 7 | Linia logu o każdej próbie pod etapem równym nazwie agenta; zużycie zapisywane po każdej odpowiedzi (także pustej i uciętej); brak liczby tokenów w odpowiedzi to `?` w logu i 0 w zużyciu | funkcja `log` przekazywana do `invoke` jak w v1; zapis zużycia tylko po udanej odpowiedzi | tryb mieszany |
 | 7 | `FakeResponse` z v1 usunięty: odpowiedź udawanego modelu to napis albo para `(tekst, finish_reason)`; pola `FakeChatModel` przemianowane na zasady stylu (`responses_lst`, `respond_function`, `calls_count`, `last_messages_lst`) | klasa danych `FakeResponse` | tryb mieszany (nowa klasa danych wymaga zgody) |
 | 7 | Testy: config zastąpiony `SimpleNamespace` z profilami i agentami; udawany model wstawiany do `models_dic`; pomocnicze funkcje w pliku testowym | pełny `Config` wczytany z pliku w `tmp_path`; podmiana `ChatOpenAI` przez `monkeypatch` | tryb mieszany |
+| 8 | `LlmProbe(profile_name, config_path)`: `run()` zwraca kod wyjścia, sprawdzenia to metody prywatne, a ich wyniki lista trójek (nazwa, czy OK, opis) | funkcje `run_checks` i `main` jak w v1; klasa danych na wynik sprawdzenia (nowa klasa danych wymaga zgody) | tryb mieszany |
+| 8 | Diagnostyka woła model przez `ModelClient.invoke` pod nazwą agenta `probe`, dopisanego w pamięci do przypisań agentów badanego profilu (plik configu bez zmian) | metoda `ModelClient` wołająca po nazwie profilu (zmiana klasy z kroku 7); osobne wołanie `for_profile(...).invoke(...)` bez logu i zużycia | tryb mieszany |
+| 8 | Log diagnostyki: `RunLog` w katalogu tymczasowym - linie wywołań i linia zużycia na ekranie jak w programie, pliki znikają po sprawdzeniach; zużycie bez cennika | log przekazywany funkcją jak w v1; zapis plików logu w repozytorium | tryb mieszany |
+| 8 | Profil sprawdzany na starcie przez `ModelClient.for_profile`: nieznany profil i brak zmiennej środowiskowej to jedna linia `BŁĄD: ...` na ekranie błędów i kod 1, bez tracebacku | trzy takie same błędy w trzech sprawdzeniach (jak w v1) | tryb mieszany |
+| 8 | Opcje `--profile` (domyślnie `small`) i `--config` czytane przez `argparse` w bloku `__main__` bez funkcji; to jedyny skrypt z opcjami (narzędzie, nie program) | brak opcji (stały profil); `main(argv)` jak w v1 | tryb mieszany (plan: `--profile <nazwa>`) |
+| 8 | Odpowiedź Markdown opakowana w blok kodu nie jest błędem sprawdzenia, tylko uwagą w opisie (jak w v1) | uznanie opakowania za błąd formy | tryb mieszany |
+| 8 | Testy: `ModelClient.for_profile` podmieniony na udawany model (`monkeypatch`), config repozytorium i jego pierwszy profil, jeden test jako osobny proces; `capture_printed_lines` w trzeciej kopii (osobna lista ekranu i ekranu błędów) | pełny `ModelClient` ze zmiennymi środowiskowymi; wspólny pomocnik od razu (wymaga zgody na nowy plik) | tryb mieszany |
