@@ -205,7 +205,7 @@ class Template:
         Zgłasza: dokument bez żadnej sekcji `## `, sekcję spoza szablonu, sekcję powtórzoną, brak sekcji
         wymaganej dla roli `role`, wymaganą sekcję bez treści (komentarze `<!-- -->` się nie liczą) i złą
         kolejność sekcji. Treść sekcji poza tym, czy istnieje, nie jest sprawdzana. Sekcja opcjonalna
-        może być pominięta albo pusta (pustą uzupełnia `fill_empty_sections`).
+        może być pominięta albo pusta (obie sytuacje uzupełnia `fill_empty_sections`).
 
         Po co: model pisze Markdown, a kod potrzebuje stałych nagłówków; problemy w czytelnej postaci
         wracają do modelu przy ponowieniu.
@@ -351,14 +351,17 @@ class Template:
         text: str,
         role: str,
     ) -> str:
-        """Wpisuje `Brak.` w sekcje dokumentu, które są puste i nie są wymagane dla roli `role`; reszta tekstu zostaje bez zmian.
+        """Wpisuje `Brak.` w sekcje dokumentu, które są puste albo których w ogóle brakuje, a nie są wymagane dla roli `role`; reszta tekstu zostaje bez zmian.
 
-        Po co: pusta sekcja opcjonalna to najczęstsza usterka formy, a poprawka jest czysto mechaniczna -
-        kod robi ją sam zamiast płacić za kolejne wywołanie modelu.
+        Po co: pusta albo pominięta sekcja opcjonalna to najczęstsza usterka formy, a poprawka jest czysto
+        mechaniczna - kod robi ją sam zamiast płacić za kolejne wywołanie modelu. Dzięki temu czytelnik
+        notatki widzi każdą sekcję szablonu, a „Brak.” znaczy, że autor sprawdził i nic nie znalazł.
 
         Uwaga: sekcja z samym komentarzem `<!-- -->` też jest pusta i dostaje `Brak.` w miejsce komentarza.
-        Pustej sekcji wymaganej nie uzupełnia - zostaje problemem formy zgłaszanym przez `check_headings`.
-        Sekcji spoza szablonu nie rusza. Sekcje, których w dokumencie w ogóle nie ma, nie są dopisywane.
+        Pustej sekcji wymaganej nie uzupełnia - zostaje problemem formy zgłaszanym przez `check_headings`,
+        tak samo jak brak sekcji wymaganej. Sekcji spoza szablonu nie rusza. Brakującą sekcję dopisuje
+        w kolejności szablonu: przed pierwszą późniejszą sekcją szablonu obecną w dokumencie, a gdy takiej
+        nie ma, na końcu. Dokumentu bez żadnej sekcji `## ` nie zmienia (to problem formy, a nie brak sekcji).
         Końce linii `\\r\\n` zamienia na `\\n`.
         """
         # Sekcje dokumentu
@@ -380,8 +383,54 @@ class Template:
                 filled_body_lines_lst = ["Brak.", ""]
                 document_lines_lst[heading_index + 1:end_index] = filled_body_lines_lst
 
+        # Sekcje opcjonalne, których w dokumencie w ogóle nie ma, dopisane w kolejności szablonu
+        self._add_missing_sections(document_lines_lst, role)
+
         filled_text = "\n".join(document_lines_lst)
         return filled_text
+
+    def _add_missing_sections(
+        self,
+        document_lines_lst: list[str],
+        role: str,
+    ) -> None:
+        """Dopisuje do linii dokumentu sekcje szablonu, których w nim nie ma i które nie są wymagane dla roli `role`, każdą z treścią `Brak.`.
+
+        Zmienia listę `document_lines_lst` w miejscu. Czyta: `sections_dic`.
+        """
+        # Nazwy sekcji szablonu w kolejności z pliku
+        template_names_lst = list(self.sections_dic)
+
+        # Od ostatniej do pierwszej sekcji szablonu, żeby dopisana sekcja była już widoczna, gdy szukamy miejsca dla wcześniejszej
+        for template_position in range(len(template_names_lst) - 1, -1, -1):
+            # Sekcje dokumentu w jego aktualnym kształcie i nazwy sekcji szablonu, które w kolejności leżą dalej
+            section_name = template_names_lst[template_position]
+            sections_lst = _tools.find_sections(document_lines_lst)
+            found_names_lst = [found_name for found_name, heading_index, end_index in sections_lst]
+            later_names_lst = template_names_lst[template_position + 1:]
+
+            # Brakuje sekcji opcjonalnej w dokumencie, który ma jakiekolwiek sekcje
+            section_is_missing = (
+                bool(found_names_lst)
+                and section_name not in found_names_lst
+                and not self._is_required(section_name, role)
+            )
+
+            # Miejsce wstawienia: przed pierwszą późniejszą sekcją szablonu obecną w dokumencie, inaczej na końcu
+            insert_index = len(document_lines_lst)
+            for found_name, heading_index, end_index in sections_lst:
+                if found_name in later_names_lst:
+                    insert_index = heading_index
+                    break
+
+            # Dopisanie sekcji z `Brak.`; na końcu dokumentu bez pustej linii na końcu najpierw pusta linia oddzielająca
+            if section_is_missing:
+                last_line_is_filled = bool(document_lines_lst) and document_lines_lst[-1] != ""
+                if insert_index == len(document_lines_lst) and last_line_is_filled:
+                    document_lines_lst.append("")
+                    insert_index += 1
+                added_lines_lst = [f"## {section_name}", "Brak.", ""]
+                document_lines_lst[insert_index:insert_index] = added_lines_lst
 
     # --- Szablon do promptu ---
 

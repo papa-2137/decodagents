@@ -88,7 +88,7 @@ def test_scan_example_project_with_repo_config() -> None:
         "src/raport.py": "kod",
         "src/wspolne.py": "kod",
     }
-    assert (project_map.project_name, project_map.technology_name) == ("python", "Python")
+    assert (project_map.project_name, project_map.technology_name) == ("python", "python")
     assert roles_dic == expected_roles_dic
     assert list(roles_dic) == sorted(roles_dic)
 

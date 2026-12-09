@@ -354,6 +354,72 @@ def test_fill_empty_sections_fills_only_empty_optional_sections(
     assert filled_text == expected_text
 
 
+# --- Dopisywanie pominiętych sekcji ---
+
+TEMPLATE_WITH_LAST_OPTIONAL_SECTION_TEXT = SAMPLE_TEMPLATE_TEXT + """
+## Uwagi
+<!-- opcjonalne: Uwagi dla utrzymania. -->
+"""
+
+
+@pytest.mark.parametrize(
+    "role, document_text, expected_text",
+    [
+        (
+            "kod",
+            "## Cel\nA\n\n## Funkcje\n- a\n\n## Braki wiedzy\nBrak.\n",
+            "## Cel\nA\n\n## Funkcje\n- a\n\n## Dane\nBrak.\n\n## Braki wiedzy\nBrak.\n\n## Uwagi\nBrak.\n",
+        ),
+        (
+            "konfiguracja",
+            "## Cel\nA\n\n## Braki wiedzy\nBrak.\n",
+            "## Cel\nA\n\n## Funkcje\nBrak.\n\n## Dane\nBrak.\n\n## Braki wiedzy\nBrak.\n\n## Uwagi\nBrak.\n",
+        ),
+        (
+            "kod",
+            "## Cel\nA\n\n## Funkcje\n- a\n\n## Dane\nB\n\n## Braki wiedzy\nBrak.",
+            "## Cel\nA\n\n## Funkcje\n- a\n\n## Dane\nB\n\n## Braki wiedzy\nBrak.\n\n## Uwagi\nBrak.\n",
+        ),
+        (
+            "kod",
+            "## Cel\nA\n\n## Funkcje\n- a\n\n## Dane\nB\n\n## Braki wiedzy\nBrak.\n\n## Uwagi\nC\n",
+            "## Cel\nA\n\n## Funkcje\n- a\n\n## Dane\nB\n\n## Braki wiedzy\nBrak.\n\n## Uwagi\nC\n",
+        ),
+        (
+            "kod",
+            "## Cel\nA\n\n## Funkcje\n- a\n",
+            "## Cel\nA\n\n## Funkcje\n- a\n\n## Dane\nBrak.\n\n## Uwagi\nBrak.\n",
+        ),
+        (
+            "kod",
+            "Sam tekst bez sekcji.\n",
+            "Sam tekst bez sekcji.\n",
+        ),
+    ],
+    ids=[
+        "w środku i na końcu",
+        "kilka pominiętych po kolei, w tym sekcja wymagana tylko dla kodu",
+        "koniec dokumentu bez znaku nowej linii",
+        "nic nie brakuje",
+        "wymagana sekcja nie jest dopisywana",
+        "dokument bez sekcji",
+    ],
+)
+def test_fill_empty_sections_adds_missing_optional_sections_in_template_order(
+    tmp_path,
+    role: str,
+    document_text: str,
+    expected_text: str,
+) -> None:
+    """Pominięta sekcja opcjonalna jest dopisywana z `Brak.` w kolejności szablonu; sekcji wymaganej i dokumentu bez sekcji kod nie dopisuje."""
+    # Szablon z opcjonalną sekcją na końcu i uzupełnienie dokumentu dla roli z parametru.
+    template = make_template(tmp_path, TEMPLATE_WITH_LAST_OPTIONAL_SECTION_TEXT)
+    filled_text = template.fill_empty_sections(document_text, role)
+
+    # Dopisane są tylko brakujące sekcje opcjonalne dla tej roli.
+    assert filled_text == expected_text
+
+
 # --- Szablon do promptu ---
 
 def test_for_prompt_returns_sections_without_head(tmp_path):
@@ -419,7 +485,7 @@ def test_for_prompt_has_no_dev_comments(tmp_path):
 
 
 def test_check_headings_cut_section_and_fill_skip_dev_comments(tmp_path):
-    """W dokumencie notki `dev:` nie są treścią sekcji: `cut_section` ich nie zwraca, a `fill_empty_sections` zastępuje je słowem `Brak.`."""
+    """W dokumencie notki `dev:` nie są treścią sekcji: `cut_section` ich nie zwraca, a `fill_empty_sections` zastępuje je słowem `Brak.` (dla roli bez sekcji `Funkcje` dopisuje też tę sekcję)."""
     # Dokument z notką `dev:` w sekcji z treścią i jako jedyną zawartością sekcji opcjonalnej `Dane`.
     document_text = "## Cel\n<!-- dev: notka -->\nTreść celu.\n\n## Dane\n<!-- dev: notka -->\n\n## Braki wiedzy\nBrak.\n"
     template = make_template(tmp_path)
@@ -432,7 +498,7 @@ def test_check_headings_cut_section_and_fill_skip_dev_comments(tmp_path):
     # Dobra forma, treść celu bez notki i sekcja `Dane` z `Brak.` zamiast notki.
     assert problems_lst == []
     assert goal_text == "Treść celu."
-    assert filled_text == "## Cel\nTreść celu.\n\n## Dane\nBrak.\n\n## Braki wiedzy\nBrak.\n"
+    assert filled_text == "## Cel\nTreść celu.\n\n## Funkcje\nBrak.\n\n## Dane\nBrak.\n\n## Braki wiedzy\nBrak.\n"
 
 
 # --- Szablony z repozytorium ---

@@ -194,6 +194,9 @@ class TechnologyLoader:
     Uwaga: wszystkie technologie z listy są ładowane od razu (literówka w nazwie na końcu listy też zatrzymuje
     program), ale `detect()` jest wołane po kolei tylko do pierwszej technologii, która odpowie tak.
     Technologia włączona w configu, ale bez metody `detect` (pusta klasa), kończy się błędem, a nie jest pomijana.
+    Metoda `create(technology_name)` jest publiczna, bo ten sam import modułu i wybór klasy służą też klasom,
+    które po skanie potrzebują własnego obiektu technologii (np. `FileNote`): nazwa technologii z mapy projektu
+    wystarcza, a obiektów z zachowaniem nie trzeba przekazywać w stanie grafu.
     """
 
     def __init__(
@@ -210,8 +213,9 @@ class TechnologyLoader:
         # Obiekty technologii dla tego robota (nazwa z configu -> obiekt), w kolejności z configu
         self.technologies_dic = {}
 
-        # Technologia, która rozpoznała projekt
+        # Technologia, która rozpoznała projekt, i jej nazwa z configu (np. `python`)
         self.technology = None
+        self.technology_name = ""
 
     # ------------------------------------------------------------------
     # Punkt wejścia: spis treści klasy
@@ -245,11 +249,30 @@ class TechnologyLoader:
         # Nazwy technologii włączonych w configu, w kolejności z pliku.
         technology_names_lst = self.config.technologies_lst
 
-        # Dla każdej nazwy: moduł z pliku technologii, jego klasa technologii i obiekt dla tego robota.
+        # Dla każdej nazwy obiekt technologii dla tego robota.
         for technology_name in technology_names_lst:
-            technology_module = self._import_module(technology_name)
-            technology_class = self._find_class(technology_module, technology_name)
-            self.technologies_dic[technology_name] = technology_class(self.project_root, self.files_lst)
+            self.technologies_dic[technology_name] = self.create(technology_name)
+
+    # --- Tworzenie technologii (wołają je też inne klasy) ---
+
+    def create(
+        self,
+        technology_name: str,
+    ) -> Technology:
+        """Importuje moduł technologii `technology_name`, znajduje w nim klasę i zwraca jej nowy obiekt dla robota (`project_root`, `files_lst`).
+
+        Po co: jedno miejsce zna sposób tworzenia technologii z nazwy w configu (import, wybór klasy, konstruktor),
+        więc `FileNote` i inne klasy tworzą swój obiekt technologii tak samo jak loader.
+
+        Uwaga: nieznana nazwa, zły plik technologii albo nazwa, która nie jest nazwą modułu, kończą się `TechnologyError`.
+        Konstruktor technologii niczego nie czyta z dysku, więc tworzenie obiektu jest tanie. Czyta: `project_root`, `files_lst`.
+        """
+        # Moduł z pliku technologii, jego klasa technologii i obiekt dla tego robota.
+        technology_module = self._import_module(technology_name)
+        technology_class = self._find_class(technology_module, technology_name)
+        created_technology = technology_class(self.project_root, self.files_lst)
+
+        return created_technology
 
     def _import_module(
         self,
@@ -311,7 +334,7 @@ class TechnologyLoader:
     ) -> None:
         """Pyta po kolei każdą technologię, czy rozpoznaje projekt, i zapamiętuje pierwszą, która odpowie tak.
 
-        Wypełnia: `technology`. Czyta: `technologies_dic`, `project_root`.
+        Wypełnia: `technology`, `technology_name`. Czyta: `technologies_dic`, `project_root`.
         """
         # Pytanie po kolei każdej technologii; pierwsza, która rozpozna projekt, kończy poszukiwanie.
         for technology_name, candidate_technology in self.technologies_dic.items():
@@ -327,6 +350,7 @@ class TechnologyLoader:
             # Pierwsza technologia, która rozpoznała projekt, obsługuje go.
             if is_detected:
                 self.technology = candidate_technology
+                self.technology_name = technology_name
                 break
 
         # Brak rozpoznania przez jakąkolwiek technologię to błąd z listą sprawdzonych technologii.

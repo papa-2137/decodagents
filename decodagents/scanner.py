@@ -49,8 +49,9 @@ class ProjectScanner:
         self.secret_paths_lst = []
         self.readable_paths_lst = []
 
-        # Technologia, która rozpoznała projekt
+        # Technologia, która rozpoznała projekt, i jej nazwa z configu (np. `python`)
         self.technology = None
+        self.technology_name = ""
 
         # Pliki z rolami, rozmiarami, liczbą linii i jednostkami
         self.source_files_lst = []
@@ -166,11 +167,12 @@ class ProjectScanner:
     ) -> None:
         """Wybiera technologię robota; technologia dostaje tylko pliki, których treść wolno czytać.
 
-        Wypełnia: `technology`. Czyta: `config`, `project_root`, `readable_paths_lst`.
+        Wypełnia: `technology`, `technology_name`. Czyta: `config`, `project_root`, `readable_paths_lst`.
         """
         # Ładowanie technologii z configu i wybór pierwszej, która rozpoznaje projekt (błąd: `TechnologyError`).
         loader = _base.TechnologyLoader(self.config, self.project_root, self.readable_paths_lst)
         self.technology = loader.run()
+        self.technology_name = loader.technology_name
 
     def _assign_roles(
         self,
@@ -291,7 +293,7 @@ class ProjectScanner:
     ) -> None:
         """Składa mapę projektu z wyników wszystkich etapów.
 
-        Wypełnia: `project_map`. Czyta: `project_root`, `technology`, `source_files_lst`, `note_roles_lst`,
+        Wypełnia: `project_map`. Czyta: `project_root`, `technology_name`, `source_files_lst`, `note_roles_lst`,
         `secret_paths_lst`, `empty_paths_lst`, `entrypoints_lst`.
         """
         # Pliki, które dostaną notatkę: rola z notatką i niepusta treść.
@@ -301,9 +303,9 @@ class ProjectScanner:
             if source_file.role in self.note_roles_lst and source_file.relative_path not in self.empty_paths_lst
         ]
 
-        # Nazwa robota to nazwa jego katalogu, nazwa technologii to nazwa jej klasy.
+        # Nazwa robota to nazwa jego katalogu, nazwa technologii to jej nazwa z configu.
         project_name = os.path.basename(self.project_root)
-        technology_name = type(self.technology).__name__
+        technology_name = self.technology_name
 
         # Mapa projektu.
         self.project_map = _model.ProjectMap(

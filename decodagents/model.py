@@ -48,7 +48,8 @@ class ProjectMap:
     po ścieżce. `note_files_lst` to te same obiekty `SourceFile`, które dostaną notatkę: rola `kod`, `konfiguracja`
     albo `uruchamianie` i niepusta treść. `secret_paths_lst` i `empty_paths_lst` to ścieżki plików pominiętych
     jako sekrety i jako puste (puste pliki sprawdza skaner tylko wśród plików z rolą mającą notatkę).
-    `technology_name` to nazwa klasy technologii, która rozpoznała projekt (np. `Python`).
+    `technology_name` to nazwa technologii z configu (klucz `technologies`, np. `python`), która rozpoznała projekt;
+    po niej `TechnologyLoader.create` tworzy obiekt technologii, więc mapa zostaje samymi danymi.
     """
 
     project_name: str

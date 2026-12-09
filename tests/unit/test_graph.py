@@ -81,7 +81,7 @@ def test_run_scans_example_project_and_plans_it_into_state(
     project_map = graph_state["project_map"]
     project_plan = graph_state["plan"]
     assert graph_state["project_root"] == project_root
-    assert project_map.technology_name == "Python"
+    assert project_map.technology_name == "python"
     assert len(project_map.note_files_lst) == 6
     assert sorted(project_plan.hints_dic) == EXAMPLE_NOTE_PATHS_LST
     assert project_plan.reading_order_lst == EXAMPLE_NOTE_PATHS_LST

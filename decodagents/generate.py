@@ -56,7 +56,7 @@ class Generation:
     ) -> tuple[str, list[str]]:
         """Wywołuje model agenta `agent_name` i zwraca parę: tekst w formie szablonu `template` oraz listę problemów, które w nim zostały.
 
-        Każda odpowiedź przechodzi kolejno: uzupełnienie pustych sekcji opcjonalnych słowem `Brak.`
+        Każda odpowiedź przechodzi kolejno: uzupełnienie pustych i pominiętych sekcji opcjonalnych słowem `Brak.`
         (`Template.fill_empty_sections`), kontrola nagłówków (`Template.check_headings`) i kontrole
         dodatkowe z `extra_checks_lst` (każdy element ma metodę `check(text)` zwracającą listę problemów,
         np. kontrola numerów linii). Przy problemach model dostaje te same wiadomości, swoją ostatnią
@@ -83,7 +83,7 @@ class Generation:
 
         # Kolejne odpowiedzi modelu, aż forma będzie dobra albo skończy się limit
         for answer_number in range(1, answers_limit + 1):
-            # Odpowiedź modelu z uzupełnionymi pustymi sekcjami opcjonalnymi i problemy jej formy
+            # Odpowiedź modelu z uzupełnionymi pustymi i pominiętymi sekcjami opcjonalnymi i problemy jej formy
             answer_label = self._build_answer_label(target, answer_number)
             model_text = self.model_client.invoke(agent_name, request_messages_lst, answer_label)
             answer_text = template.fill_empty_sections(model_text, role)

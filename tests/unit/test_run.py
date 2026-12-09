@@ -127,7 +127,7 @@ def test_run_creates_output_and_log_for_valid_project(tmp_path, monkeypatch):
     # Sprawdzenie logu: etap `scan` z początkiem i końcem oraz technologia robota w podsumowaniu.
     assert any(log_line.endswith("scan: start") for log_line in log_lines_lst)
     assert any("scan: koniec (" in log_line for log_line in log_lines_lst)
-    assert any(log_line.endswith("main: technologia robota: Python") for log_line in log_lines_lst)
+    assert any(log_line.endswith("main: technologia robota: python") for log_line in log_lines_lst)
 
     # Sprawdzenie logu: etap `planner` z początkiem i końcem oraz podsumowanie planu (robot bez frameworka, bez usterek).
     assert any(log_line.endswith("planner: start") for log_line in log_lines_lst)

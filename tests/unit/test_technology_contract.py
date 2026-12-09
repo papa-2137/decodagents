@@ -219,6 +219,36 @@ def test_loader_returns_first_detecting_technology_and_loads_all(fake_technologi
     assert technology.files_lst == ["main.py"]
     assert list(loader.technologies_dic) == technology_names_lst
 
+    # Nazwa z configu technologii, która rozpoznała projekt (nie nazwa klasy).
+    assert loader.technology_name == "fake_yes"
+
+
+def test_loader_create_builds_new_technology_object_for_given_name(fake_technologies_dir) -> None:
+    """`create` zwraca świeży obiekt technologii z katalogiem i plikami robota, bez wołania `detect` i bez uruchamiania loadera."""
+    # Plik technologii z jedną klasą, której `detect` odpowiada `True`.
+    write_technology_module(fake_technologies_dir, "fake_create", make_technology_source("Created", True))
+
+    # Obiekt zwrócony przez `create` jest nowy przy każdym wywołaniu i ma dane robota z loadera.
+    technology_names_lst = ["fake_create"]
+    loader = make_loader(technology_names_lst, "/robot")
+    first_technology = loader.create("fake_create")
+    second_technology = loader.create("fake_create")
+    assert type(first_technology).__name__ == "Created"
+    assert first_technology is not second_technology
+    assert first_technology.project_root == "/robot"
+    assert first_technology.files_lst == ["main.py"]
+    assert loader.technologies_dic == {}
+
+
+def test_loader_create_raises_for_unknown_technology_name() -> None:
+    """`create` dla nazwy bez pliku technologii zgłasza `TechnologyError` z nazwą i wskazaniem pliku."""
+    # Nazwa, której nie ma w pakiecie technologii.
+    technology_names_lst = ["python"]
+    loader = make_loader(technology_names_lst, "/robot")
+    with pytest.raises(_base.TechnologyError, match="technologies/nie_ma_takiej.py") as error_info:
+        loader.create("nie_ma_takiej")
+    assert "nie_ma_takiej" in str(error_info.value)
+
 
 def test_loader_raises_when_no_technology_detects_project(fake_technologies_dir) -> None:
     """Gdy żadna technologia nie rozpozna projektu, błąd wymienia sprawdzone technologie i katalog robota."""
