@@ -11,7 +11,7 @@
 | B - Model, szablony i prompty (7-11) | ✅ (archiwum) |
 | C - Formaty i wiedza (12-14, z 13a) | ✅ (archiwum) |
 | D - Skan i graf (15-18) | ✅ (archiwum) |
-| E - Notatki (19-26) | 🟡 (kroki 19-24 ✅; dalej krok 25) |
+| E - Notatki (19-26) | 🟡 (kroki 19-25 ✅; dalej krok 26) |
 | F - Pliki przekrojowe i index (27-31) | ⬜ |
 | G - Rozszerzalność i porządek (32-34) | ⬜ |
 | H - Wdrożenie i zamknięcie (35-37) | ⬜ |
@@ -20,7 +20,7 @@ Kamienie milowe: M1 szkielet (krok 6) ✅ · M2 model, szablony, prompty (11) �
 
 Archiwum zamkniętych faz: `dev_log/raport_wykonania_fazy_A-C.md` (kroki 1-14 z 13a, z wpisami kroków i stanem po kroku 13), `dev_log/raport_wykonania_fazy_D.md` (kroki 15-18, ze stanem po kroku 18).
 
-Stan po ostatnim kroku (krok 24): `python -m pytest tests/unit` → 388 passed, 2 skipped (test kontraktu czeka na projekty `uipath` i `nice`) · **logika pakietu (`python -m tests.logic_lines`) → 1819**; największe moduły: `agents/file_note.py` 259, `scanner.py` 144, `agents/planner.py` 135, `formats.py` 133, `technologies/python.py` 115, `llm.py` 109, `config.py` 101, `tools.py` 92, `run.py` 85, `output.py` 81, `graph.py` 69, `prompts.py` 69, `progress.py` 68, `technologies/base.py` 68, `generate.py` 59, `knowledge.py` 50, `context.py` 36, `chunks.py` 37, `note_check.py` 60, `model.py` 34, `state.py` 10 · cel całości ≤ ok. 2150; przekroczone budżety: `tools.py` (+2) i `run.py` (+5), zgoda użytkownika w kroku 20a
+Stan po ostatnim kroku (krok 25): `python -m pytest tests/unit` → 396 passed, 2 skipped (test kontraktu czeka na projekty `uipath` i `nice`) · **logika pakietu (`python -m tests.logic_lines`) → 1870**; największe moduły: `agents/file_note.py` 259, `scanner.py` 144, `agents/planner.py` 135, `formats.py` 133, `technologies/python.py` 115, `llm.py` 109, `config.py` 101, `tools.py` 92, `run.py` 85, `output.py` 81, `graph.py` 75, `prompts.py` 69, `progress.py` 68, `technologies/base.py` 68, `note_check.py` 60, `generate.py` 59, `knowledge.py` 50, `reports.py` 45, `chunks.py` 37, `context.py` 36, `model.py` 35, `state.py` 10 · cel całości ≤ ok. 2150 (zapasu prawie nie ma: prognoza na koniec ok. 2150); przekroczone budżety za zgodą użytkownika: `tools.py` 92/90, `run.py` 85/80 (krok 20a), `reports.py` 45/40 (krok 25); budżet `graph.py` podniesiony do 95; od kroku 25 obowiązuje reguła 10% (`plan.md`, sekcja 13, i `AGENTS.md`)
 
 ---
 
@@ -114,6 +114,17 @@ Wpisy faz otwartych dopisujemy poniżej.
 - **Rozmiar:** logika pakietu 1819; zmienione moduły: `file_note.py` 203 → 259 (budżet końcowy 300), `model.py` 34 → 35.
 - **Test użytkownika:** przebieg robota 03 - przegląd uwag recenzenta w logu i poprawionych notatek (wynik do oceny przez użytkownika).
 - Propozycja commita: „Krok 24: recenzja jednej rundy i poprawka w FileNote” (wykonany przez użytkownika).
+
+### Krok 25. Raporty zbiorcze - ✅
+- **Co zrobione:** `decodagents/reports.py`: `NoteReports(context, notes_lst)` z `run()` jako spisem treści (`_load_template` → `_collect_knowledge_gaps` → `_collect_review_remarks` → `_write_reports`), bez modelu. `braki_wiedzy.md`: z każdej notatki sekcja `Braki wiedzy` (wycięta przez `Template.cut_section`, stała `KNOWLEDGE_SECTION`), pominięta gdy pusta albo `Brak.`; `uwagi_recenzji.md`: uwagi z `NoteResult.remarks_text` ze statusem poprawki z `remarks_applied` - „Poprawka: naniesiona.” albo „Poprawka: nie naniesiona - notatka zostaje w wersji sprzed poprawki.”. Każdy blok to `## `ścieżka``, odsyłacz do notatki (`pliki/<ścieżka>.md`, względem `notatki/`) i treść; bloki w kolejności ścieżek; pliki bez notatki (błąd modelu, pominięte) nie wchodzą do raportów. Oba raporty powstają zawsze - bez pozycji mają zdanie o ich braku, żeby odsyłacz z indeksu nie prowadził donikąd; w logu linia `reports: braki wiedzy: N plików, uwagi recenzji: M plików (z K notatek)`.
+- **Graf:** nowy węzeł `reports` po `file_note` (`add_edge("file_note", "reports")`, potem `END`), zwraca `{}`; ruszy dopiero po wszystkich notatkach. Gdy robot nie ma plików do notatek, graf kończy się na `planner` i raportów nie ma (do uwzględnienia w kroku 30, gdzie `IndexWriter` przejmie zapis raportów).
+- **Szablon:** notka `STAŁA NAZWA` sekcji `Braki wiedzy` w `formaty/notatka.md` już wymieniała `NoteReports`; `formaty/index.md` opisuje `uwagi_recenzji.md` ze statusem poprawki; `test_formats.py` + stała `KNOWLEDGE_SECTION`.
+- **Przeniesione z v1 / od nowa:** od nowa (v1 miał agregaty i osobne pliki recenzji; v2 składa dwa raporty kodem z gotowych notatek).
+- **Testy:** `test_reports.py` (6: kolejność i odsyłacze, brak braków, plik bez notatki, status poprawki naniesiona/nie, brak uwag, linia w logu), `test_graph.py` (+1: raporty po wszystkich notatkach). `python -m pytest tests/unit` → 396 passed, 2 skipped. Mutacje (`Brak.` nie pomijane, status zawsze „naniesiona”, sortowanie po długości ścieżki, pliki bez notatki w raportach) - testy czerwone; mutacja sortowania przeżyła, dopóki pierwszy test nie dostał ścieżek, dla których kolejność wejścia różni się od alfabetycznej (poprawione).
+- **Rozmiar:** logika pakietu 1870; zmienione moduły: `reports.py` 45 (nowy, budżet 40: +5 - jedna klasa wczytuje szablon, zbiera dwa rodzaje pozycji i zapisuje dwa raporty; za zgodą użytkownika), `graph.py` 69 → 75 (budżet podniesiony do 95).
+- **Test użytkownika (robot 03, prawdziwy LangGraph):** przebieg 141,8 s, 20 wywołań modelu, tokeny 220 934/65 688, 11 plików (8 do notatek); węzeł `reports` ruszył po wszystkich notatkach (`reports: braki wiedzy: 5 plików, uwagi recenzji: 3 plików (z 8 notatek)`); `braki_wiedzy.md` wymienia OMNI (pusty plik wiedzy) i CRM, `uwagi_recenzji.md` ma 3 pliki, wszystkie z naniesioną poprawką (przypadek „nie naniesiona” sprawdzony tylko testami). Potwierdza też `Send` i `max_concurrency` na prawdziwym LangGraph (otwarte od kroku 21).
+- **Uwaga do kroku 26:** w „Brakach wiedzy” jest szum (ten sam brak w kilku plikach, w tym zgłoszony przez plik, który wiedzy nie potrzebował, np. `run.bat` i OMNI); kierunek od użytkownika: tylko wiedza, której ten plik naprawdę potrzebował.
+- Propozycja commita: „Krok 25: braki_wiedzy.md i uwagi_recenzji.md (NoteReports)”.
 
 ---
 
@@ -310,3 +321,12 @@ Wpisy faz otwartych dopisujemy poniżej.
 | 24 | Poprawka pliku bez kawałków: analityk z kodem; pliku po kawałkach: redaktor bez kodu | zawsze redaktor | zgoda (użytkownik, wariant 4A) |
 | 24 | Recenzja bez roli pliku i bez kontroli dodatkowych (szablon `recenzja.md` ma jedną sekcję `Uwagi`); uwagi czytane z sekcji `Uwagi` przez `Template.cut_section`, każda niepusta linia to uwaga (znak listy obcinany) | wymóg składni `- [sekcja] opis` w kontroli | tryb mieszany |
 | 24 | Prompt recenzenta bez wskazówek per plik, punktów frameworka i sąsiadów (v2 ich nie ma); dopisana reguła o `(wiedza: <plik>)` i „Braki wiedzy” | pełny prompt z v1 | tryb mieszany |
+| 25 | `NoteReports(context, notes_lst)`: raporty składa kod z gotowych notatek (sekcja `Braki wiedzy` przez `Template.cut_section` i uwagi z `NoteResult`), bez modelu; bloki po ścieżkach, z odsyłaczem do notatki względem `notatki/`; pliki bez notatki pominięte | osobne wywołanie modelu składające raporty; agregaty jak w v1 | tryb mieszany |
+| 25 | Oba raporty powstają zawsze (przy braku pozycji ze zdaniem o braku), bo odsyłacze z indeksu nie mogą prowadzić donikąd | pominięcie pliku, gdy brak pozycji | tryb mieszany |
+| 25 | Węzeł `reports` jest tymczasowo po `file_note` i zwraca `{}`; przy robocie bez plików do notatek nie rusza; w kroku 30 `IndexWriter` zastępuje ten węzeł | wołanie `NoteReports` w `DecodagentsRun`; węzeł już z `IndexWriter` | tryb mieszany |
+| 25 | Status poprawki w `uwagi_recenzji.md`: „Poprawka: naniesiona.” i „Poprawka: nie naniesiona - notatka zostaje w wersji sprzed poprawki.” (zwykły myślnik) | „poprawka nie naniesiona” w jednym zdaniu z uwagami | zgoda (użytkownik, punkt 3) |
+| 25 | `reports.py` 45 ponad budżet 40 | skracanie kosztem czytelności | zgoda (użytkownik, punkt 1) |
+| 25 | Budżet `graph.py` podniesiony z 70 do 95 (dojdą węzły `flows`, `examiner`, `index`) | utrzymanie 70 | zgoda (użytkownik, punkt 1) |
+| 25 | Przekroczenia `run.py` 85/80 i `tools.py` 92/90 (krok 20a) odnotowane jako zaakceptowane | - | zgoda (użytkownik, punkt 1) |
+| 25 | Nowa reguła rozmiaru (`plan.md`, sekcja 13, i `AGENTS.md`): moduł może przekroczyć budżet najwyżej o 10% bez pytania, jeśli logika pakietu mieści się w celu 2 150; większe przekroczenie albo przekroczenie celu wymaga zgody; w krokach 27-30 przed kodem wskazać, gdzie się oszczędza | każde przekroczenie za zgodą | zgoda (użytkownik, punkt 2) |
+| 25 | Szum w „Brakach wiedzy” oceniamy w kroku 26; kierunek: tylko wiedza, której ten plik naprawdę potrzebował | zmiana promptu od razu | zgoda (użytkownik, punkt 4) |

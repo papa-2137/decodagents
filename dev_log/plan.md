@@ -348,7 +348,7 @@ Zostają bez zmian: pytania kontrolne (egzaminator), recenzja jednej rundy, kont
 
 **Miara logiki:** linie pliku `.py`, które coś robią - bez pustych linii, komentarzy, docstringów i linii samej sygnatury (`self,`, pojedynczy parametr w linii, `)`, `):`, `) -> …:`). Liczy ją `python -m tests.logic_lines` (klasa `LogicCounter` z `run()`; wypisuje logikę na moduł i sumę). Po każdym kroku raport podaje: logikę pakietu razem i logikę zmienionych modułów.
 
-**Budżety logiki** (przekroczenie wymaga jednego zdania uzasadnienia w raporcie i zgody użytkownika):
+**Budżety logiki** (reguła przekroczeń pod tabelą):
 
 | Moduł | Budżet | | Moduł | Budżet |
 |---|---|---|---|---|
@@ -361,9 +361,11 @@ Zostają bez zmian: pytania kontrolne (egzaminator), recenzja jednej rundy, kont
 | `tools.py` | 90 | | `agents/index_writer.py` (bez modelu, ze składaniem pytań) | 120 |
 | `scanner.py` (z kolejnością czytania) | 150 | | `technologies/python.py` | 125 |
 | `run.py` | 80 | | `output.py`, `generate.py`, `prompts.py` | po 85 |
-| `knowledge.py` | 55 | | `graph.py`, `context.py`, `model.py`, `state.py` | 50 · 40 · 40 · 15 |
+| `knowledge.py` | 55 | | `graph.py`, `context.py`, `model.py`, `state.py` | 95 · 40 · 40 · 15 |
 
-**Cel całości: logika pakietu ≤ ok. 2 150 linii** (ok. 35% mniej niż v1, który tą samą miarą - `tests/logic_lines.py` - ma 3 334). Budżety modułów są górnymi granicami; wiąże cel całości. Wyjątek: `graph.py` - budżet 70 (węzły z `Send`). Odchudzenie zrobionych modułów i dostosowanie kroku 20: krok 20a (`plan_kroki.md`).
+**Reguła przekroczeń (od kroku 25, decyzja użytkownika):** moduł może przekroczyć swój budżet najwyżej o 10% bez pytania, jeśli logika pakietu mieści się w celu 2 150; raport podaje wtedy przekroczenie i jedno zdanie uzasadnienia. Większe przekroczenie albo przekroczenie celu całości wymaga zgody użytkownika. Zapasu na cel prawie nie ma (po kroku 25: 1 870, prognoza na koniec ok. 2 150), więc w krokach 27-30 przed pisaniem kodu inżynier wskazuje, gdzie oszczędza. Dotychczasowe przekroczenia za zgodą: `tools.py` 92/90, `run.py` 85/80 (krok 20a), `reports.py` 45/40 (krok 25).
+
+**Cel całości: logika pakietu ≤ ok. 2 150 linii** (ok. 35% mniej niż v1, który tą samą miarą - `tests/logic_lines.py` - ma 3 334). Budżety modułów są górnymi granicami; wiąże cel całości. Wyjątek: `graph.py` - budżet 95 (węzły z `Send`: `file_note`, `reports`, a dalej `flows`, `examiner`, `index`; decyzja użytkownika z 2026-12-09, wcześniej 70). Odchudzenie zrobionych modułów i dostosowanie kroku 20: krok 20a (`plan_kroki.md`).
 
 *Uwaga do liczb w tej sekcji: wartości „przed” (2 134, 2 356, ok. 4 120) policzono wcześniejszym skryptem architekta, który nie pomijał linii pojedynczego parametru; oficjalna miara to `tests/logic_lines.py` (według definicji powyżej).*
 
