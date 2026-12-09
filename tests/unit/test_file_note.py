@@ -9,6 +9,7 @@ import pytest
 import decodagents.agents.file_note as _file_note
 import decodagents.config as _config
 import decodagents.context as _context
+import decodagents.formats as _formats
 import decodagents.llm as _llm
 import decodagents.model as _model
 import decodagents.output as _output
@@ -702,3 +703,19 @@ def test_file_note_header_lines_match_repo_template() -> None:
     assert _file_note.FileNote.FILE_LINE_TEMPLATE in template_lines_lst
     assert _file_note.FileNote.ROLE_LINE_TEMPLATE in template_lines_lst
     assert _file_note.FileNote.GENERATED_LINE_TEMPLATE in template_lines_lst
+
+
+def test_gap_rule_in_analyst_prompt_and_template_limits_gaps_to_knowledge_the_file_needed() -> None:
+    """Reguła „Braki wiedzy” w prompcie analityka i komentarz sekcji w szablonie mówią, że pusty plik wiedzy o systemie, którego plik nie dotyka, nie jest brakiem (szum w raporcie braków)."""
+    # Prompt systemowy analityka i szablon notatki z repozytorium.
+    with open(os.path.join(REPO_DIR, "prompts", "analyst", "system.md"), encoding="utf-8") as prompt_file:
+        prompt_text = prompt_file.read()
+    template = _formats.Template(os.path.join(REPO_DIR, "formaty", "notatka.md"))
+    template.load()
+    template_text = template.for_prompt()
+
+    # Obie reguły: tylko wiedza potrzebna temu plikowi, jedna pozycja na plik wiedzy, aspekt nazwany tylko gdy plik wiedzy istnieje.
+    for rule_text in (prompt_text, template_text):
+        assert "nie dotyka, nie jest brakiem" in rule_text
+        assert "Jedna pozycja na plik wiedzy" in rule_text
+        assert "nazwij ten aspekt" in rule_text

@@ -68,7 +68,7 @@ Przykład:
 
 ## Braki wiedzy
 <!-- wymagane
-Czego nie znalazłeś w bazie wiedzy, a co było potrzebne do opisania tego pliku (np. opis systemu, frameworka albo dostępu). Każda pozycja to linia:
+Czego nie znalazłeś w bazie wiedzy, a co było potrzebne do opisania tego pliku (np. opis systemu, frameworka albo dostępu). Wpisuj tylko wiedzę, której ten plik sam potrzebował (system lub framework, z którym jego kod pracuje); pusty plik wiedzy o systemie, którego ten plik nie dotyka, nie jest brakiem. Jedna pozycja na plik wiedzy: gdy pliku brakuje albo jest pusty, wystarczy go wskazać; gdy istnieje, ale nie obejmuje użytego aspektu, nazwij ten aspekt. Każda pozycja to linia:
 - <czego brakuje> (szukane w: wiedza/<plik>)
 Gdy niczego nie brakowało, wpisz dokładnie: Brak.
 -->
