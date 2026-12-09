@@ -11,7 +11,7 @@
 | B - Model, szablony i prompty (7-11) | ✅ (archiwum) |
 | C - Formaty i wiedza (12-14, z 13a) | ✅ (archiwum) |
 | D - Skan i graf (15-18) | ✅ (archiwum) |
-| E - Notatki (19-26) | 🟡 (kroki 19-20a ✅; dalej krok 21) |
+| E - Notatki (19-26) | 🟡 (kroki 19-21 ✅; dalej krok 22) |
 | F - Pliki przekrojowe i index (27-31) | ⬜ |
 | G - Rozszerzalność i porządek (32-34) | ⬜ |
 | H - Wdrożenie i zamknięcie (35-37) | ⬜ |
@@ -20,7 +20,7 @@ Kamienie milowe: M1 szkielet (krok 6) ✅ · M2 model, szablony, prompty (11) �
 
 Archiwum zamkniętych faz: `dev_log/raport_wykonania_fazy_A-C.md` (kroki 1-14 z 13a, z wpisami kroków i stanem po kroku 13), `dev_log/raport_wykonania_fazy_D.md` (kroki 15-18, ze stanem po kroku 18).
 
-Stan po ostatnim kroku (krok 20a): `python -m pytest tests/unit` → 340 passed, 2 skipped (test kontraktu czeka na projekty `uipath` i `nice`) · **logika pakietu (`python -m tests.logic_lines`) → 1583** (przed odchudzeniem 2106; v1 ok. 3334 tą samą miarą); największe moduły: `agents/file_note.py` 149, `scanner.py` 144, `agents/planner.py` 135, `formats.py` 133, `technologies/python.py` 115, `llm.py` 109, `config.py` 101, `tools.py` 92, `run.py` 85, `output.py` 81, `prompts.py` 69, `progress.py` 68, `technologies/base.py` 68, `generate.py` 59, `knowledge.py` 50, `graph.py` 41, `context.py` 36, `model.py` 34, `state.py` 10 · cel całości ≤ ok. 2150; przekroczone budżety: `tools.py` (+2) i `run.py` (+5), uzasadnione we wpisie kroku 20a · linie fizyczne: kod 4631 (+ `main.py` 31), testy 6545 (jednostkowe 5758, w tym `test_formats.py` 870, `test_run.py` 410, `test_file_note.py` 382, `test_llm.py` 375, `test_technology_contract.py` 357, `test_planner.py` 347, `test_tools.py` 338)
+Stan po ostatnim kroku (krok 21): `python -m pytest tests/unit` → 344 passed, 2 skipped (test kontraktu czeka na projekty `uipath` i `nice`) · **logika pakietu (`python -m tests.logic_lines`) → 1611**; największe moduły: `agents/file_note.py` 149, `scanner.py` 144, `agents/planner.py` 135, `formats.py` 133, `technologies/python.py` 115, `llm.py` 109, `config.py` 101, `tools.py` 92, `run.py` 85, `output.py` 81, `graph.py` 69, `prompts.py` 69, `progress.py` 68, `technologies/base.py` 68, `generate.py` 59, `knowledge.py` 50, `context.py` 36, `model.py` 34, `state.py` 10 · cel całości ≤ ok. 2150; przekroczone budżety: `tools.py` (+2) i `run.py` (+5), zgoda użytkownika w kroku 20a
 
 ---
 
@@ -73,6 +73,16 @@ Wpisy faz otwartych dopisujemy poniżej.
 - **Rozmiar:** logika pakietu 2106 → **1583**. Zmienione moduły: `planner.py` 309 → 135, `config.py` 217 → 101, `formats.py` 181 → 133, `progress.py` 149 → 68, `llm.py` 124 → 109, `run.py` 119 → 85, `tools.py` 105 → 92, `base.py` 110 → 68, `scanner.py` 140 → 144, `file_note.py` 152 → 149, `model.py` 35 → 34, `graph.py` 41. Ponad budżetem: `tools.py` 92 przy 90 (+2: `_decode` ma dwie gałęzie kodowania z zachowaniem testów z v1) i `run.py` 85 przy 80 (+5: osobne zapisy parametrów i podsumowania, czytelniejsze niż jedna długa metoda); do zgody użytkownika.
 - **Test użytkownika:** polecenia w wiadomości (pytest, `logic_lines`, przebieg na robocie 03); wynik czeka.
 - Propozycja commita: „Krok 20a: odchudzenie - plan na robota, bez przekrojów i zużycia, prosty config”
+
+### Krok 21. Notatki wszystkich plików równolegle - ✅
+- **Co zrobione:** w `decodagents/graph.py` węzeł `file_note` uruchamiany przez `Send`: krawędź warunkowa po `planner` (`_send_file_notes`) zwraca jedno `Send` na plik z `reading_order_lst`, a każde uruchomienie węzła (`_file_note_node`) dostaje tylko swoje dane (plik, mapa, plan), tworzy `FileNote` i dopisuje `NoteResult` do `notes_lst` (reducer `operator.add` w `RunState` skleja wyniki równoległych węzłów). Graf: `START → scan → planner → file_note ×N → END`; robot bez plików do notatek kończy graf po `planner`.
+- **Limit równoległości:** `max_concurrency` z configu trafia do `invoke(..., config={"max_concurrency": N})` i ogranicza liczbę jednocześnie pracujących węzłów `file_note` (zamknięta sprawa z kroku 18).
+- **Awaria pliku (W15):** `_file_note_node` łapie `Exception` (nie `KeyboardInterrupt`): plik dostaje `NoteResult` z `error_text` `Typ: treść`, na ekranie i w logu jest jedna linia `BŁĄD` (traceback tylko w logu), a do `problems_lst` trafia `[analyst] <plik>: <błąd>`; pozostałe pliki idą dalej.
+- **Przeniesione z v1 / od nowa:** równoległość z v1 (pula wątków) zastąpiona `Send`; reszta od nowa.
+- **Testy:** `test_graph.py` (8 testów: notatka na plik w kolejności czytania i zapis w `notatki/pliki/`, awaria jednego pliku, limit równoległości 2 przy pomiarze jednoczesnych wywołań, robot bez plików do notatek); pomocnik `make_respond_function` rozpoznaje planistę po `<mapa_projektu>`, a analityka po `<kod plik="...">`; `test_run.py` na tym samym modelu (2 wywołania, notatka `main.py.md`). `python -m pytest tests/unit` → 344 passed, 2 skipped. Mutacje (wyjątki nie łapane, brak limitu w `invoke`) - testy czerwone. Zamiennik LangGraph poza repozytorium rozszerzony o `Send`, krawędzie warunkowe i `max_concurrency` (pula wątków).
+- **Rozmiar:** logika pakietu 1611; zmieniony moduł `graph.py` 41 → 69 (budżet 70).
+- **Test użytkownika:** polecenie `python main.py` na robocie 02 (komplet notatek w `notatki/pliki/`) - wynik do oceny przez użytkownika, w tym zachowanie prawdziwego LangGraph przy `Send` i krawędzi warunkowej, czego w piaskownicy nie da się sprawdzić.
+- Propozycja commita: „Krok 21: notatki wszystkich plików równolegle - file_note przez Send” (wykonany przez użytkownika).
 
 ---
 
@@ -253,3 +263,6 @@ Wpisy faz otwartych dopisujemy poniżej.
 | 20a | `graph.py` budżet 70 (plan.md, sekcja 13) | 50 | zgoda (użytkownik, punkt 5) |
 | 20a | Sprawdzenie profilu modelu w `tests/probe_llm.py` zamiast w `llm.py` (jedyne miejsce, gdzie nazwa profilu pochodzi z argumentu); `_find_profile` w `llm.py` indeksuje configu, bo `Config` już zna profile agentów | sprawdzenie w `llm.py` | tryb mieszany |
 | 20a | `tools.py` +2 i `run.py` +5 ponad budżet (uzasadnienie we wpisie kroku) | dalsze skracanie kosztem czytelności | do zgody użytkownika |
+| 21 | Dane węzła `file_note` to payload `Send` (słownik: `source_file`, `project_map`, `plan`), a nie cały stan; polecenia w kolejności czytania; po `file_note` krawędź prosto do `END` (węzeł spinający pojawi się, gdy będzie czego łączyć - przebiegi, krok 25) | węzeł `file_note` czytający stan i pętla w środku | tryb mieszany |
+| 21 | Awaria pliku: łapany `Exception`, `NoteResult` z `error_text` i wpis `[analyst] <plik>: <błąd>` w `problems_lst`; wyjątek systemowy (np. brak klucza) i tak wychodzi w planiście, więc nie powtarza się dla każdego pliku | łapanie w `FileNote`; przerwanie całego przebiegu przy pierwszej awarii | tryb mieszany |
+| 21 | Węzeł `file_note` nie mierzy etapu (`measure_stage`): `FileNote` pisze własną linię dla każdego pliku, a czas modeli jest w podsumowaniu; kolejność wyników w `notes_lst` jest zgodna z kolejnością `Send` w zamienniku LangGraph - w prawdziwym LangGraph do potwierdzenia przy pierwszym pełnym przebiegu, dalsze kroki nie polegają na niej | linia początku i końca dla każdego pliku | tryb mieszany |
