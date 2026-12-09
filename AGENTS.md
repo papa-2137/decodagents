@@ -4,7 +4,7 @@ Instrukcje dla modeli i asystentów AI, które piszą kod w tym repozytorium. Pr
 
 ## Projekt w skrócie
 
-**decodagents** to zespół agentów (LangGraph), który na podstawie kodu robota RPA (najpierw Python, później UiPath i NICE) tworzy **zestaw notatek w Markdown**. Przyszły model (np. w kilocode) odpowiada na pytania o robota **na podstawie samych notatek, bez kodu**. Wynik: `index.md`, `starting_prompt.md` i katalog `notatki/` (notatka na każdy plik robota, przebiegi, przekroje, pytania kontrolne, braki wiedzy, uwagi recenzji).
+**decodagents** to zespół agentów (LangGraph), który na podstawie kodu robota RPA (najpierw Python, później UiPath i NICE) tworzy **zestaw notatek w Markdown**. Przyszły model (np. w kilocode) odpowiada na pytania o robota **na podstawie samych notatek, bez kodu**. Wynik: `index.md`, `starting_prompt.md` i katalog `notatki/` (notatka na każdy plik robota, przebiegi, pytania kontrolne, braki wiedzy, uwagi recenzji).
 
 **To jest wersja 2, pisana od nowa** na gałęzi `v2`. Wersja 1.0 działa i leży obok, w `..\decodagents-v1` (git worktree tagu `v1.0`) - **tylko do odczytu, nigdy jej nie zmieniaj**. Logikę z v1 wolno przenieść **wyłącznie po przepisaniu** na zasady z tego pliku; tabela „co skąd” jest w `dev_log/plan.md`, sekcja 9. Dziennik v1 jest w `dev_log/v1/`.
 
@@ -153,6 +153,13 @@ class FileNote:
 6. **Każdy krok z logiką dodaje lub zmienia testy w tym samym kroku**; cały `python -m pytest tests/unit` przechodzi po każdym kroku.
 7. **Cel orientacyjny: testy nie większe niż kod.** W raporcie po kamieniach milowych podajemy liczbę linii pakietu i testów.
 
+## Rozmiar kodu
+
+1. **Liczy się logika** - linie, które coś robią (bez pustych linii, komentarzy, docstringów i linii samej sygnatury). Miara: `python -m tests.logic_lines`.
+2. **Każdy moduł ma budżet logiki** (`dev_log/plan.md`, sekcja 13). Przekroczenie wymaga jednego zdania uzasadnienia w raporcie i zgody użytkownika.
+3. **Po każdym kroku** raport podaje logikę pakietu razem i logikę zmienionych modułów. Cel całości: ok. 2 450 linii logiki.
+4. Zanim dodasz kod, sprawdź, czy tej samej rzeczy nie da się osiągnąć instrukcją w szablonie albo prompcie - tańszy jest zawsze tekst dla modelu niż logika w kodzie.
+
 ## Nie proponuj bez wyraźnej prośby
 
 - Rezygnacji z LangGraph; podgrafów, pętli ReAct, tool callingu.
@@ -168,3 +175,4 @@ class FileNote:
 - Zmian w mechanizmie kawałków względem v1 (poza przepisaniem na klasy) - działał dobrze.
 - Implementacji UiPath i NICE (puste klasy z kontraktem).
 - Instalowania bibliotek „na zapas”.
+- Funkcjonalności usuniętych przy odchudzeniu (`plan.md`, sekcja 13): przekrojów i agregatów w żadnej postaci, przeglądu w indeksie pisanego przez model, planu na plik (wskazówki, wiedza i kolejność od modelu), tabeli zużycia `zuzycie.md`, walidacji typów i nieznanych kluczy configu, kontroli kolejności sekcji.

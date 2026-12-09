@@ -6,13 +6,15 @@ Każdy krok: **Funkcja** (co i po co), **Robimy**, **Sprawdzamy**. Krok **`[zgod
 
 **Każdy krok kończy się zielonym `python -m pytest tests/unit`.** Krok z logiką dodaje albo zmienia testy w tym samym kroku: jeden plik testów na moduł, kilka funkcji testowych, testujemy zachowanie `run()` (i metod publicznych klas usługowych). „Przenieś” = zachowanie z v1 (`..\decodagents-v1`), kod i testy przepisane na zasady v2 (`plan.md`, sekcja 9).
 
+**Odchudzenie (2026-12-09):** po kroku 20 wykonujemy krok 20a (`plan.md`, sekcja 13). Kroki 21-37 poniżej są już dostosowane; krok 28 jest usunięty. Każdy krok podaje w raporcie logikę pakietu (`python -m tests.logic_lines`) i mieści się w budżetach z sekcji 13.
+
 Roboty testowe (`C:\Users\jankiwoj_box\Documents\projects\claude\tests\`): **01k** = `01_rpa_challange_roboforge_kopia`, **02** = `02_robot_bez_frameworku`, **03** = `03_robot_transakcje`. Wzorce v1: `tests\wzorce_v1\01k`, `\02`, `\03`. Oryginał robota 01 i `..\decodagents-v1` - tylko do odczytu.
 
 ---
 
 Kamienie milowe: **M1** szkielet programu (krok 6) · **M2** model, szablony i prompty (11) · **M3** formaty i wiedza (14) · **M4** skan robotów w grafie (18) · **M5** notatki zaakceptowane (26) · **M6** komplet wyników i porównanie z v1 (31) · **M7** rozszerzalność i rozmiar kodu (34) · **M8** wdrożenie, dokumentacja, zamknięcie (37).
 
-Fazy: A Fundament (1-6) · B Model, szablony i prompty (7-11) · C Formaty i wiedza (12-14) · D Skan i graf (15-18) · E Notatki (19-26) · F Pliki przekrojowe i index (27-31) · G Rozszerzalność i porządek (32-34) · H Wdrożenie i zamknięcie (35-37).
+Fazy: A Fundament (1-6) · B Model, szablony i prompty (7-11) · C Formaty i wiedza (12-14) · D Skan i graf (15-18) · E Notatki (19-26) · F Przebiegi, pytania i index (27-31) · G Rozszerzalność i porządek (32-34) · H Wdrożenie i zamknięcie (35-37).
 
 ---
 
@@ -126,6 +128,22 @@ Fazy: A Fundament (1-6) · B Model, szablony i prompty (7-11) · C Formaty i wie
 - **Robimy:** `prompts/analyst/` (szablon notatki, kod z numerami linii po maskowaniu, jednostki z zakresami, rola pliku, podsumowanie i wskazówka z planu, framework z planu, wiedza przypisana plikowi, zasady: tylko fakty z kodu i wiedzy, źródło faktów z wiedzy, braki wiedzy w sekcji „Braki wiedzy”); `agents/file_note.py` - `FileNote` z metodami `_read_code`, `_select_knowledge`, `_write_note` (na razie bez kawałków), `_save_note` (nagłówek od kodu, „Brak.” w pustych sekcjach opcjonalnych, zapis `notatki/pliki/<ścieżka>.md`) i `NoteResult`; recenzja i kontrola linii jako puste miejsca w `run()` do kroków 23-24 (bez kodu na zapas - tylko kolejność w `run()` opisana w raporcie); testy na udawanym modelu (prompt zawiera tylko wiedzę przypisaną plikowi, nagłówek od kodu, „Brak.”).
 - **Sprawdzamy:** `python -m pytest tests/unit`; wywołanie dla `raport.py` robota 02 (polecenie w raporcie) - porównanie z notatką wzorcową i z wzorcem v1 (`wzorce_v1\02\notatki\raport.py.md`).
 
+**Krok 20a. Odchudzenie** `[zgoda]`
+- **Funkcja:** logika v2 wyraźnie mniejsza niż w v1, zanim powstaną kolejne moduły - decyzje O1-O7 z `plan.md`, sekcja 13. Działanie programu poza usuniętymi funkcjonalnościami się nie zmienia.
+- **Robimy:**
+  1. `tests/logic_lines.py` - klasa `LogicCounter` z `run()` (miara z sekcji 13: logika na moduł i suma); wynik przed zmianami do raportu.
+  2. **O1 - plan na robota:** `formaty/plan.md` (Podsumowanie, Framework, Wiedza; notatki `dev:` i stałe nazwy), `prompts/planner/`, `Planner` i `PlanCheck` (tylko linie `Framework` i `Wiedza`, ścieżki istnieją w `wiedza/`; tolerancja i zatrzymanie przy braku planu bez zmian), `Plan` (podsumowanie, framework, plik wiedzy frameworka, pliki wiedzy robota, tekst planu); `ProjectScanner` liczy kolejność czytania (punkty wejścia, potem pozostałe pliki z notatką według ścieżki) do `ProjectMap`; `FileNote._select_knowledge` - `wiedza/index.md` + pliki wiedzy robota; `prompts/analyst/` - bez wskazówki na plik, z zasadą „opisuj tylko to, czego dotyka ten plik”.
+  3. **O2 - bez przekrojów:** usunięcie `formaty/przekroje.md`, `analysis.cross_input_chars` (config, `Config`, testy), wpisów w `formaty/README.md`; agenci `cross_writer`, `cross_merger` znikają z `llm.agents`.
+  4. **O3 - bez `zuzycie.md`:** `RunLog` bez tabeli zużycia; linia na wywołanie w `run_log.txt` i suma tokenów i czasu do podsumowania; `ModelClient` dostosowany.
+  5. **O4 - prosta walidacja configu:** zostają sprawdzenia z `plan.md`, sekcja 13 (O4); bez sprawdzania typów każdego klucza i nieznanych kluczy.
+  6. **O5 - indeks bez modelu:** usunięcie `formaty/przeglad_indeksu.md`; `formaty/index.md` z sekcją „O projekcie” (podsumowanie planu, wstawia kod) zamiast „Przeglądu”; agent `index_writer` znika z `llm.agents`.
+  7. **O6:** `Template.check_headings` bez kontroli kolejności i sekcji spoza szablonu.
+  8. **O7:** krótkie podsumowanie przebiegu w `run.py`.
+  9. **Budżety:** zrobione moduły w budżetach z sekcji 13 (szczególnie `planner.py` ≤ 150, `config.py` ≤ 150, `progress.py` ≤ 110, `llm.py` ≤ 110, `base.py` ≤ 70 - z zachowaniem `TechnologyLoader.create(name)` z kroku 20, `tools.py` ≤ 90, `formats.py` ≤ 180, `run.py` ≤ 80, `file_note.py` - obecny zakres w budżecie z zapasem na kroki 22-24).
+  10. Testy dostosowane do zmian (łącznie z testem stałych nazw sekcji); `formaty/README.md` - tabela „co wymaga zmiany kodu” bez usuniętych sekcji.
+  Propozycja do zgody: lista konkretnych cięć w każdym module (co znika, ile linii logiki) - przed kodem.
+- **Sprawdzamy:** `python -m pytest tests/unit`; `python -m tests.logic_lines` - przed i po, każdy zmieniony moduł w budżecie; `python main.py` na robocie 03 - `_robocze\plan.md` w nowym formacie (framework roboforge, wiedza robota), podsumowanie krótkie, brak `zuzycie.md`; jednorazowe polecenie z kroku 20 dla `raport.py` robota 02 nadal działa.
+
 **Krok 21. Notatki wszystkich plików równolegle**
 - **Funkcja:** wszystkie pliki w jednym przebiegu; awaria jednego pliku nie przerywa całości (W15).
 - **Robimy:** węzeł `file_note` przez `Send` (jeden obiekt `FileNote` na plik z rolą kod, konfiguracja, uruchamiający; bez sekretów i pustych plików), limit `llm.max_concurrency`; wyjątek pliku → `NoteResult` z błędem i wpis w logu; reducer `notes`; wyjaśnienie `Send` i reducera użytkownikowi; testy grafu (3 pliki, jeden rzuca wyjątek).
@@ -160,27 +178,24 @@ Fazy: A Fundament (1-6) · B Model, szablony i prompty (7-11) · C Formaty i wie
 
 **Krok 27. Przebiegi: `FlowWriter`** `[zgoda]`
 - **Funkcja:** opis przebiegu frameworka i transakcji albo całego uruchomienia robota bez frameworka (W7).
-- **Robimy:** `prompts/flow_writer/` - jeden prompt z rodzajem przebiegu (`frameworku`, `transakcji`, `bez_frameworka`) i odpowiednim szablonem; wejście: fragmenty notatek (Cel, Czynności, Błędy i wyjątki, Systemy i dostępy) w kolejności czytania, plik wiedzy frameworka z planu, `wiedza/index.md`; `agents/flow_writer.py` - `FlowWriter(context, plan, notes)`: `run()`: `_collect_fragments` → `_choose_flows` (framework z planu → dwa przebiegi; „brak” → `przebieg.md`) → `_write_flows` (`Generation`, kontrola nagłówków) → `_save_flows`; błąd jednego przebiegu nie blokuje drugiego (wpis w logu); węzeł `flows`; testy na udawanym modelu.
+- **Robimy:** `prompts/flow_writer/` - jeden prompt z rodzajem przebiegu (`frameworku`, `transakcji`, `bez_frameworka`) i odpowiednim szablonem; wejście: fragmenty notatek według linii `źródła z notatek` w szablonie przebiegu (domyślnie Cel, Czynności, Błędy i wyjątki, Systemy i dostępy), w kolejności czytania ze skanera, plik wiedzy frameworka z planu, `wiedza/index.md`; `agents/flow_writer.py` - `FlowWriter(context, plan, notes)`: `run()`: `_collect_fragments` → `_choose_flows` (framework z planu → dwa przebiegi; „brak” → `przebieg.md`) → `_write_flows` (`Generation`, kontrola nagłówków) → `_save_flows`; błąd jednego przebiegu nie blokuje drugiego (wpis w logu); węzeł `flows`; testy na udawanym modelu.
 - **Sprawdzamy:** `python -m pytest tests/unit`; przebiegi robotów 01k, 03 (dwa pliki) i 02 (`przebieg.md`) - użytkownik ocenia, porównuje z wzorcami v1.
 
-**Krok 28. Przekroje: `CrossSectionWriter`** `[zgoda]`
-- **Funkcja:** dane, błędy, ustawienia, systemy i terminy przekrojowo, napisane przez model (W8, U2, C2).
-- **Robimy:** `prompts/cross_writer/` i `prompts/cross_merger/`; `agents/cross_writer.py` - `CrossSectionWriter(context, plan, notes)`: `run()`: `_collect_sections` (Cel, Dane, Błędy i wyjątki, Ustawienia, Systemy i dostępy, Terminy) → `_split_groups` (suma ≤ `analysis.cross_input_chars` → jedna grupa; więcej → grupy w kolejności czytania pod limit) → `_write_parts` → `_merge_parts` (tylko przy kilku grupach) → `_save`; węzeł `cross_sections`; testy (jedna grupa, kilka grup ze scaleniem - przy małym limicie w teście).
-- **Sprawdzamy:** `python -m pytest tests/unit`; przebieg robota 03 - użytkownik ocenia `przekroje.md` (łańcuch danych, błędy biznesowe i techniczne) i porównuje z agregatami `wzorce_v1\03`.
+**Krok 28. *(usunięty - odchudzenie O2: bez `przekroje.md`)***
 
 **Krok 29. Pytania kontrolne: `Examiner`**
 - **Funkcja:** pytania z kodu z miejscem odpowiedzi - człowiek sprawdza w kilocode, czy wiedza w notatkach wystarcza (W9).
 - **Robimy:** przenieś z v1 `agents/examiner.py` i prompt: `Examiner(context, file, plan)` - 3 pytania z kodu pliku (bez notatki), kontrola miejsc (`Gdzie w kodzie: plik:linia` w badanym pliku i jego liniach) jako kontrola dodatkowa `Generation`; węzeł `examiner` przez `Send` (pliki z notatką), reducer `questions`; profil `small`; testy (kontrola miejsc `parametrize`, poprawka po złej linii, błąd modelu → brak części i wpis w logu).
 - **Sprawdzamy:** `python -m pytest tests/unit`.
 
-**Krok 30. `index.md`: `IndexWriter`** `[zgoda]`
-- **Funkcja:** punkt wyjścia zestawu - przegląd i mapa wszystkich wyników (W10).
-- **Robimy:** `prompts/index_writer/` (wejście: podsumowanie planu, przebiegi, przekroje; wynik: sekcja Przegląd z odsyłaczami do notatek); `agents/index_writer.py` - `IndexWriter(context, project_map, plan, notes, questions)`: `run()`: `_write_questions` (części egzaminatorów w kolejności czytania → `notatki/pytania_kontrolne.md`) → `_write_reports` (`NoteReports`) → `_write_overview` (`Generation`; kontrola dodatkowa: odsyłacze do istniejących notatek) → `_build_index` (nagłówek, Jak czytać - stały tekst z szablonu, Kolejność czytania, Spis notatek z pierwszym zdaniem „Celu”, Pliki wyników, Drzewo plików z rolami, Pokrycie) → `_save`; węzeł `index` (zastępuje tymczasowe wołanie `NoteReports` z kroku 25); testy.
+**Krok 30. `index.md`: `IndexWriter`**
+- **Funkcja:** punkt wyjścia zestawu - mapa wszystkich wyników, bez wywołania modelu (W10, O5).
+- **Robimy:** `agents/index_writer.py` - `IndexWriter(context, project_map, plan, notes, questions)`: `run()`: `_write_questions` (części egzaminatorów w kolejności czytania ze skanera → `notatki/pytania_kontrolne.md`) → `_write_reports` (`NoteReports`) → `_build_index` (nagłówek, O projekcie - podsumowanie planu, Jak czytać i Pliki wyników - stały tekst z szablonu, Kolejność czytania, Spis notatek z pierwszym zdaniem „Celu”, Drzewo plików z rolami, Pokrycie) → `_save`; węzeł `index` (zastępuje tymczasowe wołanie `NoteReports` z kroku 25); budżet logiki 120; testy.
 - **Sprawdzamy:** `python -m pytest tests/unit`; przebieg robota 03 - na górze `decodagents_notes` tylko `index.md`, `starting_prompt.md`, `notatki/`; użytkownik czyta `index.md`.
 
 **Krok 31. Pełny przebieg i porównanie z v1** `[zgoda]`
 - **Funkcja:** komplet wyników v2 oceniony względem działającej wersji v1.
-- **Robimy:** pełne przebiegi robotów 01k, 02, 03; zestawienie w raporcie (dla każdego robota): czas, tokeny i liczba wywołań v1 (z `wzorce_v1\...\_robocze\zuzycie.md`) i v2; porównanie treści (notatki, przebiegi, przekroje vs agregaty, pytania, index); lista różnic z oceną (zamierzone / do poprawy); instrukcja testu w kilocode: otworzyć sam `decodagents_notes` robota 03, wkleić `starting_prompt.md`, zadać pytania z `pytania_kontrolne.md` i kilka przekrojowych; poprawki - jako kroki 31a, 31b… po decyzji użytkownika.
+- **Robimy:** pełne przebiegi robotów 01k, 02, 03; zestawienie w raporcie (dla każdego robota): czas, tokeny i liczba wywołań v1 (z `wzorce_v1\...\_robocze\zuzycie.md`) i v2 (z podsumowania przebiegu i `run_log.txt`); porównanie treści (notatki, przebiegi, pytania, index; agregaty v1 nie mają odpowiednika - przekroje liczy przyszły model); lista różnic z oceną (zamierzone / do poprawy); instrukcja testu w kilocode: otworzyć sam `decodagents_notes` robota 03, wkleić `starting_prompt.md`, zadać pytania z `pytania_kontrolne.md` i kilka przekrojowych; poprawki - jako kroki 31a, 31b… po decyzji użytkownika.
 - **Sprawdzamy:** użytkownik wykonuje test w kilocode i akceptuje wyniki. ✅ **M6**
 
 ### Faza G - Rozszerzalność i porządek
@@ -197,7 +212,7 @@ Fazy: A Fundament (1-6) · B Model, szablony i prompty (7-11) · C Formaty i wie
 
 **Krok 34. Przebieg kontrolny i rozmiar kodu**
 - **Funkcja:** znany koszt, czas i rozmiar przed użyciem na docelowym komputerze.
-- **Robimy:** pełne przebiegi robotów 01k, 02, 03; dobór `max_concurrency` i profili; zestawienie w raporcie: linie pakietu (cel ok. 3 000-3 500), linie testów (cel: nie więcej niż kod), liczba węzłów grafu, klas wymiany, szablonów; porównanie z v1 (6 834 / 6 244 linii, 16 węzłów, 27 klas danych, 17 szablonów); propozycje uproszczeń, jeśli cel przekroczony (zmiany = zgoda).
+- **Robimy:** pełne przebiegi robotów 01k, 02, 03; dobór `max_concurrency` i profili; zestawienie w raporcie: logika pakietu (`python -m tests.logic_lines`; cel ≤ ok. 2 450, budżety z `plan.md` sekcja 13), linie testów (cel: nie więcej niż kod), liczba węzłów grafu, klas wymiany, szablonów; porównanie z v1 (logika ok. 4 120, 6 834 / 6 244 linii, 16 węzłów, 27 klas danych, 17 szablonów); propozycje uproszczeń, jeśli cel przekroczony (zmiany = zgoda).
 - **Sprawdzamy:** wszystkie przebiegi bez błędów; użytkownik akceptuje. ✅ **M7**
 
 ### Faza H - Wdrożenie i zamknięcie
