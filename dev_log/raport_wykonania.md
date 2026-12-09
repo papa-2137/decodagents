@@ -12,7 +12,7 @@
 | C - Formaty i wiedza (12-14, z 13a) | ✅ (archiwum) |
 | D - Skan i graf (15-18) | ✅ (archiwum) |
 | E - Notatki (19-26) | ✅ (archiwum) |
-| F - Przebiegi, pytania i index (27-31) | 🟡 (krok 27) |
+| F - Przebiegi, pytania i index (27-31) | 🟡 (krok 29) |
 | G - Rozszerzalność i porządek (32-34) | ⬜ |
 | H - Wdrożenie i zamknięcie (35-37) | ⬜ |
 
@@ -20,7 +20,7 @@ Kamienie milowe: M1 szkielet (krok 6) ✅ · M2 model, szablony, prompty (11) �
 
 Archiwum zamkniętych faz: `dev_log/raport_wykonania_fazy_A-C.md` (kroki 1-14 z 13a, z wpisami kroków i stanem po kroku 13), `dev_log/raport_wykonania_fazy_D.md` (kroki 15-18, ze stanem po kroku 18), `dev_log/raport_wykonania_fazy_E.md` (kroki 19-26, ze stanem po kroku 26).
 
-Stan po ostatnim kroku (krok 27): `python -m pytest tests/unit` → 412 passed, 2 skipped (test kontraktu czeka na projekty `uipath` i `nice`) · **logika pakietu (`python -m tests.logic_lines`) → 1973**; największe moduły: `agents/file_note.py` 259, `scanner.py` 144, `formats.py` 141, `agents/planner.py` 135, `technologies/python.py` 115, `llm.py` 109, `config.py` 101, `agents/flow_writer.py` 86, `tools.py` 92, `run.py` 85, `graph.py` 84, `output.py` 81, `prompts.py` 69, `progress.py` 68, `technologies/base.py` 68, `note_check.py` 60, `generate.py` 59, `knowledge.py` 50, `reports.py` 45, `chunks.py` 37, `context.py` 36, `model.py` 35, `state.py` 10 · cel całości ≤ ok. 2150 (do wydania zostaje ok. 177 na `Examiner` 60, `IndexWriter` 120 i węzły grafu); przekroczone budżety: `tools.py` 92/90, `run.py` 85/80 (krok 20a), `reports.py` 45/40 (krok 25) - za zgodą użytkownika; `flow_writer.py` 86/80 (+7,5%, reguła 10%); budżet `graph.py` 95
+Stan po ostatnim kroku (krok 29): `python -m pytest tests/unit` → 429 passed, 2 skipped (test kontraktu czeka na projekty `uipath` i `nice`) · **logika pakietu (`python -m tests.logic_lines`) → 2053**; największe moduły: `agents/file_note.py` 253, `scanner.py` 144, `formats.py` 141, `agents/planner.py` 135, `technologies/python.py` 115, `llm.py` 109, `config.py` 101, `graph.py` 99, `tools.py` 92, `agents/flow_writer.py` 86, `run.py` 85, `output.py` 81, `technologies/base.py` 74, `prompts.py` 69, `progress.py` 68, `agents/examiner.py` 65, `note_check.py` 60, `generate.py` 59, `knowledge.py` 50, `reports.py` 45, `chunks.py` 37, `context.py` 36, `model.py` 35, `state.py` 10 · cel całości ≤ ok. 2150 (do wydania zostaje ok. 97 na `IndexWriter` i jego węzeł grafu - budżet `IndexWriter` 120 go przekracza, oszczędności przed krokiem 30); przekroczone budżety: `tools.py` 92/90, `run.py` 85/80 (krok 20a), `reports.py` 45/40 (krok 25) - za zgodą użytkownika; `flow_writer.py` 86/80 (+7,5%), `examiner.py` 65/60 (+8%), `graph.py` 99/95 (+4%), `technologies/base.py` 74/70 (+5,7%) - reguła 10%. Do ostatniego testu (krok 31) wszyscy agenci w `config.yaml` mają profil `small` (oszczędność tokenów); przed porównaniem z v1 przywrócić `medium` (poza `examiner`).
 ---
 
 ## Kroki
@@ -50,6 +50,17 @@ Wpisy faz otwartych dopisujemy poniżej.
 - **Testy:** `test_flow_writer.py` (6: dwa przebiegi z nagłówkiem i wiedzą, jeden bez frameworka, wycinki w kolejności czytania i bez sekcji spoza źródeł, brak notatek, awaria pierwszego przebiegu, usterki formy zapisane z przebiegiem; 5 mutacji zabitych), `test_formats.py` (+`read_sources` i źródła szablonów z repozytorium istnieją w notatce), `test_graph.py` (+2: kolejność `file_note` → `flows` → `reports`, awaria przebiegu nie psuje reszty; pomocnik `make_flow_text`), `test_run.py` (4 wywołania modelu, `przebieg.md`). Wynik: 412 passed, 2 skipped.
 - **Test użytkownika:** przebiegi robotów 01k, 03 (dwa pliki) i 02 (`przebieg.md`); ocena i porównanie z wzorcami v1 - wynik do oceny przez użytkownika.
 - Propozycja commita: „Krok 27: przebiegi (FlowWriter)”.
+
+### Krok 29. Pytania kontrolne: `Examiner` - ✅
+- **Co zrobione:** `agents/examiner.py`: `Examiner(context, project_map, source_file)` z `run()` → `_load_template` (`formaty/pytania_kontrolne.md`) → `_read_code` (`TechnologyLoader.read_code`, kod z numerami linii i zamaskowanymi sekretami) → `_generate` (`Generation`, kontrola dodatkowa `QuestionCheck`). Zwraca sekcję `Pytania` w formie szablonu albo pusty tekst; własne błędy (model, odczyt) łapie sam: linia w logu i wpis `[examiner] <plik>: ...` w `problems_lst`.
+- **`QuestionCheck`:** dokładnie trzy pytania (`QUESTIONS_COUNT = 3`), pod każdym jedna linia ``Gdzie w kodzie: `<plik>`:<linia>``; plik musi być badanym plikiem, linia w zakresie 1..liczba linii pliku. Zła linia wraca do modelu jako usterka formy (poprawka przez `Generation`); usterki, które zostały po poprawkach, idą do `problems_lst` razem z pytaniami.
+- **Prompt:** `prompts/examiner/system.md`, `user.md` (z v1, zawężone do trzech pytań i jednej linii miejsca); wejście: plik, rola, robot, kod z numerami linii, szablon; bez notatek i wiedzy (pytania wynikają z kodu).
+- **Węzeł `examiner`:** po `flows` jedno `Send` na plik z notatką (tekst niepusty), reducer `questions_lst` (pary ścieżka, pytania), potem `reports` (graf: `scan → planner → file_note×N → flows → examiner×N → reports`). Plik `notatki/pytania_kontrolne.md` składa `IndexWriter` (krok 30); w kroku 29 pytania są tylko w stanie grafu.
+- **Wspólny odczyt kodu:** `TechnologyLoader.read_code(technology_name, relative_path)`; używa go też `FileNote` (`_load_code_text`).
+- **Rozmiar:** logika pakietu 2053; `examiner.py` 65 (budżet 60, +8%, reguła 10%: kontrola miejsc i izolacja błędów w klasie, węzeł grafu cienki), `graph.py` 84 → 99 (budżet 95, +4%), `technologies/base.py` 68 → 74 (budżet 70, +5,7%).
+- **Testy:** `test_examiner.py` (13: kontrola miejsc `parametrize` - poprawne, ostatnia linia, dwa i cztery pytania, inny plik, linia 0, linia za plikiem; brak miejsca; prompt z zamaskowanym kodem bez notatek; poprawka po złej linii; usterki zwracane z pytaniami; awaria modelu; nieczytelny plik; 3 mutacje zabite), `test_graph.py` (+2: pary w `questions_lst` bez pliku z błędem notatki, awaria egzaminatora nie psuje reszty), `test_formats.py` (+`QuestionCheck.QUESTIONS_SECTION` w szablonie), `test_technology_contract.py` (+`read_code`), `test_run.py` (5 wywołań modelu). Pomocniki testów `FileNote` i planisty podstawiają udawany model pod oba profile (`medium`, `small`), żeby testy nie zależały od przypisania agentów w configu. Wynik: 429 passed, 2 skipped.
+- **Test użytkownika:** przebieg robota 03 na profilu `small` bez wpisów `[examiner]`; treść pytań do oceny po kroku 30 (`pytania_kontrolne.md`).
+- Propozycja commita: „Krok 29: pytania kontrolne (Examiner)”.
 
 ---
 
