@@ -11,7 +11,7 @@
 | B - Model, szablony i prompty (7-11) | ✅ (archiwum) |
 | C - Formaty i wiedza (12-14, z 13a) | ✅ (archiwum) |
 | D - Skan i graf (15-18) | ✅ (archiwum) |
-| E - Notatki (19-26) | 🟡 (kroki 19-21 ✅; dalej krok 22) |
+| E - Notatki (19-26) | 🟡 (kroki 19-22 ✅; dalej krok 23) |
 | F - Pliki przekrojowe i index (27-31) | ⬜ |
 | G - Rozszerzalność i porządek (32-34) | ⬜ |
 | H - Wdrożenie i zamknięcie (35-37) | ⬜ |
@@ -20,7 +20,7 @@ Kamienie milowe: M1 szkielet (krok 6) ✅ · M2 model, szablony, prompty (11) �
 
 Archiwum zamkniętych faz: `dev_log/raport_wykonania_fazy_A-C.md` (kroki 1-14 z 13a, z wpisami kroków i stanem po kroku 13), `dev_log/raport_wykonania_fazy_D.md` (kroki 15-18, ze stanem po kroku 18).
 
-Stan po ostatnim kroku (krok 21): `python -m pytest tests/unit` → 344 passed, 2 skipped (test kontraktu czeka na projekty `uipath` i `nice`) · **logika pakietu (`python -m tests.logic_lines`) → 1611**; największe moduły: `agents/file_note.py` 149, `scanner.py` 144, `agents/planner.py` 135, `formats.py` 133, `technologies/python.py` 115, `llm.py` 109, `config.py` 101, `tools.py` 92, `run.py` 85, `output.py` 81, `graph.py` 69, `prompts.py` 69, `progress.py` 68, `technologies/base.py` 68, `generate.py` 59, `knowledge.py` 50, `context.py` 36, `model.py` 34, `state.py` 10 · cel całości ≤ ok. 2150; przekroczone budżety: `tools.py` (+2) i `run.py` (+5), zgoda użytkownika w kroku 20a
+Stan po ostatnim kroku (krok 22): `python -m pytest tests/unit` → 360 passed, 2 skipped (test kontraktu czeka na projekty `uipath` i `nice`) · **logika pakietu (`python -m tests.logic_lines`) → 1699**; największe moduły: `agents/file_note.py` 200, `scanner.py` 144, `agents/planner.py` 135, `formats.py` 133, `technologies/python.py` 115, `llm.py` 109, `config.py` 101, `tools.py` 92, `run.py` 85, `output.py` 81, `graph.py` 69, `prompts.py` 69, `progress.py` 68, `technologies/base.py` 68, `generate.py` 59, `knowledge.py` 50, `context.py` 36, `chunks.py` 37, `model.py` 34, `state.py` 10 · cel całości ≤ ok. 2150; przekroczone budżety: `tools.py` (+2) i `run.py` (+5), zgoda użytkownika w kroku 20a
 
 ---
 
@@ -83,6 +83,16 @@ Wpisy faz otwartych dopisujemy poniżej.
 - **Rozmiar:** logika pakietu 1611; zmieniony moduł `graph.py` 41 → 69 (budżet 70).
 - **Test użytkownika:** polecenie `python main.py` na robocie 02 (komplet notatek w `notatki/pliki/`) - wynik do oceny przez użytkownika, w tym zachowanie prawdziwego LangGraph przy `Send` i krawędzi warunkowej, czego w piaskownicy nie da się sprawdzić.
 - Propozycja commita: „Krok 21: notatki wszystkich plików równolegle - file_note przez Send” (wykonany przez użytkownika).
+
+### Krok 22. Długie pliki po kawałkach - ✅
+- **Co zrobione:** `decodagents/chunks.py`: `CodeChunks(units_lst, total_lines, chunk_lines)` z `run()` zwraca zakresy `(od, do)`; cięcie po granicach jednostek (nie krócej niż pół kawałka), bez granicy w zasięgu - w środku z zakładką 5 linii; zachowanie z v1 bez zmian. W `FileNote._write_note` kod jest dzielony po liniach; plik w jednym kawałku idzie jednym wywołaniem analityka, dłuższy: `_write_chunk_notes` (kawałek po kawałku, kod z numerami bezwzględnymi, jednostki zachodzące na kawałek, cel, czynności i błędy poprzednich kawałków w `<notatka_kawalka>`) i `_edit_chunk_notes` (redaktor składa notatki kawałków; nie widzi kodu). Wspólne wywołanie modelu to `_generate` (jedno miejsce na kontrole dodatkowe w kroku 23).
+- **Prompty:** `prompts/analyst/user.md` z blokiem kawałka i kontekstem poprzednich (z v1); `prompts/editor/system.md` i `user.md` (z v1, bez bloku poprawki po recenzji - dojdzie w kroku 24; dopisana reguła dla „Braki wiedzy”). Bezpiecznik `max_file_size_kb` bez wywołania modelu działa od kroku 20.
+- **Szablon:** `GOAL_SECTION`, `STEPS_SECTION`, `ERRORS_SECTION` w `FileNote` (sekcje do kontekstu kolejnych kawałków); notki `STAŁA NAZWA` w `formaty/notatka.md` i tabela w `formaty/README.md` wymieniają `FileNote`; `test_formats.py` pilnuje zgodności.
+- **Przeniesione z v1 / od nowa:** `chunks.py` i logika kawałków z `agents/analyst.py`, prompty redaktora z v1; klasa i podział na metody od nowa.
+- **Testy:** `test_chunks.py` (testy z v1 przepisane: 8 przypadków zakresów, pokrycie pliku), `test_file_note.py` (+3: kawałki 1-3, 4-5, 6-8 z numerami bezwzględnymi i kontekstem poprzednich, redaktor z notatkami wszystkich kawałków i bez kodu; plik w limicie bez kawałków; awaria redaktora → `LlmError` bez notatki), `test_formats.py` (+3 stałe). `python -m pytest tests/unit` → 360 passed, 2 skipped. Mutacje (bez kontekstu poprzednich kawałków, przesunięcie zakresu kodu, zakładka 0) - testy czerwone.
+- **Rozmiar:** logika pakietu 1699; zmienione moduły: `chunks.py` 37 (nowy, budżet 40), `file_note.py` 149 → 200 (budżet końcowy 300).
+- **Test użytkownika:** robot 02 z tymczasowym `chunk_lines: 150` (`przetwarzanie.py`): wynik do oceny przez użytkownika (scalona notatka nie gubi gałęzi funkcji `run`, brak zwrotów „ten kawałek”); wartość 1000 przywrócona.
+- Propozycja commita: „Krok 22: długie pliki po kawałkach - CodeChunks, redaktor” (wykonany przez użytkownika).
 
 ---
 
@@ -266,3 +276,7 @@ Wpisy faz otwartych dopisujemy poniżej.
 | 21 | Dane węzła `file_note` to payload `Send` (słownik: `source_file`, `project_map`, `plan`), a nie cały stan; polecenia w kolejności czytania; po `file_note` krawędź prosto do `END` (węzeł spinający pojawi się, gdy będzie czego łączyć - przebiegi, krok 25) | węzeł `file_note` czytający stan i pętla w środku | tryb mieszany |
 | 21 | Awaria pliku: łapany `Exception`, `NoteResult` z `error_text` i wpis `[analyst] <plik>: <błąd>` w `problems_lst`; wyjątek systemowy (np. brak klucza) i tak wychodzi w planiście, więc nie powtarza się dla każdego pliku | łapanie w `FileNote`; przerwanie całego przebiegu przy pierwszej awarii | tryb mieszany |
 | 21 | Węzeł `file_note` nie mierzy etapu (`measure_stage`): `FileNote` pisze własną linię dla każdego pliku, a czas modeli jest w podsumowaniu; kolejność wyników w `notes_lst` jest zgodna z kolejnością `Send` w zamienniku LangGraph - w prawdziwym LangGraph do potwierdzenia przy pierwszym pełnym przebiegu, dalsze kroki nie polegają na niej | linia początku i końca dla każdego pliku | tryb mieszany |
+| 22 | O podziale decyduje liczba linii kodu po `prepare_code` (jak w v1), a usterki notatek poszczególnych kawałków nie są zapisywane - zostają usterki notatki po redakcji | licznik z `source_file.line_count`; zapisywanie usterek kawałków | tryb mieszany |
+| 22 | Prompt redaktora bez bloku poprawki po recenzji (dojdzie w kroku 24 razem z recenzją); reguła o „Braki wiedzy” dopisana, bo v2 ma tę sekcję | pełny prompt z v1 | tryb mieszany |
+| 22 | Nazwy sekcji do kontekstu kawałków to stałe `FileNote` (`GOAL_SECTION`, `STEPS_SECTION`, `ERRORS_SECTION`), czytane przez `Template.cut_section`; notki `STAŁA NAZWA` w szablonie wymieniają `FileNote` | literały w kodzie | tryb mieszany |
+| 22 | Kawałki jednego pliku idą po kolei (każdy zna poprzednie); równolegle pracują różne pliki (`Send`) | równoległe kawałki bez kontekstu poprzednich | tryb mieszany |
