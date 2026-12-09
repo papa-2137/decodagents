@@ -76,15 +76,14 @@ Bez zmiany kodu wolno zmieniać instrukcje w komentarzach, wymagalność sekcji 
 | Szablon | Co czyta kod | Klasa (moduł) |
 |---|---|---|
 | `notatka.md` | nagłówek: linie `Plik:`, `Rola:`, `Wygenerowano:`, znaczniki `<plik>`, `<rola>`, `<data>` | `FileNote` (`agents/file_note.py`) |
-| | sekcja `Cel`, w tym jej pierwsze zdanie do spisu notatek | `FileNote`, `FlowWriter`, `IndexWriter` |
+| | sekcja `Cel`, w tym jej pierwsze zdanie do spisu notatek | `FileNote`, `IndexWriter` |
 | | sekcja `Funkcje` i składnia pozycji ``- `nazwa` (start-koniec) - opis`` | `LineReferenceCheck` (`note_check.py`) |
-| | sekcje `Czynności`, `Błędy i wyjątki` (też do kontekstu kolejnego kawałka długiego pliku; odsyłacze ``funkcja`:linia`` sprawdza `LineReferenceCheck`) | `FileNote`, `FlowWriter`, `LineReferenceCheck` |
-| | sekcja `Systemy i dostępy` | `FlowWriter` (`agents/flow_writer.py`) |
+| | sekcje `Czynności`, `Błędy i wyjątki` (też do kontekstu kolejnego kawałka długiego pliku; odsyłacze ``funkcja`:linia`` sprawdza `LineReferenceCheck`) | `FileNote`, `LineReferenceCheck` |
 | | sekcja `Braki wiedzy` i treść `Brak.` | `NoteReports` (`reports.py`) |
 | `plan.md` | nagłówek (`<robot>`, `Wygenerowano:`) | `Planner` (`agents/planner.py`) |
 | `plan.md` | sekcje `Podsumowanie`, `Framework`, `Wiedza`; linia frameworka i lista ścieżek wiedzy | `PlanCheck` (`agents/planner.py`) |
 | `recenzja.md` | sekcja `Uwagi` i zapis braku uwag (`Brak uwag.`, `Brak.`) | `FileNote` (`agents/file_note.py`) |
-| `przebieg_frameworku.md`, `przebieg_transakcji.md`, `przebieg.md` | tylko nagłówek (`<robot>`, `Wygenerowano:`) i nazwa szablonu; nazw sekcji kod nie czyta | `FlowWriter` (`agents/flow_writer.py`) |
+| `przebieg_frameworku.md`, `przebieg_transakcji.md`, `przebieg.md` | nagłówek (`<robot>`, `Wygenerowano:`), nazwa szablonu i linia `źródła z notatek: <sekcja>, <sekcja>` (sekcje notatek, z których model pisze przebieg; `Template.read_sources`); nazw sekcji samego przebiegu kod nie czyta | `FlowWriter` (`agents/flow_writer.py`) |
 | `pytania_kontrolne.md` | sekcja `Pytania`, linia `Gdzie w kodzie: <plik>:<linia>`; tekst przed sekcją z `<robot>` i `<data>` | `Examiner` (`agents/examiner.py`), `IndexWriter` |
 | `index.md` | nagłówek (`<robot>`, `<technologia>`, `<framework>`, `<data>`) i wszystkie sekcje: `O projekcie`, `Jak czytać ten zestaw`, `Kolejność czytania`, `Spis notatek`, `Pliki wyników`, `Drzewo plików`, `Pokrycie` | `IndexWriter` (`agents/index_writer.py`) |
 | `starting_prompt.md` | tylko nazwa pliku i brak znaczników do podstawienia; nazwy plików wyników w treści muszą zgadzać się z układem wyników | `OutputDir` (`output.py`) |

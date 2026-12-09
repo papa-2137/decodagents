@@ -11,6 +11,7 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.types import Send
 
 import decodagents.agents.file_note as _file_note
+import decodagents.agents.flow_writer as _flow_writer
 import decodagents.agents.planner as _planner
 import decodagents.context as _context
 import decodagents.model as _model
@@ -69,22 +70,24 @@ class RunGraph:
     def _build_graph(
         self,
     ) -> None:
-        """Składa graf: `scan` i `planner` jeden po drugim, potem węzły `file_note` (po jednym na plik), potem `reports`, i kompiluje go do uruchomienia.
+        """Składa graf: `scan` i `planner` jeden po drugim, potem węzły `file_note` (po jednym na plik), potem `flows`, potem `reports`, i kompiluje go do uruchomienia.
 
         Wypełnia: `compiled_graph`. Po `planner` krawędź warunkowa zwraca jedno `Send` na plik, więc LangGraph uruchamia
         `file_note` tyle razy, ile jest plików do notatek (równolegle, do `llm.max_concurrency` naraz); gdy plików nie ma,
-        graf kończy się na `planner` (bez raportów). `reports` rusza po zakończeniu wszystkich `file_note`.
+        graf kończy się na `planner` (bez raportów). `flows` rusza po zakończeniu wszystkich `file_note`, a `reports` po `flows`.
         """
         # Graf ze wspólnym stanem przebiegu i węzłami `scan`, `planner`, `file_note`, `reports` (start -> scan -> planner -> file_note x N -> reports -> koniec).
         state_graph = StateGraph(_state.RunState)
         state_graph.add_node("scan", self._scan_node)
         state_graph.add_node("planner", self._planner_node)
         state_graph.add_node("file_note", self._file_note_node)
+        state_graph.add_node("flows", self._flows_node)
         state_graph.add_node("reports", self._reports_node)
         state_graph.add_edge(START, "scan")
         state_graph.add_edge("scan", "planner")
         state_graph.add_conditional_edges("planner", self._send_file_notes, ["file_note"])
-        state_graph.add_edge("file_note", "reports")
+        state_graph.add_edge("file_note", "flows")
+        state_graph.add_edge("flows", "reports")
         state_graph.add_edge("reports", END)
 
         # Kompilacja daje obiekt, który można uruchomić.
@@ -195,6 +198,22 @@ class RunGraph:
         # Węzeł zwraca tylko pola stanu, które zmienia.
         note_update_dic = {"notes_lst": [note_result], "problems_lst": file_problems_lst}
         return note_update_dic
+
+    def _flows_node(
+        self,
+        graph_state: _state.RunState,
+    ) -> dict:
+        """Węzeł `flows`: pisze przebiegi robota z notatek zebranych w `notes_lst` i zwraca ich usterki do dopisania do `problems_lst`.
+
+        Czas jest mierzony w logu jako etap `flows`. Bez notatek z tekstem `FlowWriter` kończy pracę wpisem w logu (graf zostaje liniowy).
+        """
+        # Przebiegi z notatek; błąd jednego przebiegu `FlowWriter` łapie sam
+        flow_writer = _flow_writer.FlowWriter(self.context, graph_state["project_map"], graph_state["plan"], graph_state["notes_lst"])
+        with self.context.run_log.measure_stage("flows"):
+            flow_writer.run()
+
+        flows_update_dic = {"problems_lst": flow_writer.problems_lst}
+        return flows_update_dic
 
     def _reports_node(
         self,

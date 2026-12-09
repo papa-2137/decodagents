@@ -1,9 +1,9 @@
 <!-- dev: ZAKRES EDYCJI
 Kto pisze: nagłówek (linie `Plik:`, `Rola:`, `Wygenerowano:`) - kod, klasa FileNote (decodagents/agents/file_note.py); sekcje od `## Cel` - model (FileNote).
-Kto czyta: model dostaje same sekcje z komentarzami (PromptBuilder, decodagents/prompts.py); kod sprawdza nagłówki i wymagalność (Template, decodagents/formats.py) oraz funkcje i numery linii (LineReferenceCheck, decodagents/note_check.py); wybrane sekcje wycinają FileNote (kontekst kawałków), FlowWriter, IndexWriter i NoteReports; gotową notatkę czyta przyszły model.
+Kto czyta: model dostaje same sekcje z komentarzami (PromptBuilder, decodagents/prompts.py); kod sprawdza nagłówki i wymagalność (Template, decodagents/formats.py) oraz funkcje i numery linii (LineReferenceCheck, decodagents/note_check.py); wybrane sekcje wycinają FileNote (kontekst kawałków), IndexWriter i NoteReports, a FlowWriter wycina sekcje wskazane w liniach `źródła z notatek:` szablonów `przebieg*.md`; gotową notatkę czyta przyszły model.
 Bez zmiany kodu wolno: zmieniać instrukcje w komentarzach sekcji i ich wymagalność (`wymagane`, `opcjonalne`, `wymagane dla: <rola>`); dodawać, usuwać i przestawiać sekcje spoza listy stałych nazw; zmieniać tytuł i opis przed pierwszą sekcją.
-Wymaga zmiany kodu: zmiana nazwy sekcji z listy stałych nazw; zmiana składni pozycji w `Funkcje` albo odsyłaczy `funkcja`:linia (kontrola numerów linii); zmiana linii nagłówka albo znaczników `<plik>`, `<rola>`, `<data>`; nowa rola pliku w `wymagane dla:` (role nadaje skaner).
-Sekcje o stałych nazwach: Cel, Funkcje, Czynności, Błędy i wyjątki, Systemy i dostępy, Braki wiedzy
+Wymaga zmiany kodu: zmiana nazwy sekcji z listy stałych nazw (nazwa sekcji wskazanej w linii `źródła z notatek:` szablonów `przebieg*.md` wymaga tylko poprawy tej linii); zmiana składni pozycji w `Funkcje` albo odsyłaczy `funkcja`:linia (kontrola numerów linii); zmiana linii nagłówka albo znaczników `<plik>`, `<rola>`, `<data>`; nowa rola pliku w `wymagane dla:` (role nadaje skaner).
+Sekcje o stałych nazwach: Cel, Funkcje, Czynności, Błędy i wyjątki, Braki wiedzy
 -->
 
 # Notatka: <plik>
@@ -22,7 +22,7 @@ Wygenerowano: <data>
 
 ## Cel
 <!-- wymagane: Jedno do trzech zdań: po co ten plik istnieje i co robi robot dzięki niemu. Pisz o roli pliku, nie o jego budowie. -->
-<!-- dev: STAŁA NAZWA - FileNote (decodagents/agents/file_note.py), FlowWriter (decodagents/agents/flow_writer.py), IndexWriter (decodagents/agents/index_writer.py) wycinają sekcję po nazwie (FileNote do kontekstu kolejnego kawałka długiego pliku), a IndexWriter bierze z niej pierwsze zdanie do spisu notatek; zmiana wymaga zmiany stałej w FileNote, FlowWriter, IndexWriter; test_formats.py to wykryje -->
+<!-- dev: STAŁA NAZWA - FileNote (decodagents/agents/file_note.py), IndexWriter (decodagents/agents/index_writer.py) wycinają sekcję po nazwie (FileNote do kontekstu kolejnego kawałka długiego pliku), a IndexWriter bierze z niej pierwsze zdanie do spisu notatek; zmiana wymaga zmiany stałej w FileNote, IndexWriter; test_formats.py to wykryje -->
 
 ## Rola w przepływie
 <!-- wymagane: Kiedy i przez co plik jest uruchamiany lub używany: kto go wywołuje, co dzieje się przed nim i po nim. Dla robota z frameworkiem wskaż, gdzie plik wpina się we framework (według pliku wiedzy z planu). Odwołanie do innego pliku zapisz słowami, np. `run.bat` (linia 10), a nie w formie `nazwa`:linia. -->
@@ -44,7 +44,7 @@ Odsyłacz ma postać `funkcja`:linia albo `funkcja`:start-koniec, a metoda `Klas
 Przykład:
 1. **Zaloguj do OMNI** (`OmniPage.login`:15) Otwiera stronę logowania i wpisuje dane konta technicznego z `OMNI_USER` (zmienna środowiskowa).
 -->
-<!-- dev: STAŁA NAZWA - FileNote (decodagents/agents/file_note.py), FlowWriter (decodagents/agents/flow_writer.py), LineReferenceCheck (decodagents/note_check.py) wycinają sekcję po nazwie (FileNote do kontekstu kolejnego kawałka długiego pliku, FlowWriter do opisu przebiegu, LineReferenceCheck do kontroli odsyłaczy `funkcja`:linia); zmiana wymaga zmiany stałej w FileNote, FlowWriter, LineReferenceCheck; test_formats.py to wykryje -->
+<!-- dev: STAŁA NAZWA - FileNote (decodagents/agents/file_note.py), LineReferenceCheck (decodagents/note_check.py) wycinają sekcję po nazwie (FileNote do kontekstu kolejnego kawałka długiego pliku, LineReferenceCheck do kontroli odsyłaczy `funkcja`:linia); zmiana wymaga zmiany stałej w FileNote, LineReferenceCheck; test_formats.py to wykryje -->
 
 ## Dane
 <!-- opcjonalne: Dane, które plik czyta, tworzy i zapisuje: nazwa, rodzaj (plik, kolejka, baza, strona WWW, zmienna środowiskowa), kierunek, kształt (kolumny, klucze) oraz skąd dokąd płyną. Bez wartości sekretów. -->
@@ -54,11 +54,10 @@ Przykład:
 
 ## Błędy i wyjątki
 <!-- opcjonalne: Każde miejsce, w którym plik obsługuje awarię albo ją zgłasza, także miejsca, gdzie obsługi brakuje, choć można się jej spodziewać (nieobsłużony wyjątek kończy skrypt tracebackiem). Dla każdego: odsyłacz `funkcja`:linia, sytuacja, reakcja robota i rodzaj błędu: techniczny, biznesowy albo nieokreślony. -->
-<!-- dev: STAŁA NAZWA - FileNote (decodagents/agents/file_note.py), FlowWriter (decodagents/agents/flow_writer.py), LineReferenceCheck (decodagents/note_check.py) wycinają sekcję po nazwie (FileNote do kontekstu kolejnego kawałka długiego pliku, FlowWriter do opisu przebiegu, LineReferenceCheck do kontroli odsyłaczy `funkcja`:linia); zmiana wymaga zmiany stałej w FileNote, FlowWriter, LineReferenceCheck; test_formats.py to wykryje -->
+<!-- dev: STAŁA NAZWA - FileNote (decodagents/agents/file_note.py), LineReferenceCheck (decodagents/note_check.py) wycinają sekcję po nazwie (FileNote do kontekstu kolejnego kawałka długiego pliku, LineReferenceCheck do kontroli odsyłaczy `funkcja`:linia); zmiana wymaga zmiany stałej w FileNote, LineReferenceCheck; test_formats.py to wykryje -->
 
 ## Systemy i dostępy
 <!-- opcjonalne: Każdy system zewnętrzny, z którym plik rozmawia: jak robot się łączy i czego wymaga (konto, uprawnienia, adres). Dostęp z bazy wiedzy wpisz tylko wtedy, gdy dotyczy aspektu, którego plik faktycznie dotyka, i oznacz źródło (wiedza: <plik>). Bez wartości sekretów. -->
-<!-- dev: STAŁA NAZWA - FlowWriter (decodagents/agents/flow_writer.py) wycina sekcję po nazwie do opisu przebiegu; zmiana wymaga zmiany stałej w FlowWriter; test_formats.py to wykryje -->
 
 ## Wymagania środowiska
 <!-- opcjonalne: Lista punktowana: wersje, biblioteki, programy, uprawnienia do katalogów i inne warunki uruchomienia widoczne w tym pliku. -->

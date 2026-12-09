@@ -739,7 +739,7 @@ def read_fixed_name_notes(
         (
             "notatka.md",
             [
-                "Cel", "Funkcje", "Czynności", "Błędy i wyjątki", "Systemy i dostępy", "Braki wiedzy",
+                "Cel", "Funkcje", "Czynności", "Błędy i wyjątki", "Braki wiedzy",
             ],
         ),
         ("plan.md", ["Podsumowanie", "Framework", "Wiedza"]),
@@ -879,3 +879,41 @@ def test_class_section_name_constants_exist_in_templates(
     assert section_name in template.sections_dic
     assert section_name in fixed_name_notes_dic
     assert owner_class.__name__ in fixed_name_notes_dic[section_name]
+
+
+# --- Linia `źródła z notatek` w szablonach przebiegów ---
+
+def test_read_sources_returns_sections_from_sources_line_in_order(tmp_path):
+    """`read_sources` zwraca nazwy sekcji z linii `źródła z notatek:` w kolejności z linii, bez spacji przy nazwach."""
+    # Szablon z linią źródeł przed pierwszą sekcją.
+    template_text = SAMPLE_TEMPLATE_TEXT.replace("## Cel", "źródła z notatek: Czynności,  Cel , Błędy i wyjątki\n\n## Cel", 1)
+    template = make_template(tmp_path, template_text)
+
+    # Nazwy w kolejności z linii.
+    assert template.read_sources() == ["Czynności", "Cel", "Błędy i wyjątki"]
+
+
+@pytest.mark.parametrize(
+    "sources_line",
+    ["", "źródła z notatek:", "źródła z notatek:  , "],
+    ids=["brak linii", "pusta linia", "same przecinki"],
+)
+def test_read_sources_refuses_missing_or_empty_sources_line(tmp_path, sources_line):
+    """Brak linii `źródła z notatek:` albo pusta lista kończy się `FormatError` z nazwą szablonu."""
+    # Szablon bez listy źródeł.
+    template = make_template(tmp_path, SAMPLE_TEMPLATE_TEXT.replace("## Cel", f"{sources_line}\n\n## Cel", 1))
+
+    with pytest.raises(_formats.FormatError, match="notatka_pliku.*źródła z notatek"):
+        template.read_sources()
+
+
+@pytest.mark.parametrize("template_file_name", ["przebieg_frameworku.md", "przebieg_transakcji.md", "przebieg.md"])
+def test_repo_flow_templates_name_existing_note_sections_as_sources(template_file_name: str) -> None:
+    """Każdy szablon przebiegu ma niepustą listę źródeł, a każde źródło jest sekcją szablonu notatki (`cut_section` nie zgłosi rozjazdu)."""
+    # Źródła szablonu przebiegu i sekcje szablonu notatki.
+    sources_lst = load_repo_template(template_file_name).read_sources()
+    note_template = load_repo_template("notatka.md")
+
+    # Lista nie jest pusta, a nazwy istnieją w notatce.
+    assert sources_lst
+    assert all(source_name in note_template.sections_dic for source_name in sources_lst)

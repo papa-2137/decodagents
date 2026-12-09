@@ -1,6 +1,7 @@
-"""Testy `decodagents/graph.py`: graf przebiegu z węzłami `scan`, `planner`, `file_note` i `reports` uruchomiony na kopii projektu przykładowego, na udawanym modelu."""
+"""Testy `decodagents/graph.py`: graf przebiegu z węzłami `scan`, `planner`, `file_note`, `flows` i `reports` uruchomiony na kopii projektu przykładowego, na udawanym modelu."""
 
 import os
+import re
 import shutil
 import threading
 import time
@@ -27,14 +28,27 @@ EXAMPLE_NOTE_PATHS_LST = ["config.yml", "main.py", "run.bat", "src/pomocnik.py",
 
 # --- Pomocniki ---
 
+def make_flow_text(
+    user_text: str,
+) -> str:
+    """Zwraca poprawny przebieg dla promptu `user_text` agenta `flow_writer`: każda sekcja szablonu z prompu z jednym zdaniem treści."""
+    # Nagłówki sekcji szablonu przebiegu stoją w prompcie pod linią „Szablon odpowiedzi”
+    template_text = user_text.split("Szablon odpowiedzi")[1]
+    headings_lst = re.findall(r"^## (.+)$", template_text, flags=re.M)
+    flow_text = "".join(f"## {heading_text}\nTekst sekcji.\n\n" for heading_text in headings_lst)
+
+    return flow_text
+
+
 def make_respond_function(
     plan_text: str,
     failing_paths_lst: list | None = None,
     calls_lst: list | None = None,
 ):
-    """Tworzy funkcję odpowiedzi udawanego modelu: plan dla planisty, poprawna notatka dla analityka, `Brak uwag.` dla recenzenta, błąd analityka dla plików z `failing_paths_lst`.
+    """Tworzy funkcję odpowiedzi udawanego modelu: plan dla planisty, poprawny przebieg dla autora przebiegów, poprawna notatka dla analityka, `Brak uwag.` dla recenzenta, błąd analityka dla plików z `failing_paths_lst`.
 
-    Planista jest rozpoznawany po bloku `<mapa_projektu>` w prompcie, recenzent po „recenzentem” w systemie, a plik po bloku
+    Planista jest rozpoznawany po bloku `<mapa_projektu>` w prompcie, autor przebiegów po bloku `<notatki>` (w `calls_lst` wpis
+    `przebieg`), recenzent po „recenzentem” w systemie, a plik po bloku
     `<kod plik="...">`. Każde wywołanie dopisuje `plan`, ścieżkę pliku (analityk) albo `recenzja:<ścieżka>` do `calls_lst`,
     które jest bezpieczne przy równoległych wywołaniach.
     """
@@ -46,6 +60,9 @@ def make_respond_function(
         if "<mapa_projektu>" in user_text:
             calls_lst.append("plan")
             return plan_text
+        if "<notatki>" in user_text:
+            calls_lst.append("przebieg")
+            return make_flow_text(user_text)
         file_path = user_text.split('<kod plik="')[1].split('"')[0]
         if "recenzentem" in messages[0].text:
             calls_lst.append(f"recenzja:{file_path}")
@@ -121,7 +138,7 @@ def test_run_scans_example_project_and_plans_it_into_state(
     assert sorted(project_map.reading_order_lst) == EXAMPLE_NOTE_PATHS_LST
     assert project_plan.summary_text == "Robot testowy."
     assert graph_state.get("problems_lst", []) == []
-    assert sorted(calls_lst) == sorted(["plan"] + EXAMPLE_NOTE_PATHS_LST + [f"recenzja:{note_path}" for note_path in EXAMPLE_NOTE_PATHS_LST])
+    assert sorted(calls_lst) == sorted(["plan", "przebieg"] + EXAMPLE_NOTE_PATHS_LST + [f"recenzja:{note_path}" for note_path in EXAMPLE_NOTE_PATHS_LST])
 
     # Log: oba etapy zaczynają się i kończą z czasem, a plan jest zapisany w katalogu wyników.
     log_text = read_log_text(graph_context)
@@ -228,6 +245,59 @@ def test_run_writes_reports_after_all_file_notes(
     with open(os.path.join(notes_dir, "uwagi_recenzji.md"), encoding="utf-8") as remarks_file:
         assert "Recenzent nie miał uwag do żadnej notatki." in remarks_file.read()
     assert "reports: braki wiedzy: 0 plików" in read_log_text(graph_context)
+
+
+def test_run_writes_flows_after_all_file_notes_and_before_reports(
+    tmp_path,
+) -> None:
+    """Węzeł `flows` rusza po wszystkich `file_note` (model autora przebiegów dostaje wycinki wszystkich sześciu notatek) i przed `reports`; robot bez frameworka ma `przebieg.md`."""
+    # Graf na kopii projektu przykładowego; prompt autora przebiegów zapamiętany z wywołań modelu
+    project_root = copy_example_project(tmp_path)
+    flow_prompts_lst = []
+    respond_function = make_respond_function(make_plan_text())
+
+    def respond(messages: list) -> str:
+        if "<notatki>" in messages[1].text:
+            flow_prompts_lst.append(messages[1].text)
+        return respond_function(messages)
+
+    graph_context = make_graph_context(project_root, _fakes.FakeChatModel(respond_function=respond))
+    graph_state = _graph.RunGraph(graph_context).run(project_root)
+
+    # Jeden przebieg zbudowany z notatek wszystkich sześciu plików i zapisany na dysku
+    assert len(flow_prompts_lst) == 1
+    assert flow_prompts_lst[0].count("<notatka plik=") == 6
+    assert os.path.isfile(os.path.join(graph_context.output.output_dir, "notatki", "przebieg.md"))
+    assert graph_state.get("problems_lst", []) == []
+
+    # Etap `flows` kończy się przed raportami
+    log_text = read_log_text(graph_context)
+    assert log_text.index("flows: koniec (") < log_text.index("reports: braki wiedzy")
+
+
+def test_run_keeps_notes_and_reports_when_flow_fails(
+    tmp_path,
+) -> None:
+    """Awaria modelu przy przebiegu nie psuje przebiegu grafu: notatki i raporty powstają, a awaria jest w `problems_lst` stanu."""
+    # Model, który zawodzi tylko przy autorze przebiegów
+    respond_function = make_respond_function(make_plan_text())
+
+    def respond(messages: list) -> str:
+        if "<notatki>" in messages[1].text:
+            raise RuntimeError("awaria sieci")
+        return respond_function(messages)
+
+    project_root = copy_example_project(tmp_path)
+    graph_context = make_graph_context(project_root, _fakes.FakeChatModel(respond_function=respond))
+    graph_state = _graph.RunGraph(graph_context).run(project_root)
+
+    # Notatki i raporty są, przebiegu nie ma, awaria zgłoszona w stanie
+    notes_dir = os.path.join(graph_context.output.output_dir, "notatki")
+    assert len(graph_state["notes_lst"]) == 6
+    assert os.path.isfile(os.path.join(notes_dir, "braki_wiedzy.md"))
+    assert not os.path.exists(os.path.join(notes_dir, "przebieg.md"))
+    assert len(graph_state["problems_lst"]) == 1
+    assert graph_state["problems_lst"][0].startswith("[flow_writer] przebieg: ")
 
 
 def test_run_keeps_other_notes_when_one_file_fails(

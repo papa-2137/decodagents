@@ -100,6 +100,30 @@ class Template:
         prompt_body = "\n".join(template_lines_lst[first_heading_index:])
         self.prompt_text = prompt_body.strip("\n") + "\n"
 
+    def read_sources(
+        self,
+    ) -> list[str]:
+        """Zwraca nazwy sekcji notatek wskazane w linii `źródła z notatek: <sekcja>, <sekcja>` szablonu, w kolejności z linii.
+
+        Po co: szablon przebiegu sam mówi, z których sekcji notatek plików ma pisać model, więc dodanie
+        sekcji przebiegu i jej źródeł nie wymaga zmiany kodu.
+
+        Uwaga: linia stoi przed pierwszą sekcją (poza promptem). Brak linii albo pusta lista kończy się `FormatError`;
+        czy nazwy są sekcjami notatki, sprawdza `cut_section` szablonu notatki przy użyciu.
+        Czyta: `template_path`.
+        """
+        # Linia ze źródłami: tekst po dwukropku, rozdzielony przecinkami
+        template_text = self._read_template_file()
+        sources_match = re.search(r"^źródła z notatek:[ \t]*(.*)$", template_text, flags=re.M)
+        sources_text = sources_match.group(1) if sources_match else ""
+        sources_lst = [source_name.strip() for source_name in sources_text.split(",") if source_name.strip()]
+
+        # Szablon bez tej linii albo z pustą listą nie wskazuje, z czego pisać
+        if not sources_lst:
+            raise FormatError(f"szablon {self.template_name}: brak linii `źródła z notatek: <sekcja>, <sekcja>` albo jest pusta")
+
+        return sources_lst
+
     def _read_template_file(
         self,
     ) -> str:
