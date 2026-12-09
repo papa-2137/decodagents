@@ -11,7 +11,7 @@
 | B - Model, szablony i prompty (7-11) | ✅ (archiwum) |
 | C - Formaty i wiedza (12-14, z 13a) | ✅ (archiwum) |
 | D - Skan i graf (15-18) | ✅ (archiwum) |
-| E - Notatki (19-26) | 🟡 (kroki 19-22 ✅; dalej krok 23) |
+| E - Notatki (19-26) | 🟡 (kroki 19-23 ✅; dalej krok 24) |
 | F - Pliki przekrojowe i index (27-31) | ⬜ |
 | G - Rozszerzalność i porządek (32-34) | ⬜ |
 | H - Wdrożenie i zamknięcie (35-37) | ⬜ |
@@ -20,7 +20,7 @@ Kamienie milowe: M1 szkielet (krok 6) ✅ · M2 model, szablony, prompty (11) �
 
 Archiwum zamkniętych faz: `dev_log/raport_wykonania_fazy_A-C.md` (kroki 1-14 z 13a, z wpisami kroków i stanem po kroku 13), `dev_log/raport_wykonania_fazy_D.md` (kroki 15-18, ze stanem po kroku 18).
 
-Stan po ostatnim kroku (krok 22): `python -m pytest tests/unit` → 360 passed, 2 skipped (test kontraktu czeka na projekty `uipath` i `nice`) · **logika pakietu (`python -m tests.logic_lines`) → 1699**; największe moduły: `agents/file_note.py` 200, `scanner.py` 144, `agents/planner.py` 135, `formats.py` 133, `technologies/python.py` 115, `llm.py` 109, `config.py` 101, `tools.py` 92, `run.py` 85, `output.py` 81, `graph.py` 69, `prompts.py` 69, `progress.py` 68, `technologies/base.py` 68, `generate.py` 59, `knowledge.py` 50, `context.py` 36, `chunks.py` 37, `model.py` 34, `state.py` 10 · cel całości ≤ ok. 2150; przekroczone budżety: `tools.py` (+2) i `run.py` (+5), zgoda użytkownika w kroku 20a
+Stan po ostatnim kroku (krok 23): `python -m pytest tests/unit` → 380 passed, 2 skipped (test kontraktu czeka na projekty `uipath` i `nice`) · **logika pakietu (`python -m tests.logic_lines`) → 1762**; największe moduły: `agents/file_note.py` 203, `scanner.py` 144, `agents/planner.py` 135, `formats.py` 133, `technologies/python.py` 115, `llm.py` 109, `config.py` 101, `tools.py` 92, `run.py` 85, `output.py` 81, `graph.py` 69, `prompts.py` 69, `progress.py` 68, `technologies/base.py` 68, `generate.py` 59, `knowledge.py` 50, `context.py` 36, `chunks.py` 37, `note_check.py` 60, `model.py` 34, `state.py` 10 · cel całości ≤ ok. 2150; przekroczone budżety: `tools.py` (+2) i `run.py` (+5), zgoda użytkownika w kroku 20a
 
 ---
 
@@ -93,6 +93,16 @@ Wpisy faz otwartych dopisujemy poniżej.
 - **Rozmiar:** logika pakietu 1699; zmienione moduły: `chunks.py` 37 (nowy, budżet 40), `file_note.py` 149 → 200 (budżet końcowy 300).
 - **Test użytkownika:** robot 02 z tymczasowym `chunk_lines: 150` (`przetwarzanie.py`): wynik do oceny przez użytkownika (scalona notatka nie gubi gałęzi funkcji `run`, brak zwrotów „ten kawałek”); wartość 1000 przywrócona.
 - Propozycja commita: „Krok 22: długie pliki po kawałkach - CodeChunks, redaktor” (wykonany przez użytkownika).
+
+### Krok 23. Kontrola linii - ✅
+- **Co zrobione:** `decodagents/note_check.py`: klasa usługowa `LineReferenceCheck(template, units_lst, total_lines)` z jedną metodą publiczną `check(text)` (kontrola dodatkowa `Generation`). Pozycje `Funkcje` (``- `nazwa` (start-koniec) - opis``) muszą być jednostkami pliku (funkcja, metoda `Klasa.metoda`, klasa; nazwa krótka, gdy jest jedyna) z zakresem zgodnym ze skanerem z tolerancją 2 linii na każdym końcu; pozycja w innej składni jest problemem. Odsyłacze ``funkcja`:linia`` i ``funkcja`:start-koniec`` w `Czynności` i `Błędy i wyjątki` muszą mieścić się w pliku, a dla jednostki z pliku - w jej zakresie; odsyłacz do nie-jednostki (`__main__`, `.bat`) i plik bez jednostek są sprawdzane tylko co do granic pliku.
+- **Użycie w `FileNote`:** `line_check` tworzony w `_write_note` (jednostki pliku i liczba linii kodu), przekazywany w `_generate` jako kontrola dodatkowa dla notatki pliku, notatki kawałka i notatki redaktora; usterki po wyczerpaniu ponowień zostają w `NoteResult.problems_lst`, a w logu są liniami `  - [sekcja] ...`.
+- **Szablon:** notki `STAŁA NAZWA` w `formaty/notatka.md` dla `Czynności` i `Błędy i wyjątki` oraz tabela w `formaty/README.md` wymieniają `LineReferenceCheck`; `test_formats.py` ma 3 stałe klasy.
+- **Przeniesione z v1 / od nowa:** reguły i testy z v1 (`note_check.py`, `test_note_check.py`), przepisane na obiektowy model v2 i sekcje czytane przez `Template.cut_section` (v1 czytało pola wzorów szablonu).
+- **Testy:** `test_note_check.py` (15: notatka wzorcowa, 6 zepsutych kopii, tolerancja 2/3 linie, klasa i krótka nazwa metody, plik bez jednostek, klasa bez metod, tekst bez sprawdzanych sekcji), `test_file_note.py` (+2: zła linia wraca do modelu i poprawiona notatka jest zapisana; niepoprawiona zostaje w `problems_lst` po 3 wywołaniach). W testach grafu i przebiegu model zwraca `PLAIN_NOTE_TEXT` (bez odsyłaczy), bo notatka z linią 3 nie pasuje do każdego pliku przykładowego. `python -m pytest tests/unit` → 380 passed, 2 skipped. Mutacje (kontrola odłączona, tolerancja 5, sprawdzanie tylko początku odsyłacza) - testy czerwone.
+- **Rozmiar:** logika pakietu 1762; zmienione moduły: `note_check.py` 60 (nowy, budżet 60), `file_note.py` 200 → 203 (budżet końcowy 300).
+- **Test użytkownika:** `python main.py` na robocie 02 - ocena linii `  - [...]` w logu po ponowieniach (wynik do oceny przez użytkownika).
+- Propozycja commita: „Krok 23: kontrola linii - LineReferenceCheck w FileNote” (wykonany przez użytkownika).
 
 ---
 
@@ -280,3 +290,6 @@ Wpisy faz otwartych dopisujemy poniżej.
 | 22 | Prompt redaktora bez bloku poprawki po recenzji (dojdzie w kroku 24 razem z recenzją); reguła o „Braki wiedzy” dopisana, bo v2 ma tę sekcję | pełny prompt z v1 | tryb mieszany |
 | 22 | Nazwy sekcji do kontekstu kawałków to stałe `FileNote` (`GOAL_SECTION`, `STEPS_SECTION`, `ERRORS_SECTION`), czytane przez `Template.cut_section`; notki `STAŁA NAZWA` w szablonie wymieniają `FileNote` | literały w kodzie | tryb mieszany |
 | 22 | Kawałki jednego pliku idą po kolei (każdy zna poprzednie); równolegle pracują różne pliki (`Send`) | równoległe kawałki bez kontekstu poprzednich | tryb mieszany |
+| 23 | Konstruktor `LineReferenceCheck(template, units_lst, total_lines)` z szablonem (plan: bez szablonu), bo sekcje są wycinane po nazwie przez `Template.cut_section`; komunikaty wskazują sekcję i pozycję, bez numeru linii notatki | `LineReferenceCheck(units, total_lines)` z własnym czytaniem sekcji | tryb mieszany |
+| 23 | Sprawdzane sekcje: `Funkcje`, `Czynności`, `Błędy i wyjątki`; `Ustawienia` nie (szablon nie narzuca tam składni linii); klasy to jednostki skanera, więc osobnego rozpoznawania klas (`_is_class` z v1) nie ma | sprawdzanie `linia N` w `Ustawieniach`; `_is_class` | tryb mieszany |
+| 23 | Jedna kontrola dla każdej odpowiedzi modelu w `FileNote` (pliku, kawałka, redaktora) z liczbą linii całego pliku, jak w v1; usterki po ponowieniach trafiają do `NoteResult.problems_lst` | kontrola tylko dla notatki pliku | tryb mieszany |
