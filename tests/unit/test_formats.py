@@ -9,6 +9,7 @@ import decodagents.agents.file_note as _file_note
 import decodagents.agents.planner as _planner
 import decodagents.formats as _formats
 import decodagents.note_check as _note_check
+import decodagents.reports as _reports
 import decodagents.tools as _tools
 
 
@@ -860,6 +861,7 @@ def test_repo_template_prompts_have_no_dev_comments() -> None:
         (_note_check.LineReferenceCheck, "FUNCTIONS_SECTION", "notatka.md"),
         (_note_check.LineReferenceCheck, "STEPS_SECTION", "notatka.md"),
         (_note_check.LineReferenceCheck, "ERRORS_SECTION", "notatka.md"),
+        (_reports.NoteReports, "KNOWLEDGE_SECTION", "notatka.md"),
     ],
 )
 def test_class_section_name_constants_exist_in_templates(

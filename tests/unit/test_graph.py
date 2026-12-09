@@ -1,4 +1,4 @@
-"""Testy `decodagents/graph.py`: graf przebiegu z węzłami `scan`, `planner` i `file_note` uruchomiony na kopii projektu przykładowego, na udawanym modelu."""
+"""Testy `decodagents/graph.py`: graf przebiegu z węzłami `scan`, `planner`, `file_note` i `reports` uruchomiony na kopii projektu przykładowego, na udawanym modelu."""
 
 import os
 import shutil
@@ -99,7 +99,7 @@ def copy_example_project(
     return project_root
 
 
-# --- Węzły scan, planner i file_note ---
+# --- Węzły scan, planner, file_note i reports ---
 
 def test_run_scans_example_project_and_plans_it_into_state(
     tmp_path,
@@ -209,6 +209,25 @@ def test_run_writes_one_note_per_file_into_state_and_notes_dir(
     notes_dir = os.path.join(graph_context.output.output_dir, "notatki", "pliki")
     for note_path in EXAMPLE_NOTE_PATHS_LST:
         assert os.path.isfile(os.path.join(notes_dir, *note_path.split("/")) + ".md")
+
+
+def test_run_writes_reports_after_all_file_notes(
+    tmp_path,
+) -> None:
+    """Węzeł `reports` po wszystkich `file_note` zapisuje `braki_wiedzy.md` i `uwagi_recenzji.md` w `notatki/` (przy notatkach bez braków i uwag - z informacją o ich braku)."""
+    # Graf na kopii projektu przykładowego z poprawnym modelem
+    project_root = copy_example_project(tmp_path)
+    fake_chat_model = _fakes.FakeChatModel(respond_function=make_respond_function(make_plan_text()))
+    graph_context = make_graph_context(project_root, fake_chat_model)
+    _graph.RunGraph(graph_context).run(project_root)
+
+    # Oba raporty na dysku, z informacją o braku pozycji
+    notes_dir = os.path.join(graph_context.output.output_dir, "notatki")
+    with open(os.path.join(notes_dir, "braki_wiedzy.md"), encoding="utf-8") as gaps_file:
+        assert "Autorzy notatek nie zgłosili braków wiedzy." in gaps_file.read()
+    with open(os.path.join(notes_dir, "uwagi_recenzji.md"), encoding="utf-8") as remarks_file:
+        assert "Recenzent nie miał uwag do żadnej notatki." in remarks_file.read()
+    assert "reports: braki wiedzy: 0 plików" in read_log_text(graph_context)
 
 
 def test_run_keeps_other_notes_when_one_file_fails(

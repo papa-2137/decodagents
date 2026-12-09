@@ -2,8 +2,8 @@
 
 Istnieje, żeby cała kolejność etapów (skan, planista, notatki, przebiegi, pytania, indeks) była
 widoczna w jednym miejscu, a każdy etap był osobnym węzłem, który czyta wspólny stan i dopisuje do niego
-swój wynik. Na razie graf ma trzy węzły: `scan`, `planner` i `file_note`, który rozchodzi się na jedną
-kopię na plik; kolejne węzły dochodzą z kolejnymi etapami programu.
+swój wynik. Na razie graf ma cztery węzły: `scan`, `planner`, `file_note` (jedna kopia na plik) i `reports`
+(raporty zbiorcze z notatek); kolejne węzły dochodzą z kolejnymi etapami programu.
 Warstwa: program; wołany przez `DecodagentsRun`.
 """
 
@@ -14,6 +14,7 @@ import decodagents.agents.file_note as _file_note
 import decodagents.agents.planner as _planner
 import decodagents.context as _context
 import decodagents.model as _model
+import decodagents.reports as _reports
 import decodagents.scanner as _scanner
 import decodagents.state as _state
 
@@ -68,21 +69,23 @@ class RunGraph:
     def _build_graph(
         self,
     ) -> None:
-        """Składa graf: `scan` i `planner` jeden po drugim, potem węzły `file_note` (po jednym na plik), i kompiluje go do uruchomienia.
+        """Składa graf: `scan` i `planner` jeden po drugim, potem węzły `file_note` (po jednym na plik), potem `reports`, i kompiluje go do uruchomienia.
 
         Wypełnia: `compiled_graph`. Po `planner` krawędź warunkowa zwraca jedno `Send` na plik, więc LangGraph uruchamia
         `file_note` tyle razy, ile jest plików do notatek (równolegle, do `llm.max_concurrency` naraz); gdy plików nie ma,
-        graf kończy się na `planner`.
+        graf kończy się na `planner` (bez raportów). `reports` rusza po zakończeniu wszystkich `file_note`.
         """
-        # Graf ze wspólnym stanem przebiegu i węzłami `scan`, `planner`, `file_note` (start -> scan -> planner -> file_note x N -> koniec).
+        # Graf ze wspólnym stanem przebiegu i węzłami `scan`, `planner`, `file_note`, `reports` (start -> scan -> planner -> file_note x N -> reports -> koniec).
         state_graph = StateGraph(_state.RunState)
         state_graph.add_node("scan", self._scan_node)
         state_graph.add_node("planner", self._planner_node)
         state_graph.add_node("file_note", self._file_note_node)
+        state_graph.add_node("reports", self._reports_node)
         state_graph.add_edge(START, "scan")
         state_graph.add_edge("scan", "planner")
         state_graph.add_conditional_edges("planner", self._send_file_notes, ["file_note"])
-        state_graph.add_edge("file_note", END)
+        state_graph.add_edge("file_note", "reports")
+        state_graph.add_edge("reports", END)
 
         # Kompilacja daje obiekt, który można uruchomić.
         self.compiled_graph = state_graph.compile()
@@ -192,3 +195,16 @@ class RunGraph:
         # Węzeł zwraca tylko pola stanu, które zmienia.
         note_update_dic = {"notes_lst": [note_result], "problems_lst": file_problems_lst}
         return note_update_dic
+
+    def _reports_node(
+        self,
+        graph_state: _state.RunState,
+    ) -> dict:
+        """Węzeł `reports`: składa i zapisuje `braki_wiedzy.md` i `uwagi_recenzji.md` z notatek zebranych w `notes_lst`.
+
+        Węzeł nic nie dopisuje do stanu (raporty idą na dysk), więc zwraca pusty słownik.
+        """
+        # Raporty zbiorcze ze wszystkich notatek
+        _reports.NoteReports(self.context, graph_state["notes_lst"]).run()
+
+        return {}

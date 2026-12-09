@@ -43,7 +43,7 @@ Ten katalog zawiera notatki o robocie RPA; kodu robota w nim nie ma. Czytaj po k
 - `notatki/pliki/<ścieżka pliku robota>.md` - notatka jednego pliku robota: cel, funkcje z numerami linii, czynności, dane, ustawienia, błędy, systemy; czytaj, gdy pytanie dotyczy konkretnego pliku.
 - `notatki/przebieg_frameworku.md` i `notatki/przebieg_transakcji.md` (robot z frameworkiem) albo `notatki/przebieg.md` (robot bez frameworka) - przebieg jednego uruchomienia krok po kroku; czytaj, gdy pytanie dotyczy działania robota jako całości. W katalogu jest tylko jedna z tych dwóch wersji.
 - `notatki/braki_wiedzy.md` - czego autorzy notatek nie znaleźli w bazie wiedzy; czytaj, gdy w notatkach brakuje odpowiedzi.
-- `notatki/uwagi_recenzji.md` - uwagi recenzenta do notatek, które po poprawce zostały; czytaj, gdy masz wątpliwość co do notatki.
+- `notatki/uwagi_recenzji.md` - uwagi recenzenta do notatek z informacją, czy poprawka według nich została naniesiona (gdy nie, notatka jest w wersji sprzed poprawki); czytaj, gdy masz wątpliwość co do notatki.
 - `notatki/pytania_kontrolne.md` - pytania sprawdzające dla człowieka; pomiń przy odpowiadaniu na pytania.
 
 ## Drzewo plików
