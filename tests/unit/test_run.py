@@ -10,7 +10,7 @@ import decodagents.llm as _llm
 import decodagents.run as _run
 import decodagents.tools as _tools
 import tests.fakes as _fakes
-from tests.unit.test_file_note import CODE_NOTE_TEXT
+from tests.unit.test_file_note import PLAIN_NOTE_TEXT
 from tests.unit.test_planner import make_plan_text
 
 
@@ -92,7 +92,7 @@ def use_fake_planner_model(
     plan_text = make_plan_text()
 
     def respond(messages):
-        reply_text = plan_text if "<mapa_projektu>" in messages[1].text else CODE_NOTE_TEXT
+        reply_text = plan_text if "<mapa_projektu>" in messages[1].text else PLAIN_NOTE_TEXT
         return reply_text
 
     fake_chat_model = _fakes.FakeChatModel(respond_function=respond)

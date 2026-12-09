@@ -15,7 +15,7 @@ import decodagents.output as _output
 import decodagents.progress as _progress
 import decodagents.technologies.base as _base
 import tests.fakes as _fakes
-from tests.unit.test_file_note import CODE_NOTE_TEXT
+from tests.unit.test_file_note import PLAIN_NOTE_TEXT
 from tests.unit.test_planner import make_plan_text
 
 
@@ -49,7 +49,7 @@ def make_respond_function(
         calls_lst.append(file_path)
         if file_path in failing_paths_lst:
             raise RuntimeError("awaria sieci")
-        return CODE_NOTE_TEXT
+        return PLAIN_NOTE_TEXT
 
     return respond
 

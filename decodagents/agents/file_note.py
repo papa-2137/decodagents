@@ -14,6 +14,7 @@ import decodagents.chunks as _chunks
 import decodagents.context as _context
 import decodagents.formats as _formats
 import decodagents.model as _model
+import decodagents.note_check as _note_check
 import decodagents.technologies.base as _base
 import decodagents.tools as _tools
 
@@ -24,8 +25,8 @@ class FileNote:
     """Pisze i zapisuje notatkę jednego pliku robota (jednym wywołaniem modelu albo po kawałkach) i zwraca ją jako `NoteResult`.
 
     Po co: jedno miejsce zna drogę od pliku robota do notatki: odczyt i przygotowanie kodu, dobór wiedzy,
-    prompt, wywołanie modelu z kontrolą formy, nagłówek od kodu i zapis pliku. Kolejne kroki (recenzja,
-    poprawka z uwag, kontrola numerów linii) dochodzą do `run()` jako osobne metody.
+    prompt, wywołanie modelu z kontrolą formy i numerów linii, nagłówek od kodu i zapis pliku. Kolejne kroki
+    (recenzja, poprawka z uwag) dochodzą do `run()` jako osobne metody.
 
     Uwaga: to feature z `run()`. Plik, którego model nie zobaczy (rola bez notatki, rozmiar ponad
     `analysis.max_file_size_kb`, nieczytelny), nie powoduje wywołania modelu: wynik ma wtedy pustą notatkę
@@ -83,6 +84,9 @@ class FileNote:
         self.code_lines_lst = []
         self.chunk_ranges_lst = []
         self.chunk_notes_lst = []
+
+        # Kontrola funkcji i numerów linii notatki względem jednostek pliku
+        self.line_check = None
 
         # Odpowiedź modelu, usterki, które w niej zostały po poprawkach, i ścieżka zapisanej notatki
         self.generated_text = ""
@@ -268,12 +272,15 @@ class FileNote:
 
         Kawałki wyznacza `CodeChunks` po granicach jednostek kodu; plik krótki to jeden kawałek, czyli zwykłe wywołanie.
         Błąd modelu (`LlmError`) przechodzi do wołającego.
-        Wypełnia: `generated_text`, `problems_lst`, `code_lines_lst`, `chunk_ranges_lst`. Czyta: `code_text`, `source_file`, `context`.
+        Wypełnia: `generated_text`, `problems_lst`, `code_lines_lst`, `chunk_ranges_lst`, `line_check`. Czyta: `code_text`, `source_file`, `context`.
         """
         # Podział kodu (jedna linia kodu dla modelu na linię pliku) na kawałki według jednostek pliku
         self.code_lines_lst = self.code_text.split("\n")
         chunks = _chunks.CodeChunks(self.source_file.units_lst, len(self.code_lines_lst), self.context.config.chunk_lines)
         self.chunk_ranges_lst = chunks.run()
+
+        # Kontrola funkcji i numerów linii dla każdej odpowiedzi modelu (notatka pliku, kawałka i redaktora)
+        self.line_check = _note_check.LineReferenceCheck(self.template, self.source_file.units_lst, len(self.code_lines_lst))
 
         # Jedno wywołanie dla pliku w całości, a dla długiego pliku kawałki i redakcja
         if len(self.chunk_ranges_lst) == 1:
@@ -290,11 +297,12 @@ class FileNote:
     ) -> tuple[str, list[str]]:
         """Woła model agenta `agent_name` przez `Generation` (kontrola formy notatki dla roli pliku, prośby o poprawki) i zwraca tekst oraz usterki.
 
-        Kontrole dodatkowe (numery linii) dojdą w kolejnym kroku w jednym miejscu, dla wszystkich wywołań.
-        Czyta: `context`, `template`, `source_file`. Parametr `target` to opis w logu.
+        Kontrola dodatkowa to `LineReferenceCheck`: funkcje i numery linii w notatce muszą zgadzać się z kodem,
+        a rozbieżności wracają do modelu jak usterki formy.
+        Czyta: `context`, `template`, `source_file`, `line_check`. Parametr `target` to opis w logu.
         """
-        # Wywołanie modelu z kontrolą formy dla roli pliku
-        extra_checks_lst = []
+        # Wywołanie modelu z kontrolą formy dla roli pliku i kontrolą numerów linii
+        extra_checks_lst = [self.line_check]
         generated_pair = self.context.generation.generate(agent_name, prompt_data_dic, self.template, self.source_file.role, extra_checks_lst, target)
 
         return generated_pair

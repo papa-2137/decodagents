@@ -36,6 +36,11 @@ CODE_NOTE_TEXT = (
     "## Funkcje\n- `Robot` (3-5) - klasa robota.\n\n## Czynności\n1. **Start** (`Robot`:3) Uruchamia proces.\n\n"
     "## Braki wiedzy\nBrak.\n"
 )
+# Notatka bez odsyłaczy do linii i bez pozycji funkcji, poprawna dla każdego pliku robota (testy grafu i przebiegu)
+PLAIN_NOTE_TEXT = (
+    "## Cel\nOpis pliku.\n\n## Rola w przepływie\nRola pliku.\n\n## Funkcje\nBrak.\n\n"
+    "## Czynności\n1. **Start** Robi coś.\n\n## Braki wiedzy\nBrak.\n"
+)
 CONFIG_NOTE_TEXT = "## Cel\nAdres systemu.\n\n## Rola w przepływie\nCzytany przy starcie.\n\n## Braki wiedzy\nBrak.\n"
 
 
@@ -422,6 +427,40 @@ def test_file_note_does_not_chunk_file_not_longer_than_chunk_lines(
     assert fake_chat_model.calls_count == 1
     assert "Plik jest długi" not in read_user_text(fake_chat_model)
     assert "kawałki (" not in read_log_text(file_note)
+
+
+def test_file_note_returns_wrong_line_range_to_model_and_saves_corrected_note(
+    tmp_path,
+) -> None:
+    """Zły zakres linii funkcji wraca do modelu jako usterka, a poprawiona notatka jest zapisana bez usterek."""
+    # Pierwsza odpowiedź ma zły zakres klasy `Robot` (w kodzie 3-5), druga jest poprawna.
+    wrong_note_text = CODE_NOTE_TEXT.replace("- `Robot` (3-5)", "- `Robot` (6-7)")
+    fake_chat_model = _fakes.FakeChatModel(responses_lst=[wrong_note_text, CODE_NOTE_TEXT])
+    file_note = make_file_note(tmp_path, fake_chat_model, "main.py")
+    note_result = file_note.run()
+
+    # Dwa wywołania, usterka w prośbie o poprawkę i poprawna notatka w wyniku
+    assert fake_chat_model.calls_count == 2
+    fix_request_text = "\n".join(message.text for message in fake_chat_model.last_messages_lst)
+    assert "[Funkcje] `Robot`: w kodzie ma linie 3-5, a w notatce 6-7." in fix_request_text
+    assert note_result.problems_lst == []
+    assert "- `Robot` (3-5)" in read_output_file(file_note, "notatki/pliki/main.py.md")
+
+
+def test_file_note_keeps_line_problems_in_result_when_model_does_not_fix_them(
+    tmp_path,
+) -> None:
+    """Zła linia, której model nie poprawia po wszystkich ponowieniach, zostaje w `problems_lst` wyniku, a notatka jest zapisana."""
+    # Model za każdym razem odsyła czynność z linią spoza pliku (`main.py` ma 8 linii).
+    wrong_note_text = CODE_NOTE_TEXT.replace("(`Robot`:3)", "(`Robot`:99)")
+    fake_chat_model = _fakes.FakeChatModel(responses_lst=[wrong_note_text])
+    file_note = make_file_note(tmp_path, fake_chat_model, "main.py")
+    note_result = file_note.run()
+
+    # Wywołanie pierwsze i dwa ponowienia, usterka w wyniku, notatka zapisana
+    assert fake_chat_model.calls_count == 3
+    assert note_result.problems_lst == ["[Czynności] `Robot`:99: linia 99 jest poza plikiem - plik ma 8 linii."]
+    assert os.path.isfile(os.path.join(file_note.context.output.output_dir, "notatki", "pliki", "main.py.md"))
 
 
 def test_file_note_passes_editor_error_through_when_merging_chunks_fails(
