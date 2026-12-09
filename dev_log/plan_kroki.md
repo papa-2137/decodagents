@@ -185,17 +185,17 @@ Fazy: A Fundament (1-6) · B Model, szablony i prompty (7-11) · C Formaty i wie
 
 **Krok 29. Pytania kontrolne: `Examiner`**
 - **Funkcja:** pytania z kodu z miejscem odpowiedzi - człowiek sprawdza w kilocode, czy wiedza w notatkach wystarcza (W9).
-- **Robimy:** przenieś z v1 `agents/examiner.py` i prompt: `Examiner(context, file, plan)` - 3 pytania z kodu pliku (bez notatki), kontrola miejsc (`Gdzie w kodzie: plik:linia` w badanym pliku i jego liniach) jako kontrola dodatkowa `Generation`; węzeł `examiner` przez `Send` (pliki z notatką), reducer `questions`; profil `small`; testy (kontrola miejsc `parametrize`, poprawka po złej linii, błąd modelu → brak części i wpis w logu).
+- **Robimy:** przenieś z v1 `agents/examiner.py` i prompt: `Examiner(context, project_map, source_file)` - 3 pytania z kodu pliku (bez notatki), kontrola miejsc (`Gdzie w kodzie: plik:linia` w badanym pliku i jego liniach) jako kontrola dodatkowa `Generation`; węzeł `examiner` przez `Send` (pliki z notatką), reducer `questions`; profil `small`; testy (kontrola miejsc `parametrize`, poprawka po złej linii, błąd modelu → brak części i wpis w logu).
 - **Sprawdzamy:** `python -m pytest tests/unit`.
 
 **Krok 30. `index.md`: `IndexWriter`**
 - **Funkcja:** punkt wyjścia zestawu - mapa wszystkich wyników, bez wywołania modelu (W10, O5).
-- **Robimy:** `agents/index_writer.py` - `IndexWriter(context, project_map, plan, notes, questions)`: `run()`: `_write_questions` (części egzaminatorów w kolejności czytania ze skanera → `notatki/pytania_kontrolne.md`) → `_write_reports` (`NoteReports`) → `_build_index` (nagłówek, O projekcie - podsumowanie planu, Jak czytać i Pliki wyników - stały tekst z szablonu, Kolejność czytania, Spis notatek z pierwszym zdaniem „Celu”, Drzewo plików z rolami, Pokrycie) → `_save`; węzeł `index` (zastępuje tymczasowe wołanie `NoteReports` z kroku 25); budżet logiki 120; testy.
+- **Robimy:** `agents/index_writer.py` - `IndexWriter(context, project_map, plan, notes_lst, questions_lst)`: `run()`: `_write_questions` (części egzaminatorów w kolejności czytania ze skanera → `notatki/pytania_kontrolne.md`) → `_write_reports` (`NoteReports`) → `_build_index` (nagłówek, O projekcie - podsumowanie planu, Jak czytać i Pliki wyników - stały tekst z szablonu, Kolejność czytania, Spis notatek z pierwszym zdaniem „Celu”, Drzewo plików z rolami, Pokrycie) → `_save`; węzeł `index` (zastępuje tymczasowe wołanie `NoteReports` z kroku 25); budżet logiki 120; testy.
 - **Sprawdzamy:** `python -m pytest tests/unit`; przebieg robota 03 - na górze `decodagents_notes` tylko `index.md`, `starting_prompt.md`, `notatki/`; użytkownik czyta `index.md`.
 
 **Krok 31. Pełny przebieg i porównanie z v1** `[zgoda]`
 - **Funkcja:** komplet wyników v2 oceniony względem działającej wersji v1.
-- **Robimy:** pełne przebiegi robotów 01k, 02, 03; zestawienie w raporcie (dla każdego robota): czas, tokeny i liczba wywołań v1 (z `wzorce_v1\...\_robocze\zuzycie.md`) i v2 (z podsumowania przebiegu i `run_log.txt`); porównanie treści (notatki, przebiegi, pytania, index; agregaty v1 nie mają odpowiednika - przekroje liczy przyszły model); lista różnic z oceną (zamierzone / do poprawy); instrukcja testu w kilocode: otworzyć sam `decodagents_notes` robota 03, wkleić `starting_prompt.md`, zadać pytania z `pytania_kontrolne.md` i kilka przekrojowych; poprawki - jako kroki 31a, 31b… po decyzji użytkownika.
+- **Robimy:** pełne przebiegi robotów 01k, 02, 03; zestawienie w raporcie (dla każdego robota): czas, tokeny i liczba wywołań v1 (z `wzorce_v1\...\_robocze\zuzycie.md`) i v2 (z podsumowania przebiegu i `run_log.txt`); porównanie treści (notatki, przebiegi, pytania, index; agregaty v1 nie mają odpowiednika - przekroje liczy przyszły model); lista różnic z oceną (zamierzone / do poprawy); instrukcja testu w kilocode: otworzyć sam `decodagents_notes` robota 03, wkleić `starting_prompt.md`, zadać pytania z `pytania_kontrolne.md` i kilka przekrojowych; poprawki - jako kroki 31a, 31b… po decyzji użytkownika. **Wykonane inaczej (zgoda użytkownika):** robot 03 na `medium`, 01k i 02 na `small`; bez testu w kilocode (instrukcja w raporcie kroku, do wykonania później); zestawienie w `dev_log/porownanie_v1_v2.md`.
 - **Sprawdzamy:** użytkownik wykonuje test w kilocode i akceptuje wyniki. ✅ **M6**
 
 ### Faza G - Rozszerzalność i porządek
@@ -212,7 +212,7 @@ Fazy: A Fundament (1-6) · B Model, szablony i prompty (7-11) · C Formaty i wie
 
 **Krok 34. Przebieg kontrolny i rozmiar kodu**
 - **Funkcja:** znany koszt, czas i rozmiar przed użyciem na docelowym komputerze.
-- **Robimy:** pełne przebiegi robotów 01k, 02, 03; dobór `max_concurrency` i profili; zestawienie w raporcie: logika pakietu (`python -m tests.logic_lines`; cel ≤ ok. 2 150, budżety z `plan.md` sekcja 13), linie testów (cel: nie więcej niż kod), liczba węzłów grafu, klas wymiany, szablonów; porównanie z v1 (logika 3 334 tą samą miarą, 6 834 / 6 244 linii, 16 węzłów, 27 klas danych, 17 szablonów); propozycje uproszczeń, jeśli cel przekroczony (zmiany = zgoda).
+- **Robimy:** pełne przebiegi robotów 01k, 02, 03; dobór `max_concurrency` i profili; zestawienie w raporcie: logika pakietu (`python -m tests.logic_lines`; cel ≤ ok. 2 150, budżety z `plan.md` sekcja 13), linie testów (cel: nie więcej niż kod), liczba węzłów grafu, klas wymiany, szablonów; porównanie z v1 (logika 3 334 tą samą miarą, 6 834 / 6 244 linii, 16 węzłów, 27 klas danych, 17 szablonów); propozycje uproszczeń, jeśli cel przekroczony (zmiany = zgoda). **Z kroku 31 (zgoda użytkownika):** po odchudzeniu rozważyć dołożenie `Punktów wejścia` i `Punktów frameworka` do `index.md` (ok. 6 linii) oraz linii podsumowania z liczbą notatek i plików bez notatki (ok. 3 linie w `run.py`); wymaga zmieszczenia się w celu ok. 2 150.
 - **Sprawdzamy:** wszystkie przebiegi bez błędów; użytkownik akceptuje. ✅ **M7**
 
 ### Faza H - Wdrożenie i zamknięcie
