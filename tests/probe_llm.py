@@ -136,6 +136,14 @@ class LlmProbe:
         błędów w trzech sprawdzeniach.
         Wypełnia: `model_client`, `profile_dic`. Zmienia: `config` (agent `probe`). Czyta: `profile_name`, `run_log`.
         """
+        # Nieznany profil to błąd startu z listą profili z configu (`ModelClient` już tego nie sprawdza).
+        profile_names_lst = list(self.config.llm_profiles_dic)
+        if self.profile_name not in profile_names_lst:
+            raise _llm.LlmError(
+                f"Profil modelu '{self.profile_name}' nie istnieje w llm.profiles w config.yaml. "
+                f"Profile w configu: {', '.join(profile_names_lst)}."
+            )
+
         # Agent `probe` przypisany do badanego profilu (zmiana tylko w tej kopii configu, w pamięci).
         self.config.llm_agents_dic[self.probe_agent_name] = self.profile_name
 

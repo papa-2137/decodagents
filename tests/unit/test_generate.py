@@ -191,8 +191,8 @@ def test_generate_returns_remaining_problems_after_limit(
 
 def test_generate_keeps_better_version_when_fix_is_worse(tmp_path):
     """Poprawka z większą liczbą problemów nie zastępuje lepszej wersji."""
-    # Druga odpowiedź ma dodatkowo sekcję spoza szablonu, więc ma dwa problemy zamiast jednego.
-    worse_text = TEXT_WITHOUT_GOAL + "\n## Obcy\nTreść.\n"
+    # Druga odpowiedź nie ma żadnej sekcji, więc ma dwa problemy zamiast jednego (brak sekcji i brak `Cel`).
+    worse_text = "Bez sekcji.\n"
     fake_chat_model = make_fake_chat_model(TEXT_WITHOUT_GOAL, worse_text)
     generation = make_generation(tmp_path, fake_chat_model, form_fix_attempts=1)
     answer_text, problems_lst = call_generate(generation, tmp_path)

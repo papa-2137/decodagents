@@ -6,7 +6,6 @@ bez tracebacku; traceback nieoczekiwanego błędu trafia do `notatki/_robocze/ru
 Warstwa: program - jedyne miejsce, które składa moduły rdzenia w całość.
 """
 
-import collections
 import os
 import sys
 
@@ -29,7 +28,7 @@ class RunError(Exception):
 # --- DecodagentsRun ---
 
 class DecodagentsRun:
-    """Przebieg programu na jednym robocie: od sprawdzenia katalogu robota do podsumowania skanu i zużycia modeli.
+    """Przebieg programu na jednym robocie: od sprawdzenia katalogu robota do krótkiego podsumowania przebiegu.
 
     Po co: jedno miejsce, które zna kolejność kroków programu i decyduje, co zrobić z błędem: błąd użytkownika
     kończy program jedną linią na ekranie, a nieoczekiwany błąd zostawia traceback w logu.
@@ -75,8 +74,9 @@ class DecodagentsRun:
         `starting_prompt.md` dla przyszłego modelu). Błąd użytkownika na tym etapie (zły katalog robota,
         błąd w configu, obcy katalog wyników, brak szablonu `starting_prompt.md`) kończy program jedną linią
         komunikatu na ekranie błędów i kodem 1, zanim powstanie log. Potem otwiera log, wykonuje przebieg
-        (parametry, wspólne obiekty agentów, graf) i zapisuje podsumowanie skanu oraz zużycia modeli; błąd
-        w trakcie przebiegu (także brak rozpoznanej technologii robota) trafia do logu z tracebackiem.
+        (parametry, wspólne obiekty agentów, graf) i zapisuje krótkie podsumowanie; błąd w trakcie przebiegu
+        (także brak rozpoznanej technologii robota albo technologia bez implementacji) trafia do logu z tracebackiem,
+        a na ekranie jest jedna linia błędu.
         """
         # Sprawdzenia i przygotowania, po których błąd użytkownika kończy program, zanim powstanie log.
         try:
@@ -89,11 +89,9 @@ class DecodagentsRun:
             start_error_exit_code = self.exit_code
             return start_error_exit_code
 
-        # Log, przebieg programu i podsumowania.
+        # Log, przebieg programu i podsumowanie.
         self._open_log()
         self._execute()
-        self._write_scan_summary()
-        self._write_plan_summary()
         self._write_summary()
 
         exit_code = self.exit_code
@@ -196,7 +194,7 @@ class DecodagentsRun:
     def _write_parameters(
         self,
     ) -> None:
-        """Zapisuje w logu parametry przebiegu: robota, config, katalog wyników, przypisanie agentów i technologie.
+        """Zapisuje w logu parametry przebiegu: katalog robota, plik configu i katalog wyników.
 
         Czyta: `project_path`, `config`, `output`, `run_log`.
         """
@@ -204,12 +202,6 @@ class DecodagentsRun:
         self.run_log.write("main", f"robot: {self.project_path}")
         self.run_log.write("main", f"config: {self.config.config_path}")
         self.run_log.write("main", f"wyniki: {self.output.output_dir}")
-
-        # Przypisanie agentów do profili modeli i włączone technologie.
-        agents_text = ", ".join(f"{agent_name}={profile_name}" for agent_name, profile_name in self.config.llm_agents_dic.items())
-        technologies_text = ", ".join(self.config.technologies_lst)
-        self.run_log.write("main", f"agenci: {agents_text}")
-        self.run_log.write("main", f"technologie: {technologies_text}")
 
     def _create_context(
         self,
@@ -233,84 +225,33 @@ class DecodagentsRun:
         run_graph = _graph.RunGraph(self.context)
         self.graph_state = run_graph.run(self.project_path)
 
-    def _write_scan_summary(
-        self,
-    ) -> None:
-        """Zapisuje w logu podsumowanie skanu: technologię, liczbę plików według ról, punkty wejścia, sekrety i puste pliki.
-
-        Bez wyniku skanu (przebieg przerwany albo zakończony błędem przed końcem skanu) nic nie zapisuje.
-        Czyta: `graph_state`, `run_log`.
-        """
-        # Bez stanu końcowego grafu albo bez mapy projektu nie ma czego podsumować.
-        if self.graph_state is None or "project_map" not in self.graph_state:
-            return
-
-        # Mapa projektu ze stanu i liczba plików każdej roli (role w kolejności alfabetycznej).
-        project_map = self.graph_state["project_map"]
-        role_counts = collections.Counter(source_file.role for source_file in project_map.files_lst)
-        role_counts_text = ", ".join(f"{role_name} {role_count}" for role_name, role_count in sorted(role_counts.items()))
-
-        # Punkty wejścia, pominięte sekrety i puste pliki zapisane słowami; brak oznaczamy słowem „brak”.
-        entrypoint_texts_lst = [f"{entrypoint.relative_path} ({entrypoint.reason})" for entrypoint in project_map.entrypoints_lst]
-        entrypoints_text = "; ".join(entrypoint_texts_lst) or "brak"
-        secrets_text = ", ".join(project_map.secret_paths_lst) or "brak"
-        empty_files_text = ", ".join(project_map.empty_paths_lst) or "brak"
-
-        # Linie podsumowania skanu.
-        files_count = len(project_map.files_lst)
-        note_files_count = len(project_map.note_files_lst)
-        self.run_log.write("main", f"technologia robota: {project_map.technology_name}")
-        self.run_log.write("main", f"pliki: {files_count} ({role_counts_text})")
-        self.run_log.write("main", f"pliki do notatek: {note_files_count}")
-        self.run_log.write("main", f"punkty wejścia: {entrypoints_text}")
-        self.run_log.write("main", f"pominięte sekrety: {secrets_text}")
-        self.run_log.write("main", f"puste pliki: {empty_files_text}")
-
-    def _write_plan_summary(
-        self,
-    ) -> None:
-        """Zapisuje w logu podsumowanie planu: framework robota, liczbę plików z wskazówką i z przypisaną wiedzą oraz liczbę usterek.
-
-        Bez planu w stanie końcowym (przebieg przerwany albo zakończony błędem przed końcem planisty) nic nie zapisuje.
-        Czyta: `graph_state`, `run_log`.
-        """
-        # Bez stanu końcowego grafu albo bez planu nie ma czego podsumować.
-        if self.graph_state is None or "plan" not in self.graph_state:
-            return
-
-        # Plan ze stanu i usterki zgłoszone do tej pory (na tym etapie pochodzą tylko od planisty).
-        project_plan = self.graph_state["plan"]
-        problems_lst = self.graph_state.get("problems_lst", [])
-
-        # Framework słowami: nazwa z plikiem wiedzy albo „brak”.
-        if project_plan.framework_name:
-            framework_text = f"{project_plan.framework_name} (wiedza: {project_plan.framework_knowledge_path})"
-        else:
-            framework_text = "brak"
-
-        # Liczba plików z niepustą wskazówką i z co najmniej jednym plikiem wiedzy, na tle wszystkich plików planu.
-        planned_files_count = len(project_plan.hints_dic)
-        hinted_files_count = sum(1 for hint_text in project_plan.hints_dic.values() if hint_text)
-        knowledge_files_count = sum(1 for knowledge_paths_lst in project_plan.knowledge_paths_dic.values() if knowledge_paths_lst)
-
-        # Linie podsumowania planu.
-        self.run_log.write("main", f"framework: {framework_text}")
-        self.run_log.write(
-            "main",
-            f"plan: wskazówki {hinted_files_count}/{planned_files_count}, "
-            f"pliki z wiedzą {knowledge_files_count}/{planned_files_count}, usterki {len(problems_lst)}",
-        )
-
     def _write_summary(
         self,
     ) -> None:
-        """Zapisuje podsumowanie przebiegu: tabelę zużycia modeli, linię z sumą i (po sukcesie) miejsce wyników.
+        """Zapisuje podsumowanie przebiegu w czterech liniach: technologia i pliki, framework, zużycie modeli, miejsce wyników.
 
-        Czyta: `run_log`, `output`, `exit_code`.
+        Linie o skanie i frameworku są tylko wtedy, gdy graf zdążył je policzyć (przebieg przerwany albo zakończony błędem
+        wcześniej ich nie ma); linia zużycia jest zawsze, a ostatnia, `gotowe`, tylko po sukcesie.
+        Czyta: `graph_state`, `run_log`, `output`, `exit_code`.
         """
-        # Tabela zużycia modeli w `zuzycie.md` i linia z sumą w logu.
+        # Mapa projektu i plan ze stanu końcowego grafu (po przerwanym przebiegu ich brakuje).
+        state_dic = self.graph_state or {}
+        project_map = state_dic.get("project_map")
+        project_plan = state_dic.get("plan")
+
+        # Linia o skanie: technologia i liczba plików z podziałem na notatki, sekrety i puste.
+        if project_map is not None:
+            counts_text = f"{len(project_map.files_lst)} (do notatek {len(project_map.note_files_lst)}, sekrety {len(project_map.secret_paths_lst)}, puste {len(project_map.empty_paths_lst)})"
+            self.run_log.write("podsumowanie", f"technologia: {project_map.technology_name}, pliki: {counts_text}")
+
+        # Linia o frameworku: nazwa z plikiem wiedzy albo „brak”.
+        if project_plan is not None:
+            framework_text = f"{project_plan.framework_name} (wiedza: {project_plan.framework_knowledge_path})" if project_plan.framework_name else "brak"
+            self.run_log.write("podsumowanie", f"framework: {framework_text}")
+
+        # Linia z sumą zużycia modeli (liczba wywołań, tokeny, czas).
         self.run_log.write_usage()
 
         # Po sukcesie ostatnia linia wskazuje, gdzie są wyniki.
         if self.exit_code == 0:
-            self.run_log.write("main", f"gotowe - wyniki: {self.output.output_dir}")
+            self.run_log.write("podsumowanie", f"gotowe - wyniki: {self.output.output_dir}")

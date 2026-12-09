@@ -72,7 +72,7 @@ def test_prepare_again_clears_notes_but_keeps_marker_and_top_files(tmp_path):
     # Pierwsze przygotowanie i wyniki zapisane w katalogu notatek oraz na górze.
     output = make_prepared_output(tmp_path)
     write_file(os.path.join(output.output_dir, "index.md"), "stary index")
-    write_file(os.path.join(output.notes_dir, "przekroje.md"))
+    write_file(os.path.join(output.notes_dir, "stary_plik.md"))
     write_file(os.path.join(output.notes_dir, "pliki", "src", "a.py.md"))
 
     # Ponowne przygotowanie tego samego katalogu.

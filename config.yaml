@@ -24,10 +24,7 @@ llm:
     editor: medium
     reviewer: medium
     flow_writer: medium
-    cross_writer: medium
-    cross_merger: medium
     examiner: small
-    index_writer: medium
   # Najwięcej wywołań modelu naraz.
   max_concurrency: 4
   # Najwięcej ponowień wywołania, gdy odpowiedź ma błędy formy (brakujące nagłówki, złe odwołania do linii).
@@ -59,9 +56,7 @@ scan:
     - '://[^/\s:@]+:(?P<wartosc>[^@\s/]+)@'
 
 # Analiza plików: plik dłuższy niż chunk_lines linii jest opisywany po kawałkach; plik większy niż
-# max_file_size_kb nie trafia do modelu (bezpiecznik, np. wygenerowany kod); cross_input_chars to
-# najwięcej znaków notatek podawanych naraz agentowi przekrojów.
+# max_file_size_kb nie trafia do modelu (bezpiecznik, np. wygenerowany kod).
 analysis:
   chunk_lines: 1000
   max_file_size_kb: 500
-  cross_input_chars: 200000

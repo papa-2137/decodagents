@@ -46,10 +46,10 @@ Fakt z bazy wiedzy, którego nie widać w kodzie, ma oznaczone źródło: `(wied
 
 Poza notatką kod czyta w wynikach modelu tylko to, co opisują komentarze szablonów:
 
-- `plan.md`: sekcja „Framework” to jedna linia ``<nazwa> - wiedza: frameworki/<plik>.md`` albo samo `brak` (framework bez pliku wiedzy też jest `brak`: robot dostaje wtedy `przebieg.md`); „Kolejność czytania” to lista numerowana ścieżek w odwrotnych apostrofach; w „Pliki” każdy plik ma podsekcję `### <ścieżka>` z liniami `Wskazówka:` i `Wiedza:` (ścieżki z `wiedza/` po przecinku albo `brak`),
+- `plan.md`: sekcja „Framework” to jedna linia ``<nazwa> - wiedza: frameworki/<plik>.md`` albo samo `brak` (framework bez pliku wiedzy też jest `brak`: robot dostaje wtedy `przebieg.md`); „Wiedza” to lista ścieżek z `wiedza/`, po jednej w linii (punktor i odwrotne apostrofy dozwolone), albo `brak`. Plan jest jeden na robota; kolejność czytania liczy skaner,
 - `recenzja.md`: uwagi to linie ``- [<sekcja notatki>] <opis>``, a brak uwag to dokładnie `Brak uwag.` (kod uznaje za brak uwag także samo `Brak.`),
 - `pytania_kontrolne.md`: pod każdym z trzech pytań stoi linia ``Gdzie w kodzie: `<plik>`:<linia>``,
-- odsyłacze do notatek: z plików w `notatki/` (przebiegi, przekroje) `[src/plik.py](pliki/src/plik.py.md)`, z `index.md` `[src/plik.py](notatki/pliki/src/plik.py.md)`; miejsce w kodzie zawsze tak jak w notatce, `` `funkcja`:linia ``.
+- odsyłacze do notatek: z plików w `notatki/` (przebiegi) `[src/plik.py](pliki/src/plik.py.md)`, z `index.md` `[src/plik.py](notatki/pliki/src/plik.py.md)`; miejsce w kodzie zawsze tak jak w notatce, `` `funkcja`:linia ``.
 
 ## Spis szablonów
 
@@ -63,10 +63,8 @@ Plik wyniku jest liczony od `<robot>/decodagents_notes/`. W każdym szablonie te
 | `przebieg_frameworku.md` | `notatki/przebieg_frameworku.md` (robot z frameworkiem) | nagłówek: kod; sekcje: model (`FlowWriter`) |
 | `przebieg_transakcji.md` | `notatki/przebieg_transakcji.md` (robot z frameworkiem) | nagłówek: kod; sekcje: model (`FlowWriter`) |
 | `przebieg.md` | `notatki/przebieg.md` (robot bez frameworka, zamiast dwóch powyższych) | nagłówek: kod; sekcje: model (`FlowWriter`) |
-| `przekroje.md` | `notatki/przekroje.md` | nagłówek: kod; sekcje: model (`CrossSectionWriter`) |
 | `pytania_kontrolne.md` | `notatki/pytania_kontrolne.md` | część jednego pliku: model (`Examiner`); plik końcowy: kod (`IndexWriter`) |
-| `przeglad_indeksu.md` | sekcja „Przegląd” w `index.md` | model (`IndexWriter`) |
-| `index.md` | `index.md` | kod (`IndexWriter`); przegląd od modelu, stałe teksty z szablonu, reszta ze skanu, planu i notatek |
+| `index.md` | `index.md` | kod (`IndexWriter`), bez modelu: stałe teksty z szablonu, reszta z planu, skanu i notatek |
 | `starting_prompt.md` | `starting_prompt.md` | kopia bez zmian i bez modelu (`OutputDir`, wołana z `DecodagentsRun`) |
 
 Pliki `notatki/braki_wiedzy.md` i `notatki/uwagi_recenzji.md` składa kod (`NoteReports`) z notatek i wyników recenzji; nie mają szablonów.
@@ -78,25 +76,22 @@ Bez zmiany kodu wolno zmieniać instrukcje w komentarzach, wymagalność sekcji 
 | Szablon | Co czyta kod | Klasa (moduł) |
 |---|---|---|
 | `notatka.md` | nagłówek: linie `Plik:`, `Rola:`, `Wygenerowano:`, znaczniki `<plik>`, `<rola>`, `<data>` | `FileNote` (`agents/file_note.py`) |
-| | sekcja `Cel`, w tym jej pierwsze zdanie do spisu notatek | `FlowWriter`, `CrossSectionWriter`, `IndexWriter` |
+| | sekcja `Cel`, w tym jej pierwsze zdanie do spisu notatek | `FlowWriter`, `IndexWriter` |
 | | sekcja `Funkcje` i składnia pozycji ``- `nazwa` (start-koniec) - opis`` | `LineReferenceCheck` (`note_check.py`) |
 | | sekcje `Czynności`, `Błędy i wyjątki`, `Systemy i dostępy` | `FlowWriter` (`agents/flow_writer.py`) |
-| | sekcje `Dane`, `Ustawienia`, `Błędy i wyjątki`, `Systemy i dostępy`, `Terminy` | `CrossSectionWriter` (`agents/cross_writer.py`) |
 | | sekcja `Braki wiedzy` i treść `Brak.` | `NoteReports` (`reports.py`) |
 | `plan.md` | nagłówek (`<robot>`, `Wygenerowano:`) | `Planner` (`agents/planner.py`) |
-| `plan.md` | sekcje `Podsumowanie`, `Framework`, `Kolejność czytania`, `Pliki`; linie `Wskazówka:` i `Wiedza:` | `PlanCheck` (`agents/planner.py`) |
+| `plan.md` | sekcje `Podsumowanie`, `Framework`, `Wiedza`; linia frameworka i lista ścieżek wiedzy | `PlanCheck` (`agents/planner.py`) |
 | `recenzja.md` | sekcja `Uwagi` i zapis braku uwag (`Brak uwag.`, `Brak.`) | `FileNote` (`agents/file_note.py`) |
 | `przebieg_frameworku.md`, `przebieg_transakcji.md`, `przebieg.md` | tylko nagłówek (`<robot>`, `Wygenerowano:`) i nazwa szablonu; nazw sekcji kod nie czyta | `FlowWriter` (`agents/flow_writer.py`) |
-| `przekroje.md` | tylko nagłówek (`<robot>`, `Wygenerowano:`) i nazwa szablonu; nazw sekcji kod nie czyta | `CrossSectionWriter` (`agents/cross_writer.py`) |
 | `pytania_kontrolne.md` | sekcja `Pytania`, linia `Gdzie w kodzie: <plik>:<linia>`; tekst przed sekcją z `<robot>` i `<data>` | `Examiner` (`agents/examiner.py`), `IndexWriter` |
-| `przeglad_indeksu.md` | nic poza nazwą szablonu i poziomem nagłówków (sekcje wchodzą do `index.md` jako `###`) | `IndexWriter` (`agents/index_writer.py`) |
-| `index.md` | nagłówek (`<robot>`, `<technologia>`, `<framework>`, `<data>`) i wszystkie sekcje: `Przegląd`, `Jak czytać ten zestaw`, `Kolejność czytania`, `Spis notatek`, `Pliki wyników`, `Drzewo plików`, `Pokrycie` | `IndexWriter` (`agents/index_writer.py`) |
+| `index.md` | nagłówek (`<robot>`, `<technologia>`, `<framework>`, `<data>`) i wszystkie sekcje: `O projekcie`, `Jak czytać ten zestaw`, `Kolejność czytania`, `Spis notatek`, `Pliki wyników`, `Drzewo plików`, `Pokrycie` | `IndexWriter` (`agents/index_writer.py`) |
 | `starting_prompt.md` | tylko nazwa pliku i brak znaczników do podstawienia; nazwy plików wyników w treści muszą zgadzać się z układem wyników | `OutputDir` (`output.py`) |
 
 ## Pliki składane z części
 
 - `pytania_kontrolne.md` opisuje część jednego pliku robota, czyli sekcję „Pytania”. Egzaminator pisze tylko ją, a plik końcowy składa kod: nagłówek z szablonu (tekst przed sekcją, bez komentarza, z podstawionymi `<robot>` i `<data>`), potem dla każdego pliku w kolejności czytania nagłówek `## <ścieżka>` i pytania egzaminatora.
-- `index.md` opisuje cały indeks. „Jak czytać ten zestaw” i „Pliki wyników” mają stały tekst, który kod kopiuje z szablonu w całości (`Template.cut_section`); opisy przebiegu są w nim warunkowe (z frameworkiem albo bez), więc nie zależą od tego, które pliki powstały. „Przegląd” składa się z trzech sekcji od modelu (`przeglad_indeksu.md`) wstawionych jako podsekcje `###`. Kolejność czytania, spis notatek, drzewo plików i pokrycie kod składa z planu, notatek i skanu.
+- `index.md` opisuje cały indeks. „Jak czytać ten zestaw” i „Pliki wyników” mają stały tekst, który kod kopiuje z szablonu w całości (`Template.cut_section`); opisy przebiegu są w nim warunkowe (z frameworkiem albo bez), więc nie zależą od tego, które pliki powstały. „O projekcie” to podsumowanie z planu. Kolejność czytania, spis notatek, drzewo plików i pokrycie kod składa z planu, notatek i skanu.
 
 ## Klasy wymiany
 

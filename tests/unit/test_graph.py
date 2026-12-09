@@ -13,7 +13,7 @@ import decodagents.output as _output
 import decodagents.progress as _progress
 import decodagents.technologies.base as _base
 import tests.fakes as _fakes
-from tests.unit.test_planner import make_file_entry, make_plan_text
+from tests.unit.test_planner import make_plan_text
 
 
 REPO_CONFIG = os.path.join(os.path.dirname(__file__), "..", "..", "config.yaml")
@@ -73,18 +73,18 @@ def test_run_scans_example_project_and_plans_it_into_state(
     """Graf zapisuje w stanie końcowym katalog robota, mapę projektu i plan, a w logu etapy `scan` i `planner` z początkiem i końcem."""
     # Graf uruchomiony na kopii projektu przykładowego z modelem zwracającym poprawny plan.
     project_root = copy_example_project(tmp_path)
-    fake_chat_model = _fakes.FakeChatModel(responses_lst=[make_plan_text(EXAMPLE_NOTE_PATHS_LST)])
+    fake_chat_model = _fakes.FakeChatModel(responses_lst=[make_plan_text()])
     graph_context = make_graph_context(project_root, fake_chat_model)
     graph_state = _graph.RunGraph(graph_context).run(project_root)
 
-    # Stan końcowy: katalog robota, mapa z technologią Python i sześcioma plikami do notatek oraz plan tych plików.
+    # Stan końcowy: katalog robota, mapa z technologią Python, sześcioma plikami do notatek i ich kolejnością czytania oraz plan robota.
     project_map = graph_state["project_map"]
     project_plan = graph_state["plan"]
     assert graph_state["project_root"] == project_root
     assert project_map.technology_name == "python"
     assert len(project_map.note_files_lst) == 6
-    assert sorted(project_plan.hints_dic) == EXAMPLE_NOTE_PATHS_LST
-    assert project_plan.reading_order_lst == EXAMPLE_NOTE_PATHS_LST
+    assert sorted(project_map.reading_order_lst) == EXAMPLE_NOTE_PATHS_LST
+    assert project_plan.summary_text == "Robot testowy."
     assert graph_state.get("problems_lst", []) == []
     assert fake_chat_model.calls_count == 1
 
@@ -145,15 +145,13 @@ def test_run_adds_planner_problems_to_state_with_prefix(
     tmp_path,
 ) -> None:
     """Usterka planu, która została po poprawkach, trafia do `problems_lst` stanu z prefiksem `[planner]`, a przebieg idzie dalej."""
-    # Model zawsze zwraca plan bez podsekcji pliku `src/wspolne.py`.
-    partial_paths_lst = [note_path for note_path in EXAMPLE_NOTE_PATHS_LST if note_path != "src/wspolne.py"]
-    entries_lst = [make_file_entry(note_path) for note_path in partial_paths_lst]
-    bad_plan_text = make_plan_text(EXAMPLE_NOTE_PATHS_LST, files_text="\n".join(entries_lst))
+    # Model zawsze zwraca plan z nieistniejącym plikiem wiedzy.
+    bad_plan_text = make_plan_text(knowledge_text="- `systemy/nie_ma.md`")
     fake_chat_model = _fakes.FakeChatModel(responses_lst=[bad_plan_text])
 
     # Uruchomienie grafu: plan jest, a usterka jest w stanie.
     project_root = copy_example_project(tmp_path)
     graph_context = make_graph_context(project_root, fake_chat_model)
     graph_state = _graph.RunGraph(graph_context).run(project_root)
-    assert graph_state["plan"].hints_dic["src/wspolne.py"] == ""
-    assert graph_state["problems_lst"] == ["[planner] Pliki: brak podsekcji `### src/wspolne.py`."]
+    assert graph_state["plan"].knowledge_paths_lst == []
+    assert graph_state["problems_lst"] == ["[planner] Wiedza: plik `systemy/nie_ma.md` nie istnieje w spisie plików wiedzy."]

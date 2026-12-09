@@ -21,35 +21,24 @@ def _decode(
 ) -> str:
     """Zamienia bajty pliku na tekst, wybierając kodowanie według ustalonej kolejności.
 
-    Najpierw szuka na początku bajtów znacznika kolejności (BOM) UTF-8, UTF-16 little-endian lub
-    UTF-16 big-endian i odcina go. Gdy BOM-u nie ma, próbuje ścisłego UTF-8, potem cp1250.
-    Gdy żadne z nich nie pasuje, dekoduje jako UTF-8 i zamienia niepasujące bajty na znak zastępczy.
+    Najpierw szuka na początku bajtów znacznika kolejności (BOM) UTF-16 little- lub big-endian i odcina
+    go. Gdy BOM-u UTF-16 nie ma, próbuje ścisłego UTF-8 (z odcięciem BOM-u UTF-8), potem cp1250
+    z zamianą niepasujących bajtów na znak zastępczy.
     Nie zmienia końców linii - robi to `read_text_safe`.
     """
-    # Sprawdzamy po kolei, czy bajty zaczynają się od znacznika kolejności (BOM) UTF-8, UTF-16 LE albo UTF-16 BE.
-    known_boms_lst = [
-        (codecs.BOM_UTF8, "utf-8"),
-        (codecs.BOM_UTF16_LE, "utf-16-le"),
-        (codecs.BOM_UTF16_BE, "utf-16-be"),
-    ]
-    for bom_bytes, encoding_name in known_boms_lst:
-        # Rozpoznany BOM rozstrzyga o kodowaniu, więc po odcięciu go od razu zwracamy tekst.
-        if file_bytes.startswith(bom_bytes):
-            decoded_text = file_bytes[len(bom_bytes):].decode(encoding_name, errors="replace")
-            return decoded_text
+    # UTF-16 rozpoznajemy po BOM-ie (jego kolejność bajtów mówi też, czy to little-, czy big-endian); kodek utf-16 sam odcina BOM.
+    utf16_boms_tuple = (codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE)
+    if file_bytes.startswith(utf16_boms_tuple):
+        decoded_text = file_bytes.decode("utf-16", errors="replace")
+        return decoded_text
 
-    # Bez BOM-u próbujemy kolejno ścisłego UTF-8 i cp1250; pierwsze kodowanie, które pasuje, wygrywa.
-    strict_encodings_lst = ["utf-8", "cp1250"]
-    for encoding_name in strict_encodings_lst:
-        # Ścisłe dekodowanie kończy się błędem, gdy bajty nie są poprawne w danym kodowaniu.
-        try:
-            decoded_text = file_bytes.decode(encoding_name)
-            return decoded_text
-        except UnicodeDecodeError:
-            pass
+    # Bez BOM-u UTF-16 próbujemy ścisłego UTF-8 (kodek utf-8-sig odcina też BOM UTF-8); gdy nie pasuje, zostaje cp1250.
+    try:
+        decoded_text = file_bytes.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        # Ostatnia deska ratunku: cp1250 z zamianą bajtów bez znaczenia na znak zastępczy, żeby odczyt nigdy nie zawiódł.
+        decoded_text = file_bytes.decode("cp1250", errors="replace")
 
-    # Ostatnia deska ratunku: UTF-8 z zamianą niepasujących bajtów na znak zastępczy, żeby odczyt nigdy nie zawiódł.
-    decoded_text = file_bytes.decode("utf-8", errors="replace")
     return decoded_text
 
 
@@ -58,8 +47,8 @@ def read_text_safe(
 ) -> str:
     """Czyta plik analizowanego projektu jako tekst, z rozpoznaniem kodowania; końce linii zawsze `\\n`.
 
-    Kolejność: BOM (UTF-8, UTF-16 LE, UTF-16 BE), bez BOM ścisły UTF-8, potem cp1250,
-    a na końcu UTF-8 z zamianą złych bajtów na znak zastępczy.
+    Kolejność: BOM UTF-16 (LE, BE), potem ścisły UTF-8 (z BOM-em albo bez), a gdy nie pasuje,
+    cp1250 z zamianą bajtów bez znaczenia na znak zastępczy.
 
     Po co: obce pliki mają różne kodowania; jedno miejsce odczytu daje wszystkim modułom
     ten sam, poprawny tekst i nigdy nie kończy się błędem dekodowania.
@@ -130,8 +119,7 @@ def count_lines(
     w notatkach i kontrola linii opierają się na tym samym liczeniu.
     """
     # Liczba linii z tego samego podziału, którego używa numerowanie.
-    text_lines_lst = _split_lines(text_to_count)
-    line_count = len(text_lines_lst)
+    line_count = len(_split_lines(text_to_count))
 
     return line_count
 
@@ -306,16 +294,10 @@ def matches_any_pattern(
     path_lower = relative_path.lower()
     name_lower = path_lower.rsplit("/", 1)[-1]
 
-    # Szukamy pierwszego wzorca, który pasuje: wzorzec ze znakiem `/` porównujemy z całą ścieżką, pozostałe z nazwą.
-    is_matching = False
-    for pattern_text in patterns_lst:
-        # Porównywany tekst zależy od tego, czy wzorzec zawiera `/`.
-        pattern_lower = pattern_text.lower()
-        compared_text = path_lower if "/" in pattern_lower else name_lower
-
-        # Pierwsze dopasowanie kończy szukanie.
-        if fnmatch.fnmatchcase(compared_text, pattern_lower):
-            is_matching = True
-            break
+    # Pierwszy pasujący wzorzec rozstrzyga: wzorzec ze znakiem `/` porównujemy z całą ścieżką, pozostałe z samą nazwą.
+    is_matching = any(
+        fnmatch.fnmatchcase(path_lower if "/" in pattern_text else name_lower, pattern_text.lower())
+        for pattern_text in patterns_lst
+    )
 
     return is_matching

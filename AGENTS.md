@@ -157,7 +157,7 @@ class FileNote:
 
 1. **Liczy się logika** - linie, które coś robią (bez pustych linii, komentarzy, docstringów i linii samej sygnatury). Miara: `python -m tests.logic_lines`.
 2. **Każdy moduł ma budżet logiki** (`dev_log/plan.md`, sekcja 13). Przekroczenie wymaga jednego zdania uzasadnienia w raporcie i zgody użytkownika.
-3. **Po każdym kroku** raport podaje logikę pakietu razem i logikę zmienionych modułów. Cel całości: ok. 2 450 linii logiki.
+3. **Po każdym kroku** raport podaje logikę pakietu razem i logikę zmienionych modułów. Cel całości: ok. 2 150 linii logiki (miara: `tests/logic_lines.py`).
 4. Zanim dodasz kod, sprawdź, czy tej samej rzeczy nie da się osiągnąć instrukcją w szablonie albo prompcie - tańszy jest zawsze tekst dla modelu niż logika w kodzie.
 
 ## Nie proponuj bez wyraźnej prośby

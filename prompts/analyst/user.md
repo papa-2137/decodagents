@@ -3,7 +3,6 @@ Opisz plik `{{ plik }}` (rola: {{ rola }}).
 <kontekst_projektu>
 Robot: {{ robot }} (technologia: {{ technologia }}, framework: {{ framework }})
 Podsumowanie projektu: {{ podsumowanie or "brak" }}
-Wskazówka planisty dla tego pliku: {{ wskazowka or "brak" }}
 
 Jednostki tego pliku (z numerami linii):
 {% for jednostka in jednostki -%}

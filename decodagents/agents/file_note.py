@@ -1,8 +1,8 @@
-"""Autor notatki pliku: z kodu jednego pliku robota, wiedzy przypisanej plikowi i planu powstaje notatka w formacie `formaty/notatka.md`.
+"""Autor notatki pliku: z kodu jednego pliku robota, wiedzy z planu robota i podsumowania powstaje notatka w formacie `formaty/notatka.md`.
 
 Istnieje, bo notatka pliku jest podstawowym produktem programu: przyszły model odpowiada na pytania o robota
 wyłącznie z notatek. Autor dostaje kod z numerami linii (po zamaskowaniu sekretów), jednostki kodu z zakresami,
-wskazówkę i framework z planu oraz tylko te pliki wiedzy, które planista przypisał temu plikowi.
+podsumowanie i framework z planu oraz pliki wiedzy, które planista wskazał dla całego robota.
 Warstwa: agenci, węzeł `file_note` grafu (jeden obiekt na plik); wynik zapisuje w `notatki/pliki/<ścieżka>.md`
 i przekazuje dalej jako `NoteResult`.
 """
@@ -64,7 +64,7 @@ class FileNote:
         self.skip_reason = ""
         self.code_text = ""
 
-        # Wiedza przypisana plikowi (lista słowników ze ścieżką i treścią) i dane do promptu
+        # Wiedza z planu robota (lista słowników ze ścieżką i treścią) i dane do promptu
         self.knowledge_blocks_lst = []
         self.prompt_data_dic = None
 
@@ -190,18 +190,15 @@ class FileNote:
     def _select_knowledge(
         self,
     ) -> None:
-        """Czyta pliki wiedzy, które planista przypisał temu plikowi; `wiedza/index.md` dochodzi do promptu osobno.
+        """Czyta pliki wiedzy z planu robota (te same dla każdego pliku); `wiedza/index.md` dochodzi do promptu osobno.
 
         Pusty plik wiedzy trafia do promptu z adnotacją, żeby autor wpisał go w „Braki wiedzy”.
         Błąd pliku wiedzy (`KnowledgeError`) przechodzi do wołającego.
-        Wypełnia: `knowledge_blocks_lst`. Czyta: `plan`, `source_file`, `context`.
+        Wypełnia: `knowledge_blocks_lst`. Czyta: `plan`, `context`.
         """
-        # Ścieżki wiedzy przypisane plikowi w planie (plik bez wpisu nie dostaje wiedzy)
-        assigned_paths_lst = self.plan.knowledge_paths_dic.get(self.source_file.relative_path, [])
-
-        # Treść każdego przypisanego pliku wiedzy
+        # Treść każdego pliku wiedzy z planu robota
         self.knowledge_blocks_lst = []
-        for knowledge_path in assigned_paths_lst:
+        for knowledge_path in self.plan.knowledge_paths_lst:
             knowledge_text = self.context.knowledge.read_file(knowledge_path)
 
             # Pusty plik wiedzy z adnotacją, żeby autor wpisał go w „Braki wiedzy”
@@ -229,8 +226,7 @@ class FileNote:
             for entrypoint in self.project_map.entrypoints_lst
         ]
 
-        # Wskazówka planisty dla pliku i framework z planu (bez frameworka: `brak`)
-        hint_text = self.plan.hints_dic.get(self.source_file.relative_path, "")
+        # Framework z planu (bez frameworka: `brak`)
         framework_name = self.plan.framework_name or "brak"
 
         # Dane promptu; nazwy kluczy to zmienne szablonu `user.md`
@@ -241,7 +237,6 @@ class FileNote:
             "technologia": self.project_map.technology_name,
             "framework": framework_name,
             "podsumowanie": self.plan.summary_text,
-            "wskazowka": hint_text,
             "jednostki": units_lst,
             "punkty_wejscia": entrypoints_lst,
             "wiedza": self.knowledge_blocks_lst,

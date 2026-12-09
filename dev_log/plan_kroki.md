@@ -212,7 +212,7 @@ Fazy: A Fundament (1-6) · B Model, szablony i prompty (7-11) · C Formaty i wie
 
 **Krok 34. Przebieg kontrolny i rozmiar kodu**
 - **Funkcja:** znany koszt, czas i rozmiar przed użyciem na docelowym komputerze.
-- **Robimy:** pełne przebiegi robotów 01k, 02, 03; dobór `max_concurrency` i profili; zestawienie w raporcie: logika pakietu (`python -m tests.logic_lines`; cel ≤ ok. 2 450, budżety z `plan.md` sekcja 13), linie testów (cel: nie więcej niż kod), liczba węzłów grafu, klas wymiany, szablonów; porównanie z v1 (logika ok. 4 120, 6 834 / 6 244 linii, 16 węzłów, 27 klas danych, 17 szablonów); propozycje uproszczeń, jeśli cel przekroczony (zmiany = zgoda).
+- **Robimy:** pełne przebiegi robotów 01k, 02, 03; dobór `max_concurrency` i profili; zestawienie w raporcie: logika pakietu (`python -m tests.logic_lines`; cel ≤ ok. 2 150, budżety z `plan.md` sekcja 13), linie testów (cel: nie więcej niż kod), liczba węzłów grafu, klas wymiany, szablonów; porównanie z v1 (logika 3 334 tą samą miarą, 6 834 / 6 244 linii, 16 węzłów, 27 klas danych, 17 szablonów); propozycje uproszczeń, jeśli cel przekroczony (zmiany = zgoda).
 - **Sprawdzamy:** wszystkie przebiegi bez błędów; użytkownik akceptuje. ✅ **M7**
 
 ### Faza H - Wdrożenie i zamknięcie

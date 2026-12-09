@@ -25,7 +25,6 @@ implementacji oznacza „brak danych” - program działa dalej, tylko z mniejsz
 
 import importlib
 import inspect
-import types
 
 from dataclasses import dataclass
 
@@ -189,14 +188,15 @@ class TechnologyLoader:
     """Ładowanie technologii robota z listy `technologies` w configu: import modułów, wybór pierwszej, która rozpozna projekt.
 
     Po co: rdzeń nie zna żadnej technologii z nazwy - nazwa z `config.yaml` to plik `technologies/<nazwa>.py`
-    z jedną klasą dziedziczącą po `Technology`, więc nową technologię włącza się plikiem i wpisem w configu.
+    z klasą dziedziczącą po `Technology`, więc nową technologię włącza się plikiem i wpisem w configu.
 
-    Uwaga: wszystkie technologie z listy są ładowane od razu (literówka w nazwie na końcu listy też zatrzymuje
-    program), ale `detect()` jest wołane po kolei tylko do pierwszej technologii, która odpowie tak.
-    Technologia włączona w configu, ale bez metody `detect` (pusta klasa), kończy się błędem, a nie jest pomijana.
-    Metoda `create(technology_name)` jest publiczna, bo ten sam import modułu i wybór klasy służą też klasom,
-    które po skanie potrzebują własnego obiektu technologii (np. `FileNote`): nazwa technologii z mapy projektu
-    wystarcza, a obiektów z zachowaniem nie trzeba przekazywać w stanie grafu.
+    Uwaga: technologie są tworzone leniwie, po kolei, do pierwszej, której `detect()` zwróci `True` - dalsze
+    pozycje listy nie są nawet importowane. Technologia bez metody `detect` (pusta klasa, np. UiPath) zgłasza
+    `NotImplementedError`, którego loader nie opakowuje: komunikat dociera do użytkownika jako jedna linia
+    błędu startu (`run.py`). Plik technologii ma jedną klasę dziedziczącą po `Technology`; gdy są dwie, bierze
+    się pierwszą. Metoda `create(technology_name)` jest publiczna, bo ten sam import modułu i wybór klasy
+    służą też klasom, które po skanie potrzebują własnego obiektu technologii (np. `FileNote`): nazwa
+    technologii z mapy projektu wystarcza, a obiektów z zachowaniem nie trzeba przekazywać w stanie grafu.
     """
 
     def __init__(
@@ -210,11 +210,7 @@ class TechnologyLoader:
         self.project_root = project_root
         self.files_lst = files_lst
 
-        # Obiekty technologii dla tego robota (nazwa z configu -> obiekt), w kolejności z configu
-        self.technologies_dic = {}
-
-        # Technologia, która rozpoznała projekt, i jej nazwa z configu (np. `python`)
-        self.technology = None
+        # Nazwa z configu (np. `python`) technologii, która rozpoznała projekt
         self.technology_name = ""
 
     # ------------------------------------------------------------------
@@ -224,34 +220,31 @@ class TechnologyLoader:
     def run(
         self,
     ) -> Technology:
-        """Ładuje technologie z configu i zwraca obiekt pierwszej, której `detect()` zwraca `True`.
+        """Tworzy po kolei technologie z configu i zwraca pierwszą, której `detect()` zwraca `True`.
 
         Błąd (nieznana technologia, zły plik technologii, żadna technologia nie rozpoznała projektu)
-        kończy się `TechnologyError` z opisem.
-        """
-        self._create_technologies()
-        self._select_technology()
-
-        detected_technology = self.technology
-        return detected_technology
-
-    # ------------------------------------------------------------------
-    # Koniec punktu wejścia. Niżej metody w kolejności ich wywołania w run()
-    # ------------------------------------------------------------------
-
-    def _create_technologies(
-        self,
-    ) -> None:
-        """Dla każdej nazwy z configu importuje moduł technologii, znajduje w nim klasę i tworzy jej obiekt dla robota.
-
-        Wypełnia: `technologies_dic`. Czyta: `config`, `project_root`, `files_lst`.
+        kończy się `TechnologyError` z opisem; technologia bez `detect()` zgłasza `NotImplementedError`.
+        Wypełnia: `technology_name`. Czyta: `config`.
         """
         # Nazwy technologii włączonych w configu, w kolejności z pliku.
         technology_names_lst = self.config.technologies_lst
 
-        # Dla każdej nazwy obiekt technologii dla tego robota.
+        # Pytanie po kolei każdej technologii; pierwsza, która rozpozna projekt, kończy poszukiwanie.
         for technology_name in technology_names_lst:
-            self.technologies_dic[technology_name] = self.create(technology_name)
+            candidate_technology = self.create(technology_name)
+
+            # Pierwsza technologia, która rozpoznała projekt, obsługuje go.
+            if candidate_technology.detect():
+                self.technology_name = technology_name
+                return candidate_technology
+
+        # Żadna technologia nie rozpoznała projektu: błąd z listą sprawdzonych technologii.
+        checked_names_text = ", ".join(technology_names_lst)
+        raise TechnologyError(f"Żadna technologia z config.yaml nie rozpoznała projektu (sprawdzone: {checked_names_text}). Katalog robota: {self.project_root}")
+
+    # ------------------------------------------------------------------
+    # Koniec punktu wejścia
+    # ------------------------------------------------------------------
 
     # --- Tworzenie technologii (wołają je też inne klasy) ---
 
@@ -264,28 +257,9 @@ class TechnologyLoader:
         Po co: jedno miejsce zna sposób tworzenia technologii z nazwy w configu (import, wybór klasy, konstruktor),
         więc `FileNote` i inne klasy tworzą swój obiekt technologii tak samo jak loader.
 
-        Uwaga: nieznana nazwa, zły plik technologii albo nazwa, która nie jest nazwą modułu, kończą się `TechnologyError`.
+        Uwaga: nieznana nazwa (brak pliku technologii) albo plik bez klasy technologii kończą się `TechnologyError`.
         Konstruktor technologii niczego nie czyta z dysku, więc tworzenie obiektu jest tanie. Czyta: `project_root`, `files_lst`.
         """
-        # Moduł z pliku technologii, jego klasa technologii i obiekt dla tego robota.
-        technology_module = self._import_module(technology_name)
-        technology_class = self._find_class(technology_module, technology_name)
-        created_technology = technology_class(self.project_root, self.files_lst)
-
-        return created_technology
-
-    def _import_module(
-        self,
-        technology_name: str,
-    ) -> types.ModuleType:
-        """Importuje moduł `decodagents.technologies.<technology_name>`; gdy się nie da, zgłasza `TechnologyError`."""
-        # Nazwa musi być zwykłą nazwą modułu: kropka albo ukośnik pozwoliłyby sięgnąć poza pakiet technologii.
-        if not technology_name.isidentifier():
-            raise TechnologyError(
-                f"Nazwa technologii '{technology_name}' w config.yaml (klucz technologies) "
-                f"nie jest nazwą pliku technologies/<nazwa>.py."
-            )
-
         # Import modułu; brak pliku (albo brak biblioteki, której plik technologii potrzebuje) zamieniamy na czytelny komunikat.
         module_path = f"decodagents.technologies.{technology_name}"
         try:
@@ -296,67 +270,17 @@ class TechnologyLoader:
                 f"Sprawdź, czy istnieje plik decodagents/technologies/{technology_name}.py ({import_error})"
             ) from import_error
 
-        return technology_module
-
-    def _find_class(
-        self,
-        technology_module: types.ModuleType,
-        technology_name: str,
-    ) -> type[Technology]:
-        """Zwraca jedyną klasę dziedziczącą po `Technology`, którą zdefiniowano w module; inaczej zgłasza `TechnologyError`.
-
-        Klasy zaimportowane z innych modułów, w tym sama klasa bazowa `Technology`, nie liczą się.
-        """
-        # Klasy zdefiniowane w tym module, które dziedziczą po klasie bazowej technologii.
-        module_members_lst = list(vars(technology_module).values())
-        technology_classes_lst = [
-            module_member
-            for module_member in module_members_lst
-            if inspect.isclass(module_member)
-            and module_member.__module__ == technology_module.__name__
-            and issubclass(module_member, Technology)
-        ]
-
-        # Plik technologii ma mieć dokładnie jedną klasę technologii.
-        if len(technology_classes_lst) != 1:
-            class_names_lst = [technology_class.__name__ for technology_class in technology_classes_lst]
-            class_names_text = ", ".join(class_names_lst) or "brak"
-            raise TechnologyError(
-                f"Plik technologies/{technology_name}.py ma mieć dokładnie jedną klasę dziedziczącą po Technology, "
-                f"a ma: {class_names_text}."
-            )
-
-        found_class = technology_classes_lst[0]
-        return found_class
-
-    def _select_technology(
-        self,
-    ) -> None:
-        """Pyta po kolei każdą technologię, czy rozpoznaje projekt, i zapamiętuje pierwszą, która odpowie tak.
-
-        Wypełnia: `technology`, `technology_name`. Czyta: `technologies_dic`, `project_root`.
-        """
-        # Pytanie po kolei każdej technologii; pierwsza, która rozpozna projekt, kończy poszukiwanie.
-        for technology_name, candidate_technology in self.technologies_dic.items():
-            # Technologia bez metody detect jest włączona w configu, więc zgłaszamy to wprost zamiast ją pomijać.
-            try:
-                is_detected = candidate_technology.detect()
-            except NotImplementedError as not_implemented_error:
-                raise TechnologyError(
-                    f"Technologia '{technology_name}' jest włączona w config.yaml, ale nie jest jeszcze zaimplementowana: "
-                    f"{not_implemented_error}"
-                ) from not_implemented_error
-
-            # Pierwsza technologia, która rozpoznała projekt, obsługuje go.
-            if is_detected:
-                self.technology = candidate_technology
-                self.technology_name = technology_name
+        # Pierwsza klasa zdefiniowana w tym module, która dziedziczy po klasie bazowej technologii (zaimportowane klasy nie liczą się).
+        technology_class = None
+        for module_member in vars(technology_module).values():
+            # Klasa zdefiniowana w tym module i dziedzicząca po Technology kończy poszukiwanie.
+            if inspect.isclass(module_member) and module_member.__module__ == module_path and issubclass(module_member, Technology):
+                technology_class = module_member
                 break
 
-        # Brak rozpoznania przez jakąkolwiek technologię to błąd z listą sprawdzonych technologii.
-        if self.technology is None:
-            checked_names_text = ", ".join(self.technologies_dic)
-            raise TechnologyError(
-                f"Żadna technologia z config.yaml nie rozpoznała projektu (sprawdzone: {checked_names_text}). "
-                f"Katalog robota: {self.project_root}"
-            )
+        # Plik technologii bez klasy technologii to błąd w pliku.
+        if technology_class is None:
+            raise TechnologyError(f"Plik technologies/{technology_name}.py nie ma klasy dziedziczącej po Technology.")
+
+        created_technology = technology_class(self.project_root, self.files_lst)
+        return created_technology

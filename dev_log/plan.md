@@ -7,7 +7,7 @@
 - **Wersja 1.0 działa** (tag `v1.0`, katalog `..\decodagents-v1`). Sprawdzone elementy, których v2 nie może zepsuć: konfiguracja z profilami modeli, dostęp do modelu, równoległa analiza plików, długie pliki po kawałkach, bezpieczny katalog wyników, maskowanie sekretów.
 - **Powody przebudowy:** struktura, złożoność (16 węzłów grafu, 6 834 linii pakietu, moduły po kilkaset linii z ręcznymi algorytmami), zależności (`formats.py` importowany przez 18 modułów, `model.py` z 27 klasami przez 29) i styl kodu (gołe funkcje zamiast klas).
 - **Diagnoza:** v1 odeszła od tezy projektu - notatki są produktem, a agregację robi przyszły model w chwili pytania. W v1 większość kodu to deterministyczna agregacja i sklejanie, która wymusiła sztywną składnię notatek i mini-język szablonów. **v2 wraca do tezy: model pisze, kod układa pliki i sprawdza nagłówki.**
-- **v2 piszemy od nowa** w tym samym repo, na gałęzi `v2`; logikę z v1 przenosimy tylko po przepisaniu na nowe zasady (A1). Cel: **logika pakietu ≤ ok. 2 450 linii** (linie, które coś robią - miara w sekcji 13; v1: ok. 4 120), budżety modułów w sekcji 13, testy nie większe niż kod.
+- **v2 piszemy od nowa** w tym samym repo, na gałęzi `v2`; logikę z v1 przenosimy tylko po przepisaniu na nowe zasady (A1). Cel: **logika pakietu ≤ ok. 2 150 linii** (linie, które coś robią - miara w sekcji 13; v1 tą samą miarą: 3 334), budżety modułów w sekcji 13, testy nie większe niż kod.
 
 ## 1. Wymagania
 
@@ -363,5 +363,7 @@ Zostają bez zmian: pytania kontrolne (egzaminator), recenzja jednej rundy, kont
 | `run.py` | 80 | | `output.py`, `generate.py`, `prompts.py` | po 85 |
 | `knowledge.py` | 55 | | `graph.py`, `context.py`, `model.py`, `state.py` | 50 · 40 · 40 · 15 |
 
-**Cel całości: logika pakietu ≤ ok. 2 450 linii** (ok. 40% mniej niż v1). Odchudzenie zrobionych modułów i dostosowanie kroku 20: krok 19a (`plan_kroki.md`).
+**Cel całości: logika pakietu ≤ ok. 2 150 linii** (ok. 35% mniej niż v1, który tą samą miarą - `tests/logic_lines.py` - ma 3 334). Budżety modułów są górnymi granicami; wiąże cel całości. Wyjątek: `graph.py` - budżet 70 (węzły z `Send`). Odchudzenie zrobionych modułów i dostosowanie kroku 20: krok 20a (`plan_kroki.md`).
+
+*Uwaga do liczb w tej sekcji: wartości „przed” (2 134, 2 356, ok. 4 120) policzono wcześniejszym skryptem architekta, który nie pomijał linii pojedynczego parametru; oficjalna miara to `tests/logic_lines.py` (według definicji powyżej).*
 

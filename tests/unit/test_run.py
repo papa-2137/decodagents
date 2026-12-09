@@ -4,6 +4,8 @@ import os
 import shutil
 import sys
 
+import yaml
+
 import decodagents.llm as _llm
 import decodagents.run as _run
 import decodagents.tools as _tools
@@ -79,14 +81,13 @@ def capture_printed_lines(
 
 def use_fake_planner_model(
     monkeypatch,
-    note_paths_lst: list,
 ) -> _fakes.FakeChatModel:
-    """Podmienia tworzenie klientów modeli na udawany model, który zwraca poprawny plan dla plików `note_paths_lst`, i zwraca ten model.
+    """Podmienia tworzenie klientów modeli na udawany model, który zwraca poprawny plan robota, i zwraca ten model.
 
     Podmiana trwa do końca testu. Przebieg woła teraz model plannera, a test nie ma kluczy ani sieci.
     """
     # Udawany model z poprawnym planem robota bez frameworka.
-    plan_text = make_plan_text(note_paths_lst)
+    plan_text = make_plan_text()
     fake_chat_model = _fakes.FakeChatModel(responses_lst=[plan_text])
 
     # Funkcja zastępująca tworzenie klienta modelu: każdy profil dostaje ten sam udawany model.
@@ -104,7 +105,7 @@ def use_fake_planner_model(
 def test_run_creates_output_and_log_for_valid_project(tmp_path, monkeypatch):
     # Uruchomienie programu na małym robocie z domyślnym configiem repozytorium i udawanym modelem plannera.
     project_path = make_project(tmp_path)
-    use_fake_planner_model(monkeypatch, ["main.py"])
+    use_fake_planner_model(monkeypatch)
     decodagents_run = _run.DecodagentsRun(project_path)
     exit_code = decodagents_run.run()
 
@@ -112,35 +113,36 @@ def test_run_creates_output_and_log_for_valid_project(tmp_path, monkeypatch):
     assert exit_code == 0
     assert os.path.samefile(decodagents_run.config_path, REPO_CONFIG)
 
-    # Sprawdzenie układu wyników: znacznik w `notatki/` oraz log i tabela zużycia w `_robocze/`.
+    # Sprawdzenie układu wyników: znacznik w `notatki/`, log w `_robocze/` i brak osobnej tabeli zużycia.
     notes_dir = os.path.join(project_path, "decodagents_notes", "notatki")
     assert os.path.isfile(os.path.join(notes_dir, ".decodagents_output"))
-    assert os.path.isfile(os.path.join(notes_dir, "_robocze", "zuzycie.md"))
+    assert os.path.isfile(os.path.join(notes_dir, "_robocze", "run_log.txt"))
+    assert not os.path.exists(os.path.join(notes_dir, "_robocze", "zuzycie.md"))
 
     # Sprawdzenie logu: etap `main` z początkiem i końcem, parametry przebiegu i miejsce wyników.
     log_lines_lst = read_log_lines(project_path)
     assert log_lines_lst[0].endswith("main: start")
     assert any(f"main: robot: {project_path}" in log_line for log_line in log_lines_lst)
-    assert any("main: agenci: planner=medium" in log_line for log_line in log_lines_lst)
+    assert any(f"main: config: " in log_line for log_line in log_lines_lst)
     assert any("main: koniec (" in log_line for log_line in log_lines_lst)
 
-    # Sprawdzenie logu: etap `scan` z początkiem i końcem oraz technologia robota w podsumowaniu.
+    # Sprawdzenie logu: etap `scan` z początkiem i końcem oraz technologia robota i liczby plików w podsumowaniu.
     assert any(log_line.endswith("scan: start") for log_line in log_lines_lst)
     assert any("scan: koniec (" in log_line for log_line in log_lines_lst)
-    assert any(log_line.endswith("main: technologia robota: python") for log_line in log_lines_lst)
+    assert any(log_line.endswith("podsumowanie: technologia: python, pliki: 1 (do notatek 1, sekrety 0, puste 0)") for log_line in log_lines_lst)
 
     # Sprawdzenie logu: etap `planner` z początkiem i końcem oraz podsumowanie planu (robot bez frameworka, bez usterek).
     assert any(log_line.endswith("planner: start") for log_line in log_lines_lst)
     assert any("planner: koniec (" in log_line for log_line in log_lines_lst)
-    assert any(log_line.endswith("main: framework: brak") for log_line in log_lines_lst)
-    assert any(log_line.endswith("main: plan: wskazówki 1/1, pliki z wiedzą 0/1, usterki 0") for log_line in log_lines_lst)
-    assert log_lines_lst[-1].endswith(f"main: gotowe - wyniki: {os.path.join(project_path, 'decodagents_notes')}")
+    assert any(log_line.endswith("podsumowanie: framework: brak") for log_line in log_lines_lst)
+    assert any("podsumowanie: wywołania modelu: 1, tokeny wej./wyj.: " in log_line for log_line in log_lines_lst)
+    assert log_lines_lst[-1].endswith(f"podsumowanie: gotowe - wyniki: {os.path.join(project_path, 'decodagents_notes')}")
 
 
 def test_run_copies_starting_prompt_to_output_top(tmp_path, monkeypatch):
     # Uruchomienie programu na małym robocie z domyślnym configiem repozytorium i udawanym modelem plannera.
     project_path = make_project(tmp_path)
-    use_fake_planner_model(monkeypatch, ["main.py"])
+    use_fake_planner_model(monkeypatch)
     exit_code = _run.DecodagentsRun(project_path).run()
 
     # Odczyt szablonu z repozytorium i jego kopii z katalogu wyników.
@@ -161,7 +163,7 @@ def test_run_copies_starting_prompt_to_output_top(tmp_path, monkeypatch):
 def test_run_again_on_same_project_succeeds(tmp_path, monkeypatch):
     # Dwa uruchomienia programu na tym samym robocie z udawanym modelem plannera.
     project_path = make_project(tmp_path)
-    use_fake_planner_model(monkeypatch, ["main.py"])
+    use_fake_planner_model(monkeypatch)
     first_exit_code = _run.DecodagentsRun(project_path).run()
     second_exit_code = _run.DecodagentsRun(project_path).run()
 
@@ -182,21 +184,17 @@ def test_run_writes_scan_summary_to_log(tmp_path, monkeypatch):
         "src/__init__.py": "",
     }
     project_path = make_project_with_files(tmp_path, robot_files_dic)
-    use_fake_planner_model(monkeypatch, ["main.py", "run.bat"])
+    use_fake_planner_model(monkeypatch)
     exit_code = _run.DecodagentsRun(project_path).run()
 
-    # Sprawdzenie podsumowania skanu: role, pliki do notatek, punkty wejścia, pominięte sekrety i puste pliki.
+    # Sprawdzenie podsumowania skanu w jednej linii: technologia, liczba plików, w tym do notatek, sekrety i puste.
     log_lines_lst = read_log_lines(project_path)
     assert exit_code == 0
-    assert any(log_line.endswith("main: pliki: 4 (kod 2, sekret 1, uruchamianie 1)") for log_line in log_lines_lst)
-    assert any(log_line.endswith("main: pliki do notatek: 2") for log_line in log_lines_lst)
-    assert any("main: punkty wejścia: main.py (blok if __name__" in log_line for log_line in log_lines_lst)
-    assert any(log_line.endswith("main: pominięte sekrety: .env") for log_line in log_lines_lst)
-    assert any(log_line.endswith("main: puste pliki: src/__init__.py") for log_line in log_lines_lst)
+    assert any(log_line.endswith("podsumowanie: technologia: python, pliki: 4 (do notatek 2, sekrety 1, puste 1)") for log_line in log_lines_lst)
 
     # Sprawdzenie, czy treść sekretu nie trafiła do logu, a ostatnia linia nadal wskazuje wyniki.
     assert not any("tajne" in log_line for log_line in log_lines_lst)
-    assert log_lines_lst[-1].endswith("main: gotowe - wyniki: " + os.path.join(project_path, "decodagents_notes"))
+    assert log_lines_lst[-1].endswith("podsumowanie: gotowe - wyniki: " + os.path.join(project_path, "decodagents_notes"))
 
 
 # --- Błędy użytkownika na starcie ---
@@ -230,7 +228,7 @@ def test_run_refuses_broken_config_before_touching_output(tmp_path, monkeypatch)
     assert len(printed_lines_lst) == 1
     assert printed_stream is sys.stderr
     assert printed_line.startswith("BŁĄD: ")
-    assert "brak klucza 'llm'" in printed_line
+    assert "KeyError: 'llm'" in printed_line
     assert not os.path.exists(os.path.join(project_path, "decodagents_notes"))
 
 
@@ -294,13 +292,13 @@ def test_run_logs_unexpected_error_with_traceback(tmp_path, monkeypatch):
     project_path = make_project(tmp_path)
     exit_code = _run.DecodagentsRun(project_path).run()
 
-    # Sprawdzenie, czy w logu jest linia błędu, traceback i przerwanie etapu, a tabela zużycia mimo to powstała.
+    # Sprawdzenie, czy w logu jest linia błędu, traceback i przerwanie etapu, a podsumowanie zużycia mimo to powstało.
     log_lines_lst = read_log_lines(project_path)
     assert exit_code == 1
     assert any(log_line.endswith("main: BŁĄD: RuntimeError: awaria") for log_line in log_lines_lst)
     assert any(log_line.startswith("Traceback") for log_line in log_lines_lst)
     assert any("main: przerwany po" in log_line for log_line in log_lines_lst)
-    assert os.path.isfile(os.path.join(project_path, "decodagents_notes", "notatki", "_robocze", "zuzycie.md"))
+    assert any("podsumowanie: wywołania modelu: 0" in log_line for log_line in log_lines_lst)
 
     # Sprawdzenie ekranu: jest linia błędu i wskazanie pliku logu, ale nie ma tracebacku.
     screen_lines_lst = [printed_line for printed_line, printed_stream in printed_lines_lst]
@@ -324,7 +322,7 @@ def test_run_reports_project_without_recognized_technology(tmp_path, monkeypatch
     assert any("main: BŁĄD: TechnologyError: Żadna technologia z config.yaml nie rozpoznała projektu" in log_line for log_line in log_lines_lst)
     assert any(log_line.startswith("Traceback") for log_line in log_lines_lst)
     assert any("scan: przerwany po" in log_line for log_line in log_lines_lst)
-    assert not any("technologia robota" in log_line for log_line in log_lines_lst)
+    assert not any("podsumowanie: technologia" in log_line for log_line in log_lines_lst)
     assert not any("gotowe" in log_line for log_line in log_lines_lst)
 
     # Sprawdzenie ekranu: jest linia błędu i wskazanie pliku logu, ale nie ma tracebacku.
@@ -332,6 +330,37 @@ def test_run_reports_project_without_recognized_technology(tmp_path, monkeypatch
     assert any("BŁĄD: TechnologyError" in screen_line for screen_line in screen_lines_lst)
     assert any("szczegóły w logu" in screen_line for screen_line in screen_lines_lst)
     assert not any("Traceback" in screen_line for screen_line in screen_lines_lst)
+
+
+def test_run_reports_empty_technology_in_one_screen_line_without_traceback(tmp_path, monkeypatch):
+    # Kopia configu z włączoną tylko pustą technologią UiPath, z katalogami `formaty`, `prompts` i `wiedza` obok niej.
+    repo_dir = os.path.dirname(REPO_CONFIG)
+    config_dir = os.path.join(str(tmp_path), "repo")
+    for directory_name in ["formaty", "prompts", "wiedza"]:
+        shutil.copytree(os.path.join(repo_dir, directory_name), os.path.join(config_dir, directory_name))
+    config_content_dic = yaml.safe_load(open(REPO_CONFIG, encoding="utf-8").read())
+    config_content_dic["technologies"] = ["uipath"]
+    copied_config_path = os.path.join(config_dir, "config.yaml")
+    with open(copied_config_path, "w", encoding="utf-8") as config_file:
+        yaml.safe_dump(config_content_dic, config_file, allow_unicode=True)
+
+    # Zbieranie linii wypisywanych na ekran i uruchomienie programu na małym robocie.
+    printed_lines_lst = capture_printed_lines(monkeypatch)
+    project_path = make_project(tmp_path)
+    exit_code = _run.DecodagentsRun(project_path, copied_config_path).run()
+
+    # Sprawdzenie ekranu: jedna linia błędu z komunikatem technologii i wskazanie logu, bez tracebacku.
+    screen_lines_lst = [printed_line for printed_line, printed_stream in printed_lines_lst]
+    error_lines_lst = [screen_line for screen_line in screen_lines_lst if "BŁĄD: NotImplementedError" in screen_line]
+    assert exit_code == 1
+    assert len(error_lines_lst) == 1
+    assert "detect" in error_lines_lst[0]
+    assert any("szczegóły w logu" in screen_line for screen_line in screen_lines_lst)
+    assert not any("Traceback" in screen_line for screen_line in screen_lines_lst)
+
+    # Sprawdzenie logu: traceback jest tylko w pliku.
+    log_lines_lst = read_log_lines(project_path)
+    assert any(log_line.startswith("Traceback") for log_line in log_lines_lst)
 
 
 def test_run_reports_keyboard_interrupt_with_exit_code_130(tmp_path, monkeypatch):
@@ -372,7 +401,7 @@ def test_run_stops_before_notes_when_planner_cannot_get_plan(tmp_path, monkeypat
     assert any("scan: koniec (" in log_line for log_line in log_lines_lst)
     assert any("planner: przerwany po" in log_line for log_line in log_lines_lst)
     assert any("main: BŁĄD: PlannerError: Plan robota nie powstał" in log_line for log_line in log_lines_lst)
-    assert not any("main: framework:" in log_line for log_line in log_lines_lst)
+    assert not any("podsumowanie: framework:" in log_line for log_line in log_lines_lst)
     assert not any("gotowe" in log_line for log_line in log_lines_lst)
 
     # Sprawdzenie ekranu: jest linia błędu z wyjaśnieniem i wskazanie pliku logu.

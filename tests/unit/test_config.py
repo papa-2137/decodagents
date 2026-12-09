@@ -43,7 +43,7 @@ def make_valid_config_content() -> dict:
             "secret_files": ["*.pem"],
             "secret_values": [r"(?P<klucz>pwd)=(?P<wartosc>\S+)"],
         },
-        "analysis": {"chunk_lines": 1000, "max_file_size_kb": 500, "cross_input_chars": 200000},
+        "analysis": {"chunk_lines": 1000, "max_file_size_kb": 500},
     }
     return config_content_dic
 
@@ -92,7 +92,7 @@ def test_run_fills_all_settings(tmp_path):
     assert scan_role_names_lst == ["dependency", "launch", "config", "doc"]
     assert config.secret_files_lst == ["*.pem"]
     assert len(config.secret_values_lst) == 1
-    assert (config.chunk_lines, config.max_file_size_kb, config.cross_input_chars) == (1000, 500, 200000)
+    assert (config.chunk_lines, config.max_file_size_kb) == (1000, 500)
 
 
 def test_init_does_not_read_file(tmp_path):
@@ -184,25 +184,16 @@ def test_empty_file_raises(tmp_path):
 @pytest.mark.parametrize(
     "break_config, expected_message",
     [
-        (lambda config_content_dic: config_content_dic.pop("llm"), "brak klucza 'llm'"),
-        (lambda config_content_dic: config_content_dic.update(pricing={}), "nieznany klucz 'pricing'"),
-        (lambda config_content_dic: config_content_dic["llm"]["profiles"]["small"].pop("model"), "llm.profiles.small: brak klucza 'model'"),
-        (lambda config_content_dic: config_content_dic["llm"]["profiles"]["small"].update(provider="anthropic"), "nieznany dostawca 'anthropic'"),
-        (lambda config_content_dic: config_content_dic["llm"]["profiles"]["small"].update(api_key_env=""), "llm.profiles.small.api_key_env"),
-        (lambda config_content_dic: config_content_dic["llm"]["profiles"]["small"].update(params=[1]), "llm.profiles.small.params"),
+        (lambda config_content_dic: config_content_dic.pop("llm"), "KeyError: 'llm'"),
+        (lambda config_content_dic: config_content_dic["llm"]["profiles"]["small"].pop("model"), "KeyError: 'model'"),
+        (lambda config_content_dic: config_content_dic["llm"].update(agents=["planner"]), "zły kształt sekcji"),
         (lambda config_content_dic: config_content_dic["llm"]["agents"].update(planner="duzy"), "nieznany profil 'duzy'. Dostępne profile: small, medium"),
         (lambda config_content_dic: config_content_dic["llm"].update(profiles={}), "potrzebny co najmniej jeden profil"),
-        (lambda config_content_dic: config_content_dic["llm"].update(max_concurrency=0), "llm.max_concurrency: oczekiwano liczby całkowitej co najmniej 1"),
-        (lambda config_content_dic: config_content_dic["llm"].update(form_fix_attempts=True), "llm.form_fix_attempts"),
-        (lambda config_content_dic: config_content_dic["paths"].pop("wiedza"), "paths: brak klucza 'wiedza'"),
         (lambda config_content_dic: config_content_dic.update(technologies=[]), "co najmniej jedna technologia"),
-        (lambda config_content_dic: config_content_dic.update(technologies="python"), "technologies: oczekiwana lista napisów"),
-        (lambda config_content_dic: config_content_dic["scan"]["roles"].pop("doc"), "scan.roles: brak klucza 'doc'"),
-        (lambda config_content_dic: config_content_dic["scan"].update(ignore="venv"), "scan.ignore: oczekiwana lista napisów"),
         (lambda config_content_dic: config_content_dic["scan"].update(secret_values=["(zle"]), "złe wyrażenie regularne"),
         (lambda config_content_dic: config_content_dic["scan"].update(secret_values=["pwd=\\S+"]), "grupę (?P<wartosc>...)"),
-        (lambda config_content_dic: config_content_dic["analysis"].update(chunk_lines=5), "analysis.chunk_lines: oczekiwano liczby całkowitej co najmniej 20"),
-        (lambda config_content_dic: config_content_dic["analysis"].update(literowka=1), "nieznany klucz 'literowka'"),
+        (lambda config_content_dic: config_content_dic["analysis"].update(chunk_lines=0), "muszą być większe od zera"),
+        (lambda config_content_dic: config_content_dic["analysis"].update(max_file_size_kb=0), "muszą być większe od zera"),
     ],
 )
 def test_wrong_value_raises_readable_error(tmp_path, break_config, expected_message):

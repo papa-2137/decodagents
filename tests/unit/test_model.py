@@ -20,8 +20,7 @@ def test_default_lists_and_dicts_are_not_shared_between_objects() -> None:
 
     first_plan = _model.Plan()
     second_plan = _model.Plan()
-    first_plan.hints_dic["a.py"] = "wskazówka"
-    first_plan.reading_order_lst.append("a.py")
+    first_plan.knowledge_paths_lst.append("systemy/omni.md")
 
     first_result = _model.NoteResult("a.py")
     second_result = _model.NoteResult("b.py")
@@ -30,5 +29,5 @@ def test_default_lists_and_dicts_are_not_shared_between_objects() -> None:
     # Drugie obiekty zostały puste.
     assert second_file.units_lst == []
     assert second_map.empty_paths_lst == []
-    assert (second_plan.hints_dic, second_plan.reading_order_lst) == ({}, [])
+    assert second_plan.knowledge_paths_lst == []
     assert second_result.problems_lst == []

@@ -146,7 +146,7 @@ def test_all_checks_pass_on_correct_answers(
 
     # Na ekranie: linie wywołań agenta probe, linia zużycia, wyniki i podsumowanie
     assert screen_text.count("probe: ") == 3
-    assert "usage: wywołania modelu: 3" in screen_text
+    assert "podsumowanie: wywołania modelu: 3" in screen_text
     assert "[OK] długi Markdown według szablonu" in screen_text
     assert "Podsumowanie: OK (3/3)" in screen_text
 

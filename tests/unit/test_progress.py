@@ -1,4 +1,4 @@
-"""Testy `decodagents/progress.py`: linie logu, etapy, błędy, zapisy z wielu wątków i tabela zużycia modeli."""
+"""Testy `decodagents/progress.py`: linie logu, etapy, błędy, zapisy z wielu wątków i sumy zużycia modeli."""
 
 import os
 import re
@@ -25,46 +25,6 @@ def read_log_lines(
         log_lines_lst = log_file.read().splitlines()
 
     return log_lines_lst
-
-
-def read_usage_text(
-    run_log: _progress.RunLog,
-) -> str:
-    """Zwraca całą treść pliku `zuzycie.md` danego `RunLog`."""
-    with open(run_log.usage_file_path, encoding="utf-8") as usage_file:
-        usage_text = usage_file.read()
-
-    return usage_text
-
-
-def record_sample_usage(
-    run_log: _progress.RunLog,
-) -> None:
-    """Zapisuje w `run_log` trzy wywołania: jedno agenta `planner` (model-a) i dwa agenta `analyst` (model-b)."""
-    run_log.record_usage(
-        agent_name="planner",
-        model_name="model-a",
-        prompt_chars=1000,
-        input_tokens=2_000_000,
-        output_tokens=500_000,
-        seconds=3.0,
-    )
-    run_log.record_usage(
-        agent_name="analyst",
-        model_name="model-b",
-        prompt_chars=4000,
-        input_tokens=1_000_000,
-        output_tokens=1_000_000,
-        seconds=5.5,
-    )
-    run_log.record_usage(
-        agent_name="analyst",
-        model_name="model-b",
-        prompt_chars=2500,
-        input_tokens=1_000_000,
-        output_tokens=0,
-        seconds=1.0,
-    )
 
 
 def capture_printed_lines(
@@ -252,55 +212,23 @@ def test_parallel_writes_keep_every_line_whole(tmp_path):
 
 # --- Zużycie modeli ---
 
-def test_write_usage_saves_table_with_row_per_agent_and_total(tmp_path):
-    # Zapisanie trzech wywołań modeli i zapis tabeli zużycia.
+def test_write_usage_logs_sums_of_recorded_calls(tmp_path):
+    # Zapisanie dwóch wywołań modeli i zapis sum zużycia.
     run_log = make_run_log(tmp_path)
-    record_sample_usage(run_log)
-    run_log.write_usage()
-
-    # Sprawdzenie, czy tabela ma wiersz na agenta (w kolejności pierwszego wywołania) i wiersz sumy z największym promptem.
-    usage_text = read_usage_text(run_log)
-    assert usage_text.startswith("# Zużycie modeli")
-    assert "| planner | model-a | 1 | 2000000 | 500000 | 3.0 | 1000 |" in usage_text
-    assert "| analyst | model-b | 2 | 2000000 | 1000000 | 6.5 | 4000 |" in usage_text
-    assert "| **razem** |  | 3 | 4000000 | 1500000 | 9.5 | 4000 |" in usage_text
-    assert usage_text.index("| planner |") < usage_text.index("| analyst |")
-
-
-def test_write_usage_logs_total_line(tmp_path):
-    # Zapisanie trzech wywołań modeli i zapis zużycia.
-    run_log = make_run_log(tmp_path)
-    record_sample_usage(run_log)
+    run_log.record_usage(2_000_000, 500_000, 3.0)
+    run_log.record_usage(1_000_000, 1_000_000, 5.5)
     run_log.write_usage()
 
     # Sprawdzenie, czy ostatnia linia logu podsumowuje zużycie.
     log_lines_lst = read_log_lines(run_log)
-    assert log_lines_lst[-1].endswith("usage: wywołania modelu: 3, tokeny wej./wyj.: 4000000/1500000, czas modeli: 9.5 s")
+    assert log_lines_lst[-1].endswith("podsumowanie: wywołania modelu: 2, tokeny wej./wyj.: 3000000/1500000, czas modeli: 8.5 s")
 
 
-def test_agent_with_two_models_lists_both_in_one_row(tmp_path):
-    # Dwa wywołania tego samego agenta na różnych modelach.
-    run_log = make_run_log(tmp_path)
-    run_log.record_usage("examiner", "model-a", 100, 10, 5, 1.0)
-    run_log.record_usage("examiner", "model-b", 200, 20, 5, 2.0)
-    run_log.record_usage("examiner", "model-a", 300, 30, 5, 3.0)
-
-    # Zapis tabeli zużycia.
-    run_log.write_usage()
-
-    # Sprawdzenie, czy agent ma jeden wiersz z oboma modelami (bez powtórzeń) i sumami ze wszystkich wywołań.
-    usage_text = read_usage_text(run_log)
-    assert "| examiner | model-a, model-b | 3 | 60 | 15 | 6.0 | 300 |" in usage_text
-
-
-def test_write_usage_without_calls_says_there_were_none(tmp_path):
+def test_write_usage_without_calls_logs_zeros(tmp_path):
     # Zapis zużycia w logu, w którym nie zapisano żadnego wywołania modelu.
     run_log = make_run_log(tmp_path)
     run_log.write_usage()
 
-    # Sprawdzenie, czy plik i log mówią o braku wywołań zamiast pokazywać pustą tabelę.
-    usage_text = read_usage_text(run_log)
+    # Sprawdzenie, czy log pokazuje zera, a nie ukrywa linii.
     log_lines_lst = read_log_lines(run_log)
-    assert "Brak wywołań modelu" in usage_text
-    assert "|" not in usage_text
-    assert log_lines_lst[-1].endswith("usage: wywołania modelu: brak")
+    assert log_lines_lst[-1].endswith("podsumowanie: wywołania modelu: 0, tokeny wej./wyj.: 0/0, czas modeli: 0.0 s")

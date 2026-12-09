@@ -41,17 +41,13 @@ CONFIG_NOTE_TEXT = "## Cel\nAdres systemu.\n\n## Rola w przepływie\nCzytany prz
 # --- Pomocniki ---
 
 def make_plan() -> _model.Plan:
-    """Zwraca plan robota testowego: framework roboforge, wskazówka dla `main.py` i wiedza przypisana tylko `main.py`."""
-    # Plan z jedną wskazówką i wiedzą frameworka dla `main.py`; `src/helper.py` nie ma przypisanej wiedzy.
-    hints_dic = {"main.py": "Punkt wejścia robota.", "src/helper.py": "Pomocnik.", "config.yml": "Adres systemu."}
-    knowledge_paths_dic = {"main.py": ["frameworki/roboforge.md"], "src/helper.py": [], "config.yml": []}
+    """Zwraca plan robota testowego: framework roboforge i jego plik wiedzy jako wiedza całego robota."""
+    # Plan z frameworkiem i wiedzą frameworka; `technologie/python.md` nie jest w planie.
     plan = _model.Plan(
         summary_text="Robot testowy z frameworkiem.",
         framework_name="roboforge",
         framework_knowledge_path="frameworki/roboforge.md",
-        reading_order_lst=["main.py", "src/helper.py", "config.yml"],
-        hints_dic=hints_dic,
-        knowledge_paths_dic=knowledge_paths_dic,
+        knowledge_paths_lst=["frameworki/roboforge.md"],
     )
 
     return plan
@@ -187,11 +183,11 @@ def test_file_note_saves_note_of_nested_file_in_mirrored_directory(
 
 # --- Prompt ---
 
-def test_file_note_prompt_has_numbered_masked_code_units_plan_context_and_assigned_knowledge_only(
+def test_file_note_prompt_has_numbered_masked_code_units_plan_context_and_knowledge_from_plan(
     tmp_path,
 ) -> None:
-    """Prompt ma kod z numerami linii, jednostki z zakresami, kontekst z planu, wiedzę ogólną i tylko wiedzę przypisaną temu plikowi."""
-    # Notatka pliku `main.py` z przypisaną wiedzą frameworka (nie dostaje `technologie/python.md`).
+    """Prompt ma kod z numerami linii, jednostki z zakresami, kontekst z planu, wiedzę ogólną i tylko wiedzę z planu robota."""
+    # Notatka pliku `main.py` z wiedzą frameworka z planu (`technologie/python.md` nie jest w planie).
     fake_chat_model = _fakes.FakeChatModel(responses_lst=[CODE_NOTE_TEXT])
     file_note = make_file_note(tmp_path, fake_chat_model, "main.py")
     file_note.run()
@@ -202,13 +198,13 @@ def test_file_note_prompt_has_numbered_masked_code_units_plan_context_and_assign
     assert "- `Robot` (3-5)" in user_text
     assert "- `Robot.automation_process` (4-5)" in user_text
 
-    # Kontekst z planu: framework, podsumowanie, wskazówka i punkt wejścia.
+    # Kontekst z planu: framework, podsumowanie i punkt wejścia (bez wskazówki dla pliku).
     assert "framework: roboforge" in user_text
     assert "Podsumowanie projektu: Robot testowy z frameworkiem." in user_text
-    assert "Wskazówka planisty dla tego pliku: Punkt wejścia robota." in user_text
+    assert "Wskazówka planisty" not in user_text
     assert "- `main.py` - blok if __name__" in user_text
 
-    # Wiedza: ogólna w swoim bloku, przypisana ze swoją ścieżką, nieprzypisana nieobecna.
+    # Wiedza: ogólna w swoim bloku, z planu ze swoją ścieżką, spoza planu nieobecna.
     roboforge_text = file_note.context.knowledge.read_file("frameworki/roboforge.md")
     assert "<wiedza_ogolna>" in user_text
     assert '<wiedza plik="frameworki/roboforge.md">' in user_text
@@ -240,10 +236,10 @@ def test_file_note_masks_secrets_before_numbering_code_and_never_sends_secret_fi
 def test_file_note_marks_empty_knowledge_file_so_author_can_report_missing_knowledge(
     tmp_path,
 ) -> None:
-    """Przypisany pusty plik wiedzy trafia do promptu z adnotacją o braku wiedzy, a nie jest pomijany."""
-    # Plan, który przypisuje plikowi pusty plik wiedzy o systemie.
+    """Pusty plik wiedzy z planu trafia do promptu z adnotacją o braku wiedzy, a nie jest pomijany."""
+    # Plan z pustym plikiem wiedzy o systemie.
     plan = make_plan()
-    plan.knowledge_paths_dic["main.py"] = ["systemy/omni.md"]
+    plan.knowledge_paths_lst = ["systemy/omni.md"]
     fake_chat_model = _fakes.FakeChatModel(responses_lst=[CODE_NOTE_TEXT])
     file_note = make_file_note(tmp_path, fake_chat_model, "main.py", plan)
     file_note.run()

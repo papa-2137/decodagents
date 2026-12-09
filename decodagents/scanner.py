@@ -294,7 +294,7 @@ class ProjectScanner:
         """Składa mapę projektu z wyników wszystkich etapów.
 
         Wypełnia: `project_map`. Czyta: `project_root`, `technology_name`, `source_files_lst`, `note_roles_lst`,
-        `secret_paths_lst`, `empty_paths_lst`, `entrypoints_lst`.
+        `secret_paths_lst`, `empty_paths_lst`, `entrypoints_lst`. Kolejność czytania (`reading_order_lst`) liczy tu kod: punkty wejścia, potem reszta.
         """
         # Pliki, które dostaną notatkę: rola z notatką i niepusta treść.
         note_files_lst = [
@@ -302,6 +302,11 @@ class ProjectScanner:
             for source_file in self.source_files_lst
             if source_file.role in self.note_roles_lst and source_file.relative_path not in self.empty_paths_lst
         ]
+
+        # Kolejność czytania liczy kod: najpierw pliki punktów wejścia, potem pozostałe pliki z notatką, każda grupa według ścieżki.
+        entrypoint_paths_lst = [entrypoint.relative_path for entrypoint in self.entrypoints_lst]
+        note_paths_lst = [source_file.relative_path for source_file in note_files_lst]
+        reading_order_lst = sorted(note_paths_lst, key=lambda note_path: (note_path not in entrypoint_paths_lst, note_path))
 
         # Nazwa robota to nazwa jego katalogu, nazwa technologii to jej nazwa z configu.
         project_name = os.path.basename(self.project_root)
@@ -317,4 +322,5 @@ class ProjectScanner:
             entrypoints_lst=self.entrypoints_lst,
             secret_paths_lst=self.secret_paths_lst,
             empty_paths_lst=self.empty_paths_lst,
+            reading_order_lst=reading_order_lst,
         )

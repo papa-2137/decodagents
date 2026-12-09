@@ -1,6 +1,6 @@
 """Graf przebiegu (LangGraph): węzły etapów programu spięte w kolejności, w jakiej pracują.
 
-Istnieje, żeby cała kolejność etapów (skan, planista, notatki, przebiegi, przekroje, pytania, indeks) była
+Istnieje, żeby cała kolejność etapów (skan, planista, notatki, przebiegi, pytania, indeks) była
 widoczna w jednym miejscu, a każdy etap był osobnym węzłem, który czyta wspólny stan i dopisuje do niego
 swój wynik. Na razie graf ma dwa węzły, `scan` i `planner`; kolejne dochodzą z kolejnymi etapami programu.
 Warstwa: program; wołany przez `DecodagentsRun`.

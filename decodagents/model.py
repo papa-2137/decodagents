@@ -50,6 +50,8 @@ class ProjectMap:
     jako sekrety i jako puste (puste pliki sprawdza skaner tylko wśród plików z rolą mającą notatkę).
     `technology_name` to nazwa technologii z configu (klucz `technologies`, np. `python`), która rozpoznała projekt;
     po niej `TechnologyLoader.create` tworzy obiekt technologii, więc mapa zostaje samymi danymi.
+    `reading_order_lst` to ścieżki plików z notatką w kolejności czytania, którą liczy skaner (nie model): najpierw
+    pliki punktów wejścia, potem pozostałe pliki z notatką według ścieżki.
     """
 
     project_name: str
@@ -60,30 +62,29 @@ class ProjectMap:
     entrypoints_lst: list[_base.EntryPoint] = field(default_factory=list)
     secret_paths_lst: list[str] = field(default_factory=list)
     empty_paths_lst: list[str] = field(default_factory=list)
+    reading_order_lst: list[str] = field(default_factory=list)
 
 
 # --- Plan ---
 
 @dataclass
 class Plan:
-    """Plan przeczytany z odpowiedzi planisty: podsumowanie, framework, kolejność czytania, wskazówki i wiedza dla plików.
+    """Plan robota przeczytany z odpowiedzi planisty: podsumowanie, framework i pliki wiedzy przydatne w całym robocie.
 
-    Po co: autorzy notatek i przebiegów dostają z planu to, czego sam kod nie wie: kto jest frameworkiem robota,
-    od czego zacząć czytanie i które pliki wiedzy pasują do którego pliku robota.
+    Po co: autorzy notatek i przebiegów dostają z planu to, czego sam kod nie wie: czym jest robot, jakiego
+    frameworka używa i które pliki z bazy wiedzy warto dołączyć do opisu każdego jego pliku.
 
-    Uwaga: pola wypełnia `Planner` (formaty planu opisuje `formaty/plan.md`). `framework_name` i
-    `framework_knowledge_path` są puste, gdy planista uznał, że robot nie ma frameworka;
-    ścieżka wiedzy jest względna od katalogu `wiedza/`. `hints_dic` i `knowledge_paths_dic` mają jako klucze
-    ścieżki plików robota z notatką; plik bez dodatkowej wiedzy ma pustą listę. `plan_text` to pełny tekst planu
-    zapisany w `_robocze/plan.md`.
+    Uwaga: pola wypełnia `Planner` (formę planu opisuje `formaty/plan.md`). Plan jest jeden na robota, nie na plik.
+    `framework_name` i `framework_knowledge_path` są puste, gdy planista uznał, że robot nie ma frameworka;
+    ścieżki wiedzy są względne od katalogu `wiedza/`. `knowledge_paths_lst` zawiera wszystkie pliki wiedzy
+    robota, także plik frameworka (kod dopisuje go na początku). `plan_text` to pełny tekst planu zapisany
+    w `_robocze/plan.md`.
     """
 
     summary_text: str = ""
     framework_name: str = ""
     framework_knowledge_path: str = ""
-    reading_order_lst: list[str] = field(default_factory=list)
-    hints_dic: dict[str, str] = field(default_factory=dict)
-    knowledge_paths_dic: dict[str, list[str]] = field(default_factory=dict)
+    knowledge_paths_lst: list[str] = field(default_factory=list)
     plan_text: str = ""
 
 
@@ -93,7 +94,7 @@ class Plan:
 class NoteResult:
     """Wynik przetwarzania notatki jednego pliku: tekst notatki, uwagi recenzji, problemy, które zostały, i błąd.
 
-    Po co: przebiegi, przekroje, indeks i raporty czytają notatki i problemy z tych obiektów, a plik, przy którym
+    Po co: przebiegi, indeks i raporty czytają notatki i problemy z tych obiektów, a plik, przy którym
     coś poszło źle, zostaje widoczny w wynikach zamiast po cichu zniknąć.
 
     Uwaga: pola wypełnia `FileNote`. `note_text` to cały zapisany tekst notatki z nagłówkiem (pusty, gdy notatki

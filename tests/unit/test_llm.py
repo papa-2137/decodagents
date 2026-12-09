@@ -205,23 +205,6 @@ def test_for_profile_reports_missing_environment_variable(
     assert "small" in error_message
 
 
-def test_for_profile_reports_unknown_profile(
-    tmp_path,
-) -> None:
-    """Profil spoza `llm.profiles` kończy się błędem z nazwą profilu i listą profili z configu."""
-    # Klient modelu z jednym profilem small
-    model_client = make_model_client(tmp_path)
-
-    # Prośba o nieistniejący profil
-    with pytest.raises(_llm.LlmError) as raised_error:
-        model_client.for_profile("giant")
-
-    # Komunikat podaje nieznany profil i profile, które są w configu
-    error_message = str(raised_error.value)
-    assert "giant" in error_message
-    assert "small" in error_message
-
-
 def test_for_agent_uses_profile_assigned_to_agent(
     tmp_path,
     monkeypatch,
@@ -373,10 +356,10 @@ def test_invoke_turns_library_error_into_llm_error(
 
 # --- Zużycie ---
 
-def test_invoke_records_usage_of_every_response(
+def test_invoke_adds_every_response_to_usage_sums(
     tmp_path,
 ) -> None:
-    """Każda odpowiedź modelu, także pusta przed ponowieniem, jest doliczana do zużycia pod nazwą agenta i modelu z profilu."""
+    """Każda odpowiedź modelu, także pusta przed ponowieniem, jest doliczana do sum zużycia przebiegu."""
     # Udawany model, który najpierw zwraca pustą odpowiedź, a potem odpowiedź o 400 znakach, czyli 100 tokenach wyjścia
     fake_chat_model = make_fake_chat_model("", "x" * 400)
     model_client = make_model_client_with_fake(tmp_path, fake_chat_model)
@@ -384,23 +367,9 @@ def test_invoke_records_usage_of_every_response(
     # Wywołanie modelu agenta planner
     invoke_planner(model_client)
 
-    # Dwa zapisane wywołania: pusta odpowiedź (0 tokenów wyjścia) i właściwa (100 tokenów wyjścia)
-    usage_calls_lst = model_client.run_log.usage_calls_lst
-    empty_call_dic = usage_calls_lst[0]
-    final_call_dic = usage_calls_lst[1]
-    empty_output_tokens = empty_call_dic["output_tokens"]
-    assert len(usage_calls_lst) == 2
-    assert empty_output_tokens == 0
-
-    # Właściwe wywołanie ma agenta, model z profilu, rozmiar promptu i tokeny
-    final_agent_name = final_call_dic["agent_name"]
-    final_model_name = final_call_dic["model_name"]
-    final_prompt_chars = final_call_dic["prompt_chars"]
-    final_input_tokens = final_call_dic["input_tokens"]
-    final_output_tokens = final_call_dic["output_tokens"]
+    # Dwa wywołania w sumach: tokeny wyjścia z obu odpowiedzi (0 i 100) i tokeny wejścia policzone z rozmiaru promptu
+    run_log = model_client.run_log
     expected_prompt_chars = len("Jesteś analitykiem.") + len("Opisz plik.")
-    assert final_agent_name == "planner"
-    assert final_model_name == "model-testowy"
-    assert final_prompt_chars == expected_prompt_chars
-    assert final_input_tokens == expected_prompt_chars // 4
-    assert final_output_tokens == 100
+    assert run_log.calls_count == 2
+    assert run_log.output_tokens_sum == 100
+    assert run_log.input_tokens_sum == 2 * (expected_prompt_chars // 4)

@@ -5,7 +5,7 @@ Istnieje, żeby wiedza o bibliotece modeli była w jednym miejscu: tylko ten mod
 stoi. Model działa w protokole OpenAI z adresem z `base_url`, więc ten sam kod obsługuje każdy serwer
 zgodny z OpenAI - różnią się tylko wartości w profilu configu. Każde wywołanie kończy się tekstem albo
 czytelnym błędem (ucięta odpowiedź, pusta odpowiedź, błąd połączenia). Do logu przebiegu trafia linia
-z rozmiarem promptu, tokenami, `finish_reason` i czasem, a tokeny i czas trafiają też do tabeli zużycia.
+z rozmiarem promptu, tokenami, `finish_reason` i czasem, a tokeny i czas są też doliczane do sum zużycia przebiegu.
 Warstwa: rdzeń; używany przez agentów i diagnostykę modelu.
 """
 
@@ -163,7 +163,7 @@ class ModelClient:
         kończy się od razu, bez ponowienia, błędem z końcówką odpowiedzi i podpowiedzią o `max_tokens`.
         Wyjątek biblioteki (brak połączenia, zły klucz) kończy się błędem z nazwą jego typu i treścią.
         Każda próba to jedna linia w logu przebiegu, a każda odpowiedź modelu - także pusta i ucięta -
-        jest doliczana do zużycia agenta.
+        jest doliczana do sum zużycia przebiegu.
 
         Po co: wszyscy agenci wołają model tak samo i nie muszą znać `finish_reason`, tokenów ani
         wyjątków biblioteki, a log pozwala zdiagnozować każde wywołanie po fakcie.
@@ -171,10 +171,9 @@ class ModelClient:
         Uwaga: `target` to krótki opis celu wywołania (np. ścieżka analizowanego pliku); trafia do linii
         logu i do komunikatów błędów, a nazwa agenta jest nazwą etapu w logu.
         """
-        # Klient modelu agenta, nazwa tego modelu do tabeli zużycia i rozmiar promptu wspólny dla obu prób
+        # Klient modelu agenta i rozmiar promptu (suma znaków wiadomości) wspólny dla obu prób
         chat_model = self.for_agent(agent_name)
-        model_name = self._read_model_name(agent_name)
-        prompt_chars = self._count_prompt_chars(messages)
+        prompt_chars = sum(len(message.text) for message in messages)
 
         # Limit prób (pierwsza i jedno ponowienie po pustej odpowiedzi) oraz powody ucięcia odpowiedzi zgłaszane przez serwer
         max_attempts = 2
@@ -197,10 +196,10 @@ class ModelClient:
             # Linia o wywołaniu w logu przebiegu
             self._write_call_line(agent_name, target, prompt_chars, attempt_number, finish_reason, tokens_dic, call_seconds)
 
-            # Doliczenie odpowiedzi do zużycia agenta; brak informacji o tokenach liczymy jako zero
+            # Doliczenie odpowiedzi do sum zużycia przebiegu; brak informacji o tokenach liczymy jako zero
             input_tokens = tokens_dic.get("input_tokens", 0)
             output_tokens = tokens_dic.get("output_tokens", 0)
-            self.run_log.record_usage(agent_name, model_name, prompt_chars, input_tokens, output_tokens, call_seconds)
+            self.run_log.record_usage(input_tokens, output_tokens, call_seconds)
 
             # Odpowiedź ucięta na limicie tokenów: błąd bez ponowienia, bo ponowienie skończyłoby się tak samo
             if finish_reason in truncation_reasons_lst:
@@ -215,31 +214,6 @@ class ModelClient:
             f"{target}: model zwrócił pustą odpowiedź {max_attempts} razy z rzędu (finish_reason={finish_reason})."
         )
         raise empty_response_error
-
-    def _read_model_name(
-        self,
-        agent_name: str,
-    ) -> str:
-        """Zwraca nazwę modelu z profilu przypisanego agentowi; trafia ona do tabeli zużycia.
-
-        Czyta: `config` (profile modeli i przypisanie agentów).
-        """
-        # Profil agenta i nazwa modelu zapisana w tym profilu
-        profile_name = self._find_profile_name(agent_name)
-        profile_dic = self._find_profile(profile_name)
-        model_name = profile_dic["model"]
-
-        return model_name
-
-    def _count_prompt_chars(
-        self,
-        messages: list[BaseMessage],
-    ) -> int:
-        """Zwraca łączną liczbę znaków tekstu wszystkich wiadomości promptu."""
-        # Suma długości tekstów wiadomości (treść złożona z fragmentów też daje tekst)
-        prompt_chars = sum(len(message.text) for message in messages)
-
-        return prompt_chars
 
     def _call_model(
         self,
@@ -341,22 +315,13 @@ class ModelClient:
         self,
         profile_name: str,
     ) -> dict:
-        """Zwraca profil modelu o nazwie `profile_name` z `llm.profiles`; profil spoza configu kończy się `LlmError` z listą profili.
+        """Zwraca profil modelu o nazwie `profile_name` z `llm.profiles`.
 
-        Czyta: `config` (profile modeli).
+        Uwaga: że profil istnieje, sprawdza już `Config` (każdy agent wskazuje istniejący profil), więc
+        tu nie ma osobnego błędu. Czyta: `config` (profile modeli).
         """
-        # Profile modeli z configu
+        # Profile modeli z configu i profil o tej nazwie
         profiles_dic = self.config.llm_profiles_dic
-
-        # Profil, którego nie ma w configu: błąd z listą profili, które są
-        if profile_name not in profiles_dic:
-            known_profile_names_lst = list(profiles_dic)
-            raise LlmError(
-                f"Profil modelu '{profile_name}' nie istnieje w llm.profiles w config.yaml. "
-                f"Profile w configu: {', '.join(known_profile_names_lst)}."
-            )
-
-        # Profil o tej nazwie
         profile_dic = profiles_dic[profile_name]
 
         return profile_dic

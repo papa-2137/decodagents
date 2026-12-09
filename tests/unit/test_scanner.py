@@ -238,6 +238,21 @@ def test_empty_and_blank_files_have_no_note(
     assert note_paths_lst == ["main.py"]
 
 
+def test_reading_order_puts_entrypoints_first_then_other_files_by_path(
+    tmp_path,
+) -> None:
+    """Kolejność czytania zaczyna się od punktów wejścia, a reszta plików do notatek idzie po ścieżce."""
+    # Robot z plikiem startowym (blok `if __name__`) i dwoma plikami pomocniczymi, z których jeden jest przed nim alfabetycznie.
+    project_root = str(tmp_path)
+    write_project_file(project_root, "a_pomocniczy.py", "VALUE = 1\n")
+    write_project_file(project_root, "start.py", 'if __name__ == "__main__":\n    print(1)\n')
+    write_project_file(project_root, "z_pomocniczy.py", "VALUE = 2\n")
+    project_map = make_scanner(project_root).run()
+
+    # Punkt wejścia jest pierwszy, potem pozostałe pliki w kolejności ścieżek.
+    assert project_map.reading_order_lst == ["start.py", "a_pomocniczy.py", "z_pomocniczy.py"]
+
+
 def test_unreadable_file_stays_in_notes_with_zero_lines(
     tmp_path,
     monkeypatch,

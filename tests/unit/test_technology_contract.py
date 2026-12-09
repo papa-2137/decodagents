@@ -201,23 +201,21 @@ def test_read_file_raises_for_path_outside_project_and_missing_file(
 
 # --- Ładowanie technologii ---
 
-def test_loader_returns_first_detecting_technology_and_loads_all(fake_technologies_dir) -> None:
-    """Loader zwraca pierwszą technologię, która rozpozna projekt, ale ładuje wszystkie technologie z listy."""
-    # Trzy pliki technologii: nierozpoznająca, rozpoznająca i druga rozpoznająca.
+def test_loader_returns_first_detecting_technology_and_does_not_load_later_ones(fake_technologies_dir) -> None:
+    """Loader zwraca pierwszą technologię, która rozpozna projekt, i nie importuje dalszych pozycji listy (nawet nieistniejących)."""
+    # Dwa pliki technologii: nierozpoznająca i rozpoznająca; trzecia nazwa z listy nie ma pliku.
     write_technology_module(fake_technologies_dir, "fake_no", make_technology_source("Rejecting", False))
     write_technology_module(fake_technologies_dir, "fake_yes", make_technology_source("Accepting", True))
-    write_technology_module(fake_technologies_dir, "fake_other", make_technology_source("Other", True))
 
-    # Ładowanie technologii w kolejności z configu.
-    technology_names_lst = ["fake_no", "fake_yes", "fake_other"]
+    # Ładowanie technologii w kolejności z configu kończy się na drugiej, więc brak pliku trzeciej nie przeszkadza.
+    technology_names_lst = ["fake_no", "fake_yes", "fake_missing"]
     loader = make_loader(technology_names_lst, "/robot")
     technology = loader.run()
 
-    # Wynik to pierwsza rozpoznająca technologia z katalogiem i plikami robota; wszystkie trzy zostały załadowane.
+    # Wynik to pierwsza rozpoznająca technologia z katalogiem i plikami robota.
     assert type(technology).__name__ == "Accepting"
     assert technology.project_root == "/robot"
     assert technology.files_lst == ["main.py"]
-    assert list(loader.technologies_dic) == technology_names_lst
 
     # Nazwa z configu technologii, która rozpoznała projekt (nie nazwa klasy).
     assert loader.technology_name == "fake_yes"
@@ -237,7 +235,6 @@ def test_loader_create_builds_new_technology_object_for_given_name(fake_technolo
     assert first_technology is not second_technology
     assert first_technology.project_root == "/robot"
     assert first_technology.files_lst == ["main.py"]
-    assert loader.technologies_dic == {}
 
 
 def test_loader_create_raises_for_unknown_technology_name() -> None:
@@ -264,37 +261,6 @@ def test_loader_raises_when_no_technology_detects_project(fake_technologies_dir)
     assert "/robot" in str(error_info.value)
 
 
-def test_loader_raises_for_unknown_technology_name_even_after_detecting_one(fake_technologies_dir) -> None:
-    """Nieznana nazwa na liście kończy się błędem z nazwą i plikiem, także gdy wcześniejsza technologia pasowałaby do projektu."""
-    # Technologia, która rozpoznałaby projekt, i nazwa bez pliku za nią.
-    write_technology_module(fake_technologies_dir, "fake_yes", make_technology_source("Accepting", True))
-    technology_names_lst = ["fake_yes", "fake_missing"]
-    loader = make_loader(technology_names_lst, "/robot")
-
-    # Ładowanie kończy się błędem z nazwą technologii i oczekiwanym plikiem.
-    with pytest.raises(_base.TechnologyError, match="fake_missing") as error_info:
-        loader.run()
-    assert "technologies/fake_missing.py" in str(error_info.value)
-
-
-@pytest.mark.parametrize(
-    "technology_name",
-    ["../python", "fake.a", "python.py", ""],
-    ids=["ukośnik", "kropka", "rozszerzenie", "pusta nazwa"],
-)
-def test_loader_refuses_technology_name_that_is_not_a_module_name(
-    technology_name: str,
-) -> None:
-    """Nazwa z ukośnikiem, kropką albo pusta nie jest nazwą pliku technologii i nie jest importowana."""
-    # Loader z jedną nieprawidłową nazwą.
-    technology_names_lst = [technology_name]
-    loader = make_loader(technology_names_lst, "/robot")
-
-    # Ładowanie kończy się błędem o nazwie pliku technologii.
-    with pytest.raises(_base.TechnologyError, match="nie jest nazwą pliku"):
-        loader.run()
-
-
 def test_loader_includes_import_error_of_technology_file(fake_technologies_dir) -> None:
     """Plik technologii, który importuje nieistniejącą bibliotekę, kończy się błędem z przyczyną importu."""
     # Plik technologii z importem biblioteki, której nie ma.
@@ -308,48 +274,43 @@ def test_loader_includes_import_error_of_technology_file(fake_technologies_dir) 
 
 
 @pytest.mark.parametrize(
-    "module_source, expected_classes_text",
+    "module_source",
     [
-        ("VALUE = 1\n", "brak"),
-        ("Technology = _base.Technology\n", "brak"),
-        (make_technology_source("First", True) + "\n\n" + make_technology_source("Second", True), "First, Second"),
+        "VALUE = 1\n",
+        "Technology = _base.Technology\n",
     ],
-    ids=["bez klasy", "tylko klasa bazowa", "dwie klasy"],
+    ids=["bez klasy", "tylko klasa bazowa"],
 )
-def test_loader_requires_exactly_one_technology_class_in_file(
+def test_loader_requires_own_technology_class_in_file(
     fake_technologies_dir,
     module_source: str,
-    expected_classes_text: str,
 ) -> None:
-    """Plik technologii ma mieć dokładnie jedną własną klasę dziedziczącą po `Technology`; sama klasa bazowa się nie liczy."""
+    """Plik technologii ma mieć własną klasę dziedziczącą po `Technology`; sama klasa bazowa się nie liczy."""
     # Plik technologii z zawartością z przypadku testowego.
     write_technology_module(fake_technologies_dir, "fake_shape", module_source)
     technology_names_lst = ["fake_shape"]
     loader = make_loader(technology_names_lst, "/robot")
 
-    # Ładowanie kończy się błędem z listą znalezionych klas.
-    with pytest.raises(_base.TechnologyError, match="dokładnie jedną klasę") as error_info:
+    # Ładowanie kończy się błędem o braku klasy technologii.
+    with pytest.raises(_base.TechnologyError, match="nie ma klasy dziedziczącej po Technology"):
         loader.run()
-    assert expected_classes_text in str(error_info.value)
 
 
 @pytest.mark.parametrize(
     "technology_name",
     ["uipath", "nice"],
 )
-def test_loader_reports_enabled_technology_without_implementation(
+def test_loader_passes_through_not_implemented_error_of_empty_technology(
     technology_name: str,
 ) -> None:
-    """Technologia włączona w configu, ale pusta (UiPath, NICE), kończy się błędem o braku implementacji `detect`."""
+    """Technologia włączona w configu, ale pusta (UiPath, NICE), zgłasza `NotImplementedError` o braku `detect`, którego loader nie opakowuje."""
     # Loader z jedną pustą technologią z repozytorium.
     technology_names_lst = [technology_name]
     loader = make_loader(technology_names_lst, "/robot")
 
-    # Ładowanie kończy się błędem z nazwą technologii i brakującą metodą.
-    with pytest.raises(_base.TechnologyError, match="nie jest jeszcze zaimplementowana") as error_info:
+    # Ładowanie kończy się błędem z nazwą klasy technologii i brakującą metodą.
+    with pytest.raises(NotImplementedError, match="detect"):
         loader.run()
-    assert technology_name in str(error_info.value)
-    assert "detect" in str(error_info.value)
 
 
 # --- Kontrakt na projektach przykładowych ---

@@ -4,20 +4,14 @@ Technologia: {{ technologia }}
 
 Punkty wejścia:
 {% for punkt in punkty_wejscia -%}
-- `{{ punkt.plik }}` - {{ punkt.powod }}
+- `{{ punkt.relative_path }}` - {{ punkt.reason }}
 {% else -%}
 - brak
 {% endfor %}
-Pliki do notatek (każdy z nich dostanie podsekcję w sekcji Pliki):
+Pliki projektu (pliki z rolą kod, konfiguracja i uruchamianie dostaną notatki; sekrety są tylko na liście, bez treści):
 {% for plik in pliki -%}
-- `{{ plik.sciezka }}` - rola: {{ plik.rola }} - linii: {{ plik.linie }} - jednostki: {{ plik.jednostki | join(", ") or "brak" }}
-{% endfor %}
-Pozostałe pliki projektu (bez notatek):
-{% for plik in pozostale -%}
-- `{{ plik.sciezka }}` - rola: {{ plik.rola }}
-{% else -%}
-- brak
-{% endfor %}
+- `{{ plik.relative_path }}` - rola: {{ plik.role }}{% if plik.line_count %} - linii: {{ plik.line_count }}{% endif %}{% if plik.units_lst %} - jednostki: {% for jednostka in plik.units_lst %}{{ jednostka.unit_name }}{{ ", " if not loop.last }}{% endfor %}{% endif %}
+{% endfor -%}
 </mapa_projektu>
 
 <zaleznosci>

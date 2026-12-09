@@ -1,9 +1,9 @@
 <!-- dev: ZAKRES EDYCJI
 Kto pisze: nagłówek (linie `Plik:`, `Rola:`, `Wygenerowano:`) - kod, klasa FileNote (decodagents/agents/file_note.py); sekcje od `## Cel` - model (FileNote).
-Kto czyta: model dostaje same sekcje z komentarzami (PromptBuilder, decodagents/prompts.py); kod sprawdza nagłówki i wymagalność (Template, decodagents/formats.py); wybrane sekcje wycinają FlowWriter, CrossSectionWriter, IndexWriter i NoteReports; gotową notatkę czyta przyszły model.
+Kto czyta: model dostaje same sekcje z komentarzami (PromptBuilder, decodagents/prompts.py); kod sprawdza nagłówki i wymagalność (Template, decodagents/formats.py); wybrane sekcje wycinają FlowWriter, IndexWriter i NoteReports; gotową notatkę czyta przyszły model.
 Bez zmiany kodu wolno: zmieniać instrukcje w komentarzach sekcji i ich wymagalność (`wymagane`, `opcjonalne`, `wymagane dla: <rola>`); dodawać, usuwać i przestawiać sekcje spoza listy stałych nazw; zmieniać tytuł i opis przed pierwszą sekcją.
 Wymaga zmiany kodu: zmiana nazwy sekcji z listy stałych nazw; zmiana składni pozycji w `Funkcje` albo odsyłaczy `funkcja`:linia (kontrola numerów linii); zmiana linii nagłówka albo znaczników `<plik>`, `<rola>`, `<data>`; nowa rola pliku w `wymagane dla:` (role nadaje skaner).
-Sekcje o stałych nazwach: Cel, Funkcje, Czynności, Dane, Ustawienia, Błędy i wyjątki, Systemy i dostępy, Terminy, Braki wiedzy
+Sekcje o stałych nazwach: Cel, Funkcje, Czynności, Błędy i wyjątki, Systemy i dostępy, Braki wiedzy
 -->
 
 # Notatka: <plik>
@@ -22,7 +22,7 @@ Wygenerowano: <data>
 
 ## Cel
 <!-- wymagane: Jedno do trzech zdań: po co ten plik istnieje i co robi robot dzięki niemu. Pisz o roli pliku, nie o jego budowie. -->
-<!-- dev: STAŁA NAZWA - FlowWriter (decodagents/agents/flow_writer.py), CrossSectionWriter (decodagents/agents/cross_writer.py), IndexWriter (decodagents/agents/index_writer.py) wycinają sekcję po nazwie, a IndexWriter bierze z niej pierwsze zdanie do spisu notatek; zmiana wymaga zmiany stałej w FlowWriter, CrossSectionWriter, IndexWriter; test_formats.py to wykryje -->
+<!-- dev: STAŁA NAZWA - FlowWriter (decodagents/agents/flow_writer.py), IndexWriter (decodagents/agents/index_writer.py) wycinają sekcję po nazwie, a IndexWriter bierze z niej pierwsze zdanie do spisu notatek; zmiana wymaga zmiany stałej w FlowWriter, IndexWriter; test_formats.py to wykryje -->
 
 ## Rola w przepływie
 <!-- wymagane: Kiedy i przez co plik jest uruchamiany lub używany: kto go wywołuje, co dzieje się przed nim i po nim. Dla robota z frameworkiem wskaż, gdzie plik wpina się we framework (według pliku wiedzy z planu). Odwołanie do innego pliku zapisz słowami, np. `run.bat` (linia 10), a nie w formie `nazwa`:linia. -->
@@ -48,26 +48,23 @@ Przykład:
 
 ## Dane
 <!-- opcjonalne: Dane, które plik czyta, tworzy i zapisuje: nazwa, rodzaj (plik, kolejka, baza, strona WWW, zmienna środowiskowa), kierunek, kształt (kolumny, klucze) oraz skąd dokąd płyną. Bez wartości sekretów. -->
-<!-- dev: STAŁA NAZWA - CrossSectionWriter (decodagents/agents/cross_writer.py) wycina sekcję po nazwie do przekrojów; zmiana wymaga zmiany stałej w CrossSectionWriter; test_formats.py to wykryje -->
 
 ## Ustawienia
 <!-- opcjonalne: Każde ustawienie, od którego zależy działanie pliku: nazwa w odwrotnych apostrofach, skąd pochodzi (stała w kodzie, zmienna środowiskowa, plik konfiguracyjny, argument), linia w kodzie, znaczenie i wartość domyślna. Bez wartości sekretów. -->
-<!-- dev: STAŁA NAZWA - CrossSectionWriter (decodagents/agents/cross_writer.py) wycina sekcję po nazwie do przekrojów; zmiana wymaga zmiany stałej w CrossSectionWriter; test_formats.py to wykryje -->
 
 ## Błędy i wyjątki
 <!-- opcjonalne: Każde miejsce, w którym plik obsługuje awarię albo ją zgłasza, także miejsca, gdzie obsługi brakuje, choć można się jej spodziewać (nieobsłużony wyjątek kończy skrypt tracebackiem). Dla każdego: odsyłacz `funkcja`:linia, sytuacja, reakcja robota i rodzaj błędu: techniczny, biznesowy albo nieokreślony. -->
-<!-- dev: STAŁA NAZWA - FlowWriter (decodagents/agents/flow_writer.py), CrossSectionWriter (decodagents/agents/cross_writer.py) wycinają sekcję po nazwie do opisu przebiegu i do przekrojów; zmiana wymaga zmiany stałej w FlowWriter, CrossSectionWriter; test_formats.py to wykryje -->
+<!-- dev: STAŁA NAZWA - FlowWriter (decodagents/agents/flow_writer.py) wycina sekcję po nazwie do opisu przebiegu; zmiana wymaga zmiany stałej w FlowWriter; test_formats.py to wykryje -->
 
 ## Systemy i dostępy
 <!-- opcjonalne: Każdy system zewnętrzny, z którym plik rozmawia: jak robot się łączy i czego wymaga (konto, uprawnienia, adres). Dostęp z bazy wiedzy wpisz tylko wtedy, gdy dotyczy aspektu, którego plik faktycznie dotyka, i oznacz źródło (wiedza: <plik>). Bez wartości sekretów. -->
-<!-- dev: STAŁA NAZWA - FlowWriter (decodagents/agents/flow_writer.py), CrossSectionWriter (decodagents/agents/cross_writer.py) wycinają sekcję po nazwie do opisu przebiegu i do przekrojów; zmiana wymaga zmiany stałej w FlowWriter, CrossSectionWriter; test_formats.py to wykryje -->
+<!-- dev: STAŁA NAZWA - FlowWriter (decodagents/agents/flow_writer.py) wycina sekcję po nazwie do opisu przebiegu; zmiana wymaga zmiany stałej w FlowWriter; test_formats.py to wykryje -->
 
 ## Wymagania środowiska
 <!-- opcjonalne: Lista punktowana: wersje, biblioteki, programy, uprawnienia do katalogów i inne warunki uruchomienia widoczne w tym pliku. -->
 
 ## Terminy
 <!-- opcjonalne: Pojęcia z domeny lub z kodu, które przyszły czytelnik musi znać, każde wyjaśnione jednym zdaniem. Nazwę z kodu wpisz w odwrotnych apostrofach, pojęcie z domeny zwykłym tekstem. -->
-<!-- dev: STAŁA NAZWA - CrossSectionWriter (decodagents/agents/cross_writer.py) wycina sekcję po nazwie do przekrojów; zmiana wymaga zmiany stałej w CrossSectionWriter; test_formats.py to wykryje -->
 
 ## Braki wiedzy
 <!-- wymagane

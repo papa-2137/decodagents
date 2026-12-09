@@ -71,9 +71,8 @@ class Template:
     ) -> None:
         """Wczytuje plik szablonu i zapamiętuje jego sekcje; zły szablon kończy się `FormatError` z nazwą szablonu i sekcji.
 
-        Sprawdza, czy plik istnieje i da się go odczytać, czy ma co najmniej jedną sekcję `## `, czy nazwy sekcji
-        się nie powtarzają i czy pod każdym nagłówkiem stoi komentarz z wymagalnością: `wymagane`, `opcjonalne`
-        albo `wymagane dla: <rola>[, <rola>]`.
+        Sprawdza, czy plik istnieje i da się go odczytać, czy ma co najmniej jedną sekcję `## ` i czy pod
+        każdym nagłówkiem stoi komentarz z wymagalnością: `wymagane`, `opcjonalne` albo `wymagane dla: <rola>[, <rola>]`.
 
         Po co: szablon jest wczytywany raz, a błąd w nim wychodzi na starcie, a nie w połowie przebiegu.
 
@@ -91,12 +90,8 @@ class Template:
         if not sections_lst:
             raise FormatError(f"szablon {self.template_name}: brak sekcji `## ` w pliku {self.template_path}")
 
-        # Wymagalność każdej sekcji z komentarza pod jej nagłówkiem; nazwa sekcji nie może się powtórzyć
+        # Wymagalność każdej sekcji z komentarza pod jej nagłówkiem
         for section_name, heading_index, end_index in sections_lst:
-            # Powtórzona nazwa sekcji to błąd szablonu
-            if section_name in self.sections_dic:
-                raise FormatError(f"szablon {self.template_name}: sekcja `## {section_name}` występuje dwa razy")
-
             section_body = "\n".join(template_lines_lst[heading_index + 1:end_index])
             self.sections_dic[section_name] = self._parse_requirement(section_name, section_body)
 
@@ -133,40 +128,26 @@ class Template:
         `wymagane dla:` bez żadnej roli kończą się `FormatError`.
         Czyta: `template_name`.
         """
-        # Pierwszy komentarz w treści sekcji; bez niego nie wiadomo, czy sekcja jest wymagana
+        # Pierwszy komentarz w treści sekcji (brak komentarza daje pusty tekst) i jego początek: `wymagane`, `opcjonalne` albo `wymagane dla:` z rolami
         comment_match = re.search(r"<!--(.*?)-->", section_body, flags=re.S)
-        if comment_match is None:
+        comment_text = comment_match.group(1).strip() if comment_match else ""
+        requirement_match = re.match(r"(wymagane|opcjonalne)\b(?:\s+dla:[ \t]*([^\n]*))?", comment_text)
+
+        # Brak komentarza albo komentarz, który nie zaczyna się żadną ze znanych wymagalności
+        if requirement_match is None:
             raise FormatError(
-                f"szablon {self.template_name}, sekcja `## {section_name}`: pod nagłówkiem brak komentarza z wymagalnością "
-                f"(`<!-- wymagane -->`, `<!-- opcjonalne -->` albo `<!-- wymagane dla: <rola> -->`)"
+                f"szablon {self.template_name}, sekcja `## {section_name}`: pod nagłówkiem brak komentarza z wymagalnością albo jest nieznana "
+                f"(dozwolone: `<!-- wymagane -->`, `<!-- opcjonalne -->`, `<!-- wymagane dla: <rola> -->`)"
             )
 
-        comment_text = comment_match.group(1).strip()
+        # Wymagalność i lista ról (pusta, gdy po wymagalności nie ma `dla:`)
+        requirement = requirement_match.group(1)
+        roles_text = requirement_match.group(2) or ""
+        roles_lst = [role_name.strip() for role_name in roles_text.split(",") if role_name.strip()]
 
-        # Początek komentarza: `wymagane dla:` z listą ról albo samo `wymagane` lub `opcjonalne`
-        roles_match = re.match(r"wymagane dla:[ \t]*([^\n]*)", comment_text)
-        requirement_match = re.match(r"(wymagane|opcjonalne)\b", comment_text)
-
-        # Komentarz, który nie zaczyna się żadnym z trzech znanych początków
-        if roles_match is None and requirement_match is None:
-            first_comment_line = comment_text.split("\n")[0]
-            raise FormatError(
-                f"szablon {self.template_name}, sekcja `## {section_name}`: nieznana wymagalność `{first_comment_line}` "
-                f"(dozwolone: wymagane, opcjonalne, wymagane dla: <rola>)"
-            )
-
-        # Sekcja wymagana dla wymienionych ról albo wymagana lub opcjonalna dla wszystkich ról
-        if roles_match is not None:
-            requirement = "wymagane"
-            roles_text = roles_match.group(1)
-            roles_lst = [role_name.strip() for role_name in roles_text.split(",") if role_name.strip()]
-        else:
-            requirement = requirement_match.group(1)
-            roles_lst = []
-
-        # Lista ról po `wymagane dla:` nie może być pusta
-        if roles_match is not None and not roles_lst:
-            raise FormatError(f"szablon {self.template_name}, sekcja `## {section_name}`: po `wymagane dla:` brak roli")
+        # Lista ról po `dla:` nie może być pusta
+        if requirement_match.group(2) is not None and not roles_lst:
+            raise FormatError(f"szablon {self.template_name}, sekcja `## {section_name}`: po `dla:` brak roli")
 
         section_requirement_dic = {"requirement": requirement, "roles_lst": roles_lst}
         return section_requirement_dic
@@ -185,11 +166,7 @@ class Template:
         Czyta: `sections_dic`.
         """
         # Nazwy sekcji wymaganych dla tej roli, w kolejności z szablonu
-        required_names_lst = []
-        for section_name in self.sections_dic:
-            # Sekcja wymagana dla tej roli trafia na listę
-            if self._is_required(section_name, role):
-                required_names_lst.append(section_name)
+        required_names_lst = [section_name for section_name in self.sections_dic if self._is_required(section_name, role)]
 
         return required_names_lst
 
@@ -202,10 +179,10 @@ class Template:
     ) -> list[str]:
         """Sprawdza nagłówki dokumentu `text` według szablonu i zwraca listę problemów; pusta lista oznacza dobrą formę.
 
-        Zgłasza: dokument bez żadnej sekcji `## `, sekcję spoza szablonu, sekcję powtórzoną, brak sekcji
-        wymaganej dla roli `role`, wymaganą sekcję bez treści (komentarze `<!-- -->` się nie liczą) i złą
-        kolejność sekcji. Treść sekcji poza tym, czy istnieje, nie jest sprawdzana. Sekcja opcjonalna
-        może być pominięta albo pusta (obie sytuacje uzupełnia `fill_empty_sections`).
+        Zgłasza: dokument bez żadnej sekcji `## `, brak sekcji wymaganej dla roli `role` i wymaganą sekcję
+        bez treści (komentarze `<!-- -->` się nie liczą). Nie sprawdza kolejności sekcji, sekcji spoza szablonu
+        ani powtórzeń - czytelnik i tak dostaje to, co napisał model, a pilnowanie tego kosztowałoby więcej
+        kodu niż daje. Sekcja opcjonalna może być pominięta albo pusta (obie sytuacje uzupełnia `fill_empty_sections`).
 
         Po co: model pisze Markdown, a kod potrzebuje stałych nagłówków; problemy w czytelnej postaci
         wracają do modelu przy ponowieniu.
@@ -213,7 +190,7 @@ class Template:
         Uwaga: tekst przed pierwszą sekcją nie jest sprawdzany - nagłówek dokumentu pisze kod. Komentarze
         `<!-- dev: ... -->` w dokumencie są pomijane (nie liczą się jako treść sekcji).
         """
-        # Sekcje dokumentu: numery linii i nazwy w kolejności występowania
+        # Nazwy sekcji dokumentu w kolejności występowania
         document_lines_lst = self._split_lines(text)
         sections_lst = _tools.find_sections(document_lines_lst)
         found_names_lst = [section_name for section_name, heading_index, end_index in sections_lst]
@@ -223,91 +200,13 @@ class Template:
         if not found_names_lst:
             problems_lst.append("Dokument nie ma żadnej sekcji `## `.")
 
-        # Kolejne kontrole: nazwy sekcji, brakujące wymagane, puste wymagane i kolejność
-        problems_lst += self._check_section_names(found_names_lst)
-        problems_lst += self._check_missing_sections(found_names_lst, role)
-        problems_lst += self._check_empty_sections(document_lines_lst, sections_lst, role)
-        problems_lst += self._check_section_order(found_names_lst)
-
-        return problems_lst
-
-    def _check_section_names(
-        self,
-        found_names_lst: list[str],
-    ) -> list[str]:
-        """Zwraca problemy z nazwami sekcji dokumentu: każda nazwa spoza szablonu i każda nazwa powtórzona.
-
-        Czyta: `sections_dic`.
-        """
-        # Każda nazwa raz, w kolejności pierwszego wystąpienia
-        problems_lst = []
-        unique_names_lst = list(dict.fromkeys(found_names_lst))
-
-        # Sprawdzenie każdej nazwy: czy jest w szablonie i ile razy występuje
-        for section_name in unique_names_lst:
-            # Sekcja, której nie ma w szablonie
-            if section_name not in self.sections_dic:
-                problems_lst.append(f"Sekcja spoza szablonu: `## {section_name}`.")
-
-            # Sekcja, która występuje więcej niż raz
-            occurrences_count = found_names_lst.count(section_name)
-            if occurrences_count > 1:
-                problems_lst.append(f"Sekcja `## {section_name}` występuje {occurrences_count} razy.")
-
-        return problems_lst
-
-    def _check_missing_sections(
-        self,
-        found_names_lst: list[str],
-        role: str,
-    ) -> list[str]:
-        """Zwraca problemy: po jednym dla każdej sekcji wymaganej dla roli `role`, której nie ma w dokumencie."""
-        # Sekcje wymagane dla roli, których nazwy nie ma wśród nagłówków dokumentu
-        problems_lst = []
+        # Każda sekcja wymagana dla roli musi być w dokumencie i mieć treść
         for section_name in self.required_sections(role):
-            # Brakująca sekcja wymagana
+            # Brak sekcji albo sekcja bez treści (`cut_section` zwraca pusty tekst także dla sekcji, której brak)
             if section_name not in found_names_lst:
                 problems_lst.append(f"Brak wymaganej sekcji `## {section_name}`.")
-
-        return problems_lst
-
-    def _check_empty_sections(
-        self,
-        document_lines_lst: list[str],
-        sections_lst: list[tuple[str, int, int]],
-        role: str,
-    ) -> list[str]:
-        """Zwraca problemy: po jednym dla każdej sekcji wymaganej dla roli `role`, która w dokumencie nie ma treści."""
-        # Każda sekcja dokumentu: czy jest wymagana dla roli i czy ma treść
-        problems_lst = []
-        for section_name, heading_index, end_index in sections_lst:
-            section_is_required = section_name in self.sections_dic and self._is_required(section_name, role)
-            section_body = self._read_section_body(document_lines_lst, heading_index, end_index)
-
-            # Wymagana sekcja bez treści
-            if section_is_required and section_body == "":
+            elif self.cut_section(text, section_name) == "":
                 problems_lst.append(f"Wymagana sekcja `## {section_name}` jest pusta.")
-
-        return problems_lst
-
-    def _check_section_order(
-        self,
-        found_names_lst: list[str],
-    ) -> list[str]:
-        """Zwraca problem złej kolejności, gdy sekcje dokumentu znane szablonowi nie idą w kolejności szablonu.
-
-        Czyta: `sections_dic`.
-        """
-        # Nazwy znane szablonowi w kolejności z dokumentu i te same nazwy w kolejności z szablonu
-        unique_names_lst = list(dict.fromkeys(found_names_lst))
-        known_names_lst = [section_name for section_name in unique_names_lst if section_name in self.sections_dic]
-        expected_order_lst = [section_name for section_name in self.sections_dic if section_name in known_names_lst]
-
-        # Rozbieżność kolejności kończy się jednym problemem z pełną oczekiwaną kolejnością
-        problems_lst = []
-        if known_names_lst != expected_order_lst:
-            template_names_lst = list(self.sections_dic)
-            problems_lst.append("Zła kolejność sekcji. Oczekiwana kolejność: " + ", ".join(template_names_lst) + ".")
 
         return problems_lst
 

@@ -79,19 +79,18 @@ def test_load_refuses_missing_file(tmp_path):
     "template_text, expected_message_part",
     [
         ("Sam opis bez sekcji.\n", "brak sekcji"),
-        ("## Cel\nTreść bez komentarza.\n", "brak komentarza z wymagalnością"),
-        ("## Cel\n<!-- może: coś -->\n", "nieznana wymagalność"),
-        ("## Cel\n<!-- wymagane dla: -->\n", "po `wymagane dla:` brak roli"),
-        ("## Cel\n<!-- wymagane -->\n\n## Cel\n<!-- wymagane -->\n", "występuje dwa razy"),
+        ("## Cel\nTreść bez komentarza.\n", "brak komentarza z wymagalnością albo jest nieznana"),
+        ("## Cel\n<!-- może: coś -->\n", "jest nieznana"),
+        ("## Cel\n<!-- wymagane dla: -->\n", "po `dla:` brak roli"),
     ],
-    ids=["bez sekcji", "bez komentarza", "nieznana wymagalność", "wymagane dla bez roli", "powtórzona sekcja"],
+    ids=["bez sekcji", "bez komentarza", "nieznana wymagalność", "wymagane dla bez roli"],
 )
 def test_load_refuses_invalid_template(
     tmp_path,
     template_text: str,
     expected_message_part: str,
 ) -> None:
-    """Zły szablon (bez sekcji, bez komentarza, z nieznaną wymagalnością, z powtórzoną sekcją) kończy się błędem `FormatError`."""
+    """Zły szablon (bez sekcji, bez komentarza, z nieznaną wymagalnością, z `dla:` bez roli) kończy się błędem `FormatError`."""
     # Ścieżka błędnego szablonu w katalogu tymczasowym.
     template_path = os.path.join(str(tmp_path), "zly.md")
 
@@ -181,30 +180,17 @@ def test_check_headings_requires_sections_by_role(
     assert problems_lst == expected_problems_lst
 
 
-def test_check_headings_reports_section_outside_template_and_repeated(tmp_path):
-    """Sekcja spoza szablonu i sekcja powtórzona są zgłaszane osobnymi problemami."""
-    # Dokument z obcą sekcją `Historia` i dwiema sekcjami `Cel`.
-    document_text = "## Cel\nA\n\n## Historia\nB\n\n## Cel\nC\n\n## Funkcje\nD\n\n## Braki wiedzy\nBrak.\n"
+def test_check_headings_ignores_order_outside_sections_and_repeats(tmp_path):
+    """Sekcja spoza szablonu, sekcja powtórzona i zła kolejność nie są problemami formy (decyzja O6 - odchudzenie)."""
+    # Dokument z obcą sekcją `Historia`, dwiema sekcjami `Cel` i `Funkcje` przed `Cel`; wymagane sekcje mają treść.
+    document_text = "## Funkcje\nA\n\n## Historia\nB\n\n## Cel\nC\n\n## Cel\nD\n\n## Braki wiedzy\nBrak.\n"
 
     # Kontrola nagłówków dla pliku z kodem.
     template = make_template(tmp_path)
     problems_lst = template.check_headings(document_text, "kod")
 
-    # Oba problemy w kolejności pierwszego wystąpienia nazw.
-    assert problems_lst == ["Sekcja `## Cel` występuje 2 razy.", "Sekcja spoza szablonu: `## Historia`."]
-
-
-def test_check_headings_reports_wrong_order(tmp_path):
-    """Sekcje w innej kolejności niż w szablonie dają problem z pełną oczekiwaną kolejnością."""
-    # Dokument, w którym `Funkcje` stoją przed `Cel`.
-    document_text = "## Funkcje\nA\n\n## Cel\nB\n\n## Braki wiedzy\nBrak.\n"
-
-    # Kontrola nagłówków dla pliku z kodem.
-    template = make_template(tmp_path)
-    problems_lst = template.check_headings(document_text, "kod")
-
-    # Jedyny problem to kolejność, z listą w kolejności szablonu.
-    assert problems_lst == ["Zła kolejność sekcji. Oczekiwana kolejność: Cel, Funkcje, Dane, Braki wiedzy."]
+    # Żaden z tych kształtów nie jest zgłaszany.
+    assert problems_lst == []
 
 
 @pytest.mark.parametrize(
@@ -598,7 +584,7 @@ def test_repo_note_template_prompt_has_sections_without_header() -> None:
 @pytest.mark.parametrize(
     "template_file_name, expected_names_lst, optional_names_lst",
     [
-        ("plan.md", ["Podsumowanie", "Framework", "Kolejność czytania", "Pliki"], []),
+        ("plan.md", ["Podsumowanie", "Framework", "Wiedza"], []),
         ("recenzja.md", ["Uwagi"], []),
         ("przebieg_frameworku.md", ["Framework", "Etapy", "Ponowienia i błędy"], []),
         (
@@ -611,25 +597,19 @@ def test_repo_note_template_prompt_has_sections_without_header() -> None:
             ["Uruchomienie", "Kroki", "Pętle i rozgałęzienia", "Drogi zakończenia"],
             ["Pętle i rozgałęzienia"],
         ),
-        (
-            "przekroje.md",
-            ["Dane i łańcuchy", "Błędy", "Ustawienia", "Systemy i dostępy", "Terminy"],
-            ["Dane i łańcuchy", "Błędy", "Ustawienia", "Systemy i dostępy", "Terminy"],
-        ),
         ("pytania_kontrolne.md", ["Pytania"], []),
-        ("przeglad_indeksu.md", ["Co robi robot", "Przepływ od początku do końca", "Najważniejsze ryzyka"], []),
         (
             "index.md",
             [
-                "Przegląd", "Jak czytać ten zestaw", "Kolejność czytania", "Spis notatek", "Pliki wyników",
+                "O projekcie", "Jak czytać ten zestaw", "Kolejność czytania", "Spis notatek", "Pliki wyników",
                 "Drzewo plików", "Pokrycie",
             ],
             ["Pokrycie"],
         ),
     ],
     ids=[
-        "plan", "recenzja", "przebieg_frameworku", "przebieg_transakcji", "przebieg", "przekroje",
-        "pytania_kontrolne", "przeglad_indeksu", "index",
+        "plan", "recenzja", "przebieg_frameworku", "przebieg_transakcji", "przebieg",
+        "pytania_kontrolne", "index",
     ],
 )
 def test_repo_template_has_expected_sections(
@@ -756,30 +736,27 @@ def read_fixed_name_notes(
         (
             "notatka.md",
             [
-                "Cel", "Funkcje", "Czynności", "Dane", "Ustawienia", "Błędy i wyjątki", "Systemy i dostępy", "Terminy",
-                "Braki wiedzy",
+                "Cel", "Funkcje", "Czynności", "Błędy i wyjątki", "Systemy i dostępy", "Braki wiedzy",
             ],
         ),
-        ("plan.md", ["Podsumowanie", "Framework", "Kolejność czytania", "Pliki"]),
+        ("plan.md", ["Podsumowanie", "Framework", "Wiedza"]),
         ("recenzja.md", ["Uwagi"]),
         ("przebieg_frameworku.md", []),
         ("przebieg_transakcji.md", []),
         ("przebieg.md", []),
-        ("przekroje.md", []),
         ("pytania_kontrolne.md", ["Pytania"]),
-        ("przeglad_indeksu.md", []),
         (
             "index.md",
             [
-                "Przegląd", "Jak czytać ten zestaw", "Kolejność czytania", "Spis notatek", "Pliki wyników",
+                "O projekcie", "Jak czytać ten zestaw", "Kolejność czytania", "Spis notatek", "Pliki wyników",
                 "Drzewo plików", "Pokrycie",
             ],
         ),
         ("starting_prompt.md", []),
     ],
     ids=[
-        "notatka", "plan", "recenzja", "przebieg_frameworku", "przebieg_transakcji", "przebieg", "przekroje",
-        "pytania_kontrolne", "przeglad_indeksu", "index", "starting_prompt",
+        "notatka", "plan", "recenzja", "przebieg_frameworku", "przebieg_transakcji", "przebieg",
+        "pytania_kontrolne", "index", "starting_prompt",
     ],
 )
 def test_repo_template_starts_with_edit_scope_and_marks_fixed_names(
@@ -873,8 +850,7 @@ def test_repo_template_prompts_have_no_dev_comments() -> None:
     [
         (_planner.PlanCheck, "SUMMARY_SECTION", "plan.md"),
         (_planner.PlanCheck, "FRAMEWORK_SECTION", "plan.md"),
-        (_planner.PlanCheck, "READING_ORDER_SECTION", "plan.md"),
-        (_planner.PlanCheck, "FILES_SECTION", "plan.md"),
+        (_planner.PlanCheck, "KNOWLEDGE_SECTION", "plan.md"),
     ],
 )
 def test_class_section_name_constants_exist_in_templates(
