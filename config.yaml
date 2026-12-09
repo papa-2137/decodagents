@@ -19,11 +19,11 @@ llm:
       params: { max_tokens: 64000 }
   # Przypisanie agentów do profili (nazwa agenta -> nazwa profilu z llm.profiles).
   agents:
-    planner: small
-    analyst: small
-    editor: small
-    reviewer: small
-    flow_writer: small
+    planner: medium
+    analyst: medium
+    editor: medium
+    reviewer: medium
+    flow_writer: medium
     examiner: small
   # Najwięcej wywołań modelu naraz.
   max_concurrency: 4

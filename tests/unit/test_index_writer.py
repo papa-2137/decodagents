@@ -153,6 +153,24 @@ def test_index_skips_files_without_note_in_links_and_lists_them_in_coverage(
     )
 
 
+def test_index_coverage_keeps_long_multiline_error_in_one_short_line(
+    tmp_path,
+) -> None:
+    """Wielolinijkowy błąd modelu (np. ucięta odpowiedź z końcówką tekstu) daje w `Pokrycie` jedną linię listy, skróconą do `REASON_MAX_LENGTH` znaków."""
+    # Błąd z końcówką odpowiedzi w kilku liniach, które wyglądałyby jak pozycje listy
+    error_text = "LlmError: ucięta.\n- `run`:375-377 - treść z odpowiedzi modelu\n" + "x" * 500
+    notes_lst = make_notes_lst()
+    notes_lst[0] = _model.NoteResult("main.py", error_text=error_text)
+    index_writer = make_index_writer(tmp_path, notes_lst)
+    index_writer.run()
+    coverage_lines_lst = read_output(index_writer, "index.md").split("## Pokrycie\n\n", 1)[1].strip().split("\n")
+
+    # Jedna linia na plik: błąd, sekret, pusty plik; powód w jednej linii i skrócony
+    assert len(coverage_lines_lst) == 3
+    assert coverage_lines_lst[0].startswith("- `main.py` - bez notatki: LlmError: ucięta. - `run`:375-377")
+    assert len(coverage_lines_lst[0]) == len("- `main.py` - bez notatki: ") + index_writer.REASON_MAX_LENGTH
+
+
 def test_index_coverage_says_none_when_everything_is_covered(
     tmp_path,
 ) -> None:

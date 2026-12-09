@@ -52,6 +52,9 @@ class IndexWriter:
     # Koniec pierwszego zdania sekcji `Cel`
     SENTENCE_END_PATTERN = r"(?<=[.!?])\s"
 
+    # Najwięcej znaków powodu braku notatki w sekcji `Pokrycie`
+    REASON_MAX_LENGTH = 200
+
     def __init__(
         self,
         context: _context.RunContext,
@@ -194,11 +197,11 @@ class IndexWriter:
         self,
     ) -> str:
         """Zwraca sekcję `Pokrycie`: pliki bez notatki z powodem, problemy notatek, pliki pominięte jako sekrety i puste; pusty tekst, gdy wszystko jest pokryte."""
-        # Pliki bez notatki (powód z `NoteResult`) i problemy formy lub linii, których nie udało się poprawić
+        # Pliki bez notatki (powód z `NoteResult` w jednej linii, skrócony: błąd modelu bywa wielolinijkowy) i problemy formy lub linii, których nie udało się poprawić
         coverage_lst = []
         for note in self.notes_lst:
             if not note.note_text:
-                coverage_lst.append(f"- `{note.relative_path}` - bez notatki: {note.error_text or 'brak tekstu'}")
+                coverage_lst.append(f"- `{note.relative_path}` - bez notatki: {' '.join(note.error_text.split())[:self.REASON_MAX_LENGTH] or 'brak tekstu'}")
             coverage_lst += [f"- `{note.relative_path}` - {problem_text}" for problem_text in note.problems_lst]
 
         # Pliki pominięte przez skaner
