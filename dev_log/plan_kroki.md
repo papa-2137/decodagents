@@ -166,7 +166,7 @@ Fazy: A Fundament (1-6) · B Model, szablony i prompty (7-11) · C Formaty i wie
 
 **Krok 25. `braki_wiedzy.md` i `uwagi_recenzji.md`**
 - **Funkcja:** zespół widzi w jednym miejscu, czego brakuje w `wiedza/` i co recenzent poprawił (S2a, U8).
-- **Robimy:** `decodagents/reports.py` - `NoteReports(context, notes)`: `run()`: `_collect_knowledge_gaps` (sekcja „Braki wiedzy” z każdej notatki przez `Template.cut_section`, pomija „Brak.”) → `_collect_review_remarks` (z `NoteResult`) → `_write_reports` (`notatki/braki_wiedzy.md`, `notatki/uwagi_recenzji.md`, z odsyłaczami do notatek); wołany tymczasowo na końcu grafu (w kroku 30 przez `IndexWriter`); testy.
+- **Robimy:** `decodagents/reports.py` - `NoteReports(context, notes)`: `run()`: `_collect_knowledge_gaps` (sekcja „Braki wiedzy” z każdej notatki przez `Template.cut_section`, pomija „Brak.”) → `_collect_review_remarks` (z `NoteResult`; pozycja z `remarks_applied = False` ma dopisek „poprawka nie naniesiona”, bo notatka została w wersji sprzed poprawki - decyzja użytkownika z kroku 24) → `_write_reports` (`notatki/braki_wiedzy.md`, `notatki/uwagi_recenzji.md`, z odsyłaczami do notatek); wołany tymczasowo na końcu grafu (w kroku 30 przez `IndexWriter`); testy.
 - **Sprawdzamy:** `python -m pytest tests/unit`; przebieg robota 03 - `braki_wiedzy.md` wymienia OMNI i CRM (puste pliki wiedzy).
 
 **Krok 26. Ocena notatek** `[zgoda]`

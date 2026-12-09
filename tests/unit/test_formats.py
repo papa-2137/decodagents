@@ -856,6 +856,7 @@ def test_repo_template_prompts_have_no_dev_comments() -> None:
         (_file_note.FileNote, "GOAL_SECTION", "notatka.md"),
         (_file_note.FileNote, "STEPS_SECTION", "notatka.md"),
         (_file_note.FileNote, "ERRORS_SECTION", "notatka.md"),
+        (_file_note.FileNote, "REMARKS_SECTION", "recenzja.md"),
         (_note_check.LineReferenceCheck, "FUNCTIONS_SECTION", "notatka.md"),
         (_note_check.LineReferenceCheck, "STEPS_SECTION", "notatka.md"),
         (_note_check.LineReferenceCheck, "ERRORS_SECTION", "notatka.md"),

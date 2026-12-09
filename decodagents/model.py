@@ -98,7 +98,9 @@ class NoteResult:
     coś poszło źle, zostaje widoczny w wynikach zamiast po cichu zniknąć.
 
     Uwaga: pola wypełnia `FileNote`. `note_text` to cały zapisany tekst notatki z nagłówkiem (pusty, gdy notatki
-    nie napisano). `remarks_text` to uwagi recenzji (pusty przy „Brak uwag.”). `problems_lst` to problemy formy
+    nie napisano). `remarks_text` to uwagi recenzji, po jednej w linii `- [sekcja] opis` (pusty przy „Brak uwag.”
+    i przy nieudanej recenzji), a `remarks_applied` mówi, czy poprawka według uwag się udała (fałsz także wtedy,
+    gdy uwag nie było albo poprawka nie powiodła się - notatka zostaje wtedy w wersji sprzed poprawki). `problems_lst` to problemy formy
     i linii, których nie udało się poprawić. `error_text` jest niepusty, gdy przetwarzanie pliku skończyło się
     wyjątkiem albo zostało pominięte (np. plik za duży dla modelu).
     """
@@ -106,5 +108,6 @@ class NoteResult:
     relative_path: str
     note_text: str = ""
     remarks_text: str = ""
+    remarks_applied: bool = False
     problems_lst: list[str] = field(default_factory=list)
     error_text: str = ""

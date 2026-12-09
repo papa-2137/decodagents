@@ -22,17 +22,19 @@ import decodagents.tools as _tools
 # --- FileNote ---
 
 class FileNote:
-    """Pisze i zapisuje notatkę jednego pliku robota (jednym wywołaniem modelu albo po kawałkach) i zwraca ją jako `NoteResult`.
+    """Pisze i zapisuje notatkę jednego pliku robota (jednym wywołaniem modelu albo po kawałkach), poddaje ją jednej rundzie recenzji i zwraca ją jako `NoteResult`.
 
     Po co: jedno miejsce zna drogę od pliku robota do notatki: odczyt i przygotowanie kodu, dobór wiedzy,
-    prompt, wywołanie modelu z kontrolą formy i numerów linii, nagłówek od kodu i zapis pliku. Kolejne kroki
-    (recenzja, poprawka z uwag) dochodzą do `run()` jako osobne metody.
+    prompt, wywołanie modelu z kontrolą formy i numerów linii, recenzja z poprawką, nagłówek od kodu i zapis pliku.
 
     Uwaga: to feature z `run()`. Plik, którego model nie zobaczy (rola bez notatki, rozmiar ponad
     `analysis.max_file_size_kb`, nieczytelny), nie powoduje wywołania modelu: wynik ma wtedy pustą notatkę
     i powód w `error_text`. Plik dłuższy niż `analysis.chunk_lines` linii jest opisywany po kawałkach
     (`CodeChunks`): analityk pisze notatkę każdego kawałka (z celem, czynnościami i błędami poprzednich),
-    a redaktor składa z nich jedną notatkę pliku. Błędy modelu (`LlmError`) i wiedzy (`KnowledgeError`) przechodzą do wołającego,
+    a redaktor składa z nich jedną notatkę pliku. Recenzent widzi cały kod i gotową notatkę; przy uwagach plik
+    bez kawałków poprawia analityk (z kodem), a plik po kawałkach redaktor (bez kodu); drugiej recenzji nie ma.
+    Awaria recenzji albo poprawki nie psuje pliku: notatka zostaje w wersji sprzed nieudanego kroku (błąd jest
+    w logu, a `remarks_applied` jest fałszem). Błędy analityka i redaktora (pisania notatki) (`LlmError`) i wiedzy (`KnowledgeError`) przechodzą do wołającego,
     który decyduje, czy przebieg idzie dalej. Atrybutów (poza wynikiem `run()`) nie czytamy z zewnątrz.
     """
 
@@ -50,6 +52,11 @@ class FileNote:
 
     # Agent składający notatki kawałków w jedną notatkę pliku
     EDITOR_AGENT_NAME = "editor"
+
+    # Agent recenzji, sekcja z uwagami w odpowiedzi recenzenta (z `formaty/recenzja.md`) i zapis braku uwag
+    REVIEWER_AGENT_NAME = "reviewer"
+    REMARKS_SECTION = "Uwagi"
+    NO_REMARKS_TEXTS = ("Brak uwag.", "Brak.")
 
     # Katalog notatek plików w katalogu wyników i adnotacja przy pustym pliku wiedzy
     NOTES_DIR = "notatki/pliki"
@@ -71,8 +78,9 @@ class FileNote:
         # Nazwa agenta w configu, w logu i w katalogu `prompts/`
         self.agent_name = "analyst"
 
-        # Szablon notatki, powód pominięcia pliku (pusty, gdy model ma go zobaczyć) i kod z numerami linii dla modelu
+        # Szablon notatki, szablon recenzji, powód pominięcia pliku (pusty, gdy model ma go zobaczyć) i kod z numerami linii dla modelu
         self.template = None
+        self.review_template = None
         self.skip_reason = ""
         self.code_text = ""
 
@@ -87,6 +95,10 @@ class FileNote:
 
         # Kontrola funkcji i numerów linii notatki względem jednostek pliku
         self.line_check = None
+
+        # Uwagi recenzji (teksty `[sekcja] opis`) i informacja, czy poprawka według nich została naniesiona
+        self.remarks_lst = []
+        self.remarks_applied = False
 
         # Odpowiedź modelu, usterki, które w niej zostały po poprawkach, i ścieżka zapisanej notatki
         self.generated_text = ""
@@ -115,6 +127,8 @@ class FileNote:
             self._select_knowledge()
             self._build_prompt_data()
             self._write_note()
+            self._review_note()
+            self._apply_remarks()
             self._save_note()
 
         self._write_note_log()
@@ -129,14 +143,15 @@ class FileNote:
     def _load_template(
         self,
     ) -> None:
-        """Wczytuje szablon notatki `formaty/notatka.md`; zły szablon kończy się `FormatError`.
+        """Wczytuje szablony notatki (`formaty/notatka.md`) i recenzji (`formaty/recenzja.md`); zły szablon kończy się `FormatError`.
 
-        Wypełnia: `template`. Czyta: `context`.
+        Wypełnia: `template`, `review_template`. Czyta: `context`.
         """
-        # Szablon notatki z katalogu formatów z configu
-        template_path = os.path.join(self.context.config.formats_dir, "notatka.md")
-        self.template = _formats.Template(template_path)
+        # Szablony z katalogu formatów z configu
+        self.template = _formats.Template(os.path.join(self.context.config.formats_dir, "notatka.md"))
         self.template.load()
+        self.review_template = _formats.Template(os.path.join(self.context.config.formats_dir, "recenzja.md"))
+        self.review_template.load()
 
     def _read_code(
         self,
@@ -262,6 +277,7 @@ class FileNote:
             "wiedza": self.knowledge_blocks_lst,
             "kod": self.code_text,
             "kawalek": None,
+            "poprawka": None,
             "szablon": self.template.for_prompt(),
         }
 
@@ -376,21 +392,105 @@ class FileNote:
         """Woła redaktora, który składa notatki kawałków w jedną notatkę pliku (sekcje od `Cel`, bez nagłówka).
 
         Redaktor nie widzi kodu, tylko notatki kawałków i jednostki całego pliku. Wynik przechodzi kontrolę formy dla roli pliku.
-        Wypełnia: `generated_text`, `problems_lst`. Czyta: `chunk_notes_lst`, `prompt_data_dic`, `code_lines_lst`, `template`, `source_file`.
+        Wypełnia: `generated_text`, `problems_lst`. Czyta: `chunk_notes_lst`, `source_file`.
         """
-        # Dane dla redaktora: plik, jednostki całego pliku, notatki kawałków i szablon odpowiedzi
+        # Dane dla redaktora z notatkami kawałków i wywołanie modelu
+        editor_data_dic = self._build_editor_data()
+        editor_data_dic["kawalki"] = self.chunk_notes_lst
+        target = f"{self.source_file.relative_path} [redakcja {len(self.chunk_notes_lst)} kawałków]"
+        self.generated_text, self.problems_lst = self._generate(self.EDITOR_AGENT_NAME, editor_data_dic, target)
+
+    def _build_editor_data(
+        self,
+    ) -> dict:
+        """Zwraca dane promptu redaktora bez notatek kawałków i bez poprawki: plik, rola, liczba linii, jednostki całego pliku i szablon odpowiedzi.
+
+        Czyta: `source_file`, `code_lines_lst`, `prompt_data_dic`, `template`.
+        """
+        # Dane wspólne dla składania notatki z kawałków i dla poprawki po recenzji
         editor_data_dic = {
             "plik": self.source_file.relative_path,
             "rola": self.source_file.role,
             "wszystkich": len(self.code_lines_lst),
             "jednostki": self.prompt_data_dic["jednostki"],
-            "kawalki": self.chunk_notes_lst,
+            "kawalki": [],
+            "poprawka": None,
             "szablon": self.template.for_prompt(),
         }
 
-        # Jedna notatka pliku z notatek kawałków
-        target = f"{self.source_file.relative_path} [redakcja {len(self.chunk_notes_lst)} kawałków]"
-        self.generated_text, self.problems_lst = self._generate(self.EDITOR_AGENT_NAME, editor_data_dic, target)
+        return editor_data_dic
+
+    def _review_note(
+        self,
+    ) -> None:
+        """Recenzent porównuje notatkę z całym kodem i wiedzą pliku i zwraca uwagi (jedna runda); awaria recenzji zostawia notatkę bez uwag.
+
+        Uwagi to teksty `[sekcja] opis`; `Brak uwag.` daje pustą listę. Błąd recenzji (np. modelu) trafia do logu,
+        a przebieg idzie dalej.
+        Wypełnia: `remarks_lst`. Czyta: `prompt_data_dic`, `generated_text`, `review_template`, `source_file`, `context`.
+        """
+        # Dane notatki pliku z notatką do oceny i szablonem recenzji zamiast szablonu notatki
+        relative_path = self.source_file.relative_path
+        review_data_dic = dict(self.prompt_data_dic)
+        review_data_dic.update({"notatka": self.generated_text.strip(), "szablon": self.review_template.for_prompt()})
+
+        # Recenzja bez roli pliku (szablon recenzji nie ma sekcji zależnych od roli) i bez kontroli dodatkowych
+        self.remarks_lst = []
+        try:
+            review_text, _ = self.context.generation.generate(
+                self.REVIEWER_AGENT_NAME, review_data_dic, self.review_template, "", [], f"{relative_path} (recenzja)"
+            )
+            self.remarks_lst = self._read_remarks(review_text)
+            self.context.run_log.write(self.REVIEWER_AGENT_NAME, f"{relative_path}: recenzja - uwag: {len(self.remarks_lst)}")
+        except Exception as review_error:
+            self.context.run_log.write_error(self.REVIEWER_AGENT_NAME, review_error)
+            self.context.run_log.write(self.REVIEWER_AGENT_NAME, f"{relative_path}: recenzja nieudana - notatka bez uwag")
+
+    def _read_remarks(
+        self,
+        review_text: str,
+    ) -> list[str]:
+        """Zwraca uwagi z sekcji `Uwagi` recenzji jako teksty bez znaku listy; `Brak uwag.` albo `Brak.` daje pustą listę."""
+        # Treść sekcji z uwagami i rozpoznanie braku uwag po treści
+        section_text = self.review_template.cut_section(review_text, self.REMARKS_SECTION)
+        remarks_lst = []
+        if section_text.strip() not in self.NO_REMARKS_TEXTS:
+            remarks_lst = [item_line.lstrip("-* ").strip() for item_line in section_text.split("\n") if item_line.strip() != ""]
+
+        return remarks_lst
+
+    def _apply_remarks(
+        self,
+    ) -> None:
+        """Poprawia notatkę według uwag recenzenta: analityk z kodem (plik bez kawałków) albo redaktor bez kodu (plik po kawałkach); bez drugiej recenzji.
+
+        Poprawiona notatka przechodzi tę samą kontrolę formy i numerów linii. Awaria poprawki zostawia notatkę
+        sprzed poprawki, a `remarks_applied` pozostaje fałszem.
+        Zmienia: `generated_text`, `problems_lst`, `remarks_applied`. Czyta: `remarks_lst`, `chunk_ranges_lst`, `prompt_data_dic`, `source_file`.
+        """
+        # Bez uwag nie ma czego poprawiać
+        if not self.remarks_lst:
+            return
+
+        # Poprzednia notatka i uwagi; plik po kawałkach dostaje poprawkę od redaktora (bez kodu), pozostałe od analityka (z kodem)
+        relative_path = self.source_file.relative_path
+        fix_dic = {"notatka": self.generated_text.strip(), "uwagi": self.remarks_lst}
+        if len(self.chunk_ranges_lst) > 1:
+            fix_agent_name = self.EDITOR_AGENT_NAME
+            fix_data_dic = self._build_editor_data()
+        else:
+            fix_agent_name = self.agent_name
+            fix_data_dic = dict(self.prompt_data_dic)
+        fix_data_dic["poprawka"] = fix_dic
+
+        # Poprawka; wynik zastępuje notatkę dopiero po udanym wywołaniu
+        try:
+            self.generated_text, self.problems_lst = self._generate(fix_agent_name, fix_data_dic, f"{relative_path} (poprawka po recenzji)")
+            self.remarks_applied = True
+            self.context.run_log.write(fix_agent_name, f"{relative_path}: poprawka po recenzji zapisana, usterki: {len(self.problems_lst)}")
+        except Exception as fix_error:
+            self.context.run_log.write_error(fix_agent_name, fix_error)
+            self.context.run_log.write(fix_agent_name, f"{relative_path}: poprawka po recenzji nieudana - zostaje notatka sprzed poprawki")
 
     def _save_note(
         self,
@@ -433,12 +533,14 @@ class FileNote:
     ) -> _model.NoteResult:
         """Składa `NoteResult` z tekstu notatki, usterek formy, które zostały po poprawkach, i powodu pominięcia.
 
-        Czyta: `source_file`, `note_text`, `problems_lst`, `skip_reason`.
+        Czyta: `source_file`, `note_text`, `remarks_lst`, `remarks_applied`, `problems_lst`, `skip_reason`.
         """
         # Wynik dla pliku; pominięty plik ma pustą notatkę i powód w `error_text`
         note_result = _model.NoteResult(
             relative_path=self.source_file.relative_path,
             note_text=self.note_text,
+            remarks_text="\n".join(f"- {remark_text}" for remark_text in self.remarks_lst),
+            remarks_applied=self.remarks_applied,
             problems_lst=self.problems_lst,
             error_text=self.skip_reason,
         )

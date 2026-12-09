@@ -32,10 +32,11 @@ def make_respond_function(
     failing_paths_lst: list | None = None,
     calls_lst: list | None = None,
 ):
-    """Tworzy funkcję odpowiedzi udawanego modelu: plan dla planisty, poprawna notatka dla analityka, błąd dla plików z `failing_paths_lst`.
+    """Tworzy funkcję odpowiedzi udawanego modelu: plan dla planisty, poprawna notatka dla analityka, `Brak uwag.` dla recenzenta, błąd analityka dla plików z `failing_paths_lst`.
 
-    Planista jest rozpoznawany po bloku `<mapa_projektu>` w prompcie, a plik analityka po bloku `<kod plik="...">`. Każde wywołanie
-    dopisuje swoją ścieżkę (albo `plan`) do `calls_lst`, które jest bezpieczne przy równoległych wywołaniach.
+    Planista jest rozpoznawany po bloku `<mapa_projektu>` w prompcie, recenzent po „recenzentem” w systemie, a plik po bloku
+    `<kod plik="...">`. Każde wywołanie dopisuje `plan`, ścieżkę pliku (analityk) albo `recenzja:<ścieżka>` do `calls_lst`,
+    które jest bezpieczne przy równoległych wywołaniach.
     """
     failing_paths_lst = failing_paths_lst or []
     calls_lst = calls_lst if calls_lst is not None else []
@@ -46,6 +47,9 @@ def make_respond_function(
             calls_lst.append("plan")
             return plan_text
         file_path = user_text.split('<kod plik="')[1].split('"')[0]
+        if "recenzentem" in messages[0].text:
+            calls_lst.append(f"recenzja:{file_path}")
+            return "## Uwagi\nBrak uwag.\n"
         calls_lst.append(file_path)
         if file_path in failing_paths_lst:
             raise RuntimeError("awaria sieci")
@@ -117,7 +121,7 @@ def test_run_scans_example_project_and_plans_it_into_state(
     assert sorted(project_map.reading_order_lst) == EXAMPLE_NOTE_PATHS_LST
     assert project_plan.summary_text == "Robot testowy."
     assert graph_state.get("problems_lst", []) == []
-    assert sorted(calls_lst) == sorted(["plan"] + EXAMPLE_NOTE_PATHS_LST)
+    assert sorted(calls_lst) == sorted(["plan"] + EXAMPLE_NOTE_PATHS_LST + [f"recenzja:{note_path}" for note_path in EXAMPLE_NOTE_PATHS_LST])
 
     # Log: oba etapy zaczynają się i kończą z czasem, a plan jest zapisany w katalogu wyników.
     log_text = read_log_text(graph_context)

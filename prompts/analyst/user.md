@@ -44,7 +44,18 @@ Punkty wejścia robota:
 <kod plik="{{ plik }}">
 {{ kod }}
 </kod>
+{% if poprawka %}
+To jest poprawka Twojej notatki po recenzji. Recenzent porównał ją z kodem i zgłosił uwagi poniżej. Popraw notatkę według uwag i oddaj całą notatkę od nowa. Części, których uwagi nie dotyczą, zostaw bez zmian. Każdą uwagę sprawdź w kodzie - uwagę niezgodną z kodem pomiń.
 
+<poprzednia_notatka>
+{{ poprawka.notatka }}
+</poprzednia_notatka>
+
+Uwagi recenzenta:
+{% for uwaga in poprawka.uwagi -%}
+- {{ uwaga }}
+{% endfor %}
+{% endif %}
 Szablon odpowiedzi (sekcje, wymagalność dla roli {{ rola }}, wzory linii):
 
 {{ szablon }}
