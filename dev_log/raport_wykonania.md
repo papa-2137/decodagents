@@ -11,16 +11,16 @@
 | B - Model, szablony i prompty (7-11) | ✅ (archiwum) |
 | C - Formaty i wiedza (12-14, z 13a) | ✅ (archiwum) |
 | D - Skan i graf (15-18) | ✅ (archiwum) |
-| E - Notatki (19-26) | 🟡 (kroki 19-25 ✅; dalej krok 26) |
+| E - Notatki (19-26) | 🟡 (kroki 19-25 ✅; krok 26 czeka na ocenę użytkownika, M5) |
 | F - Pliki przekrojowe i index (27-31) | ⬜ |
 | G - Rozszerzalność i porządek (32-34) | ⬜ |
 | H - Wdrożenie i zamknięcie (35-37) | ⬜ |
 
-Kamienie milowe: M1 szkielet (krok 6) ✅ · M2 model, szablony, prompty (11) ✅ · M3 formaty i wiedza (14) ✅ · M4 skan w grafie (18) ✅ · M5 notatki (26) ⬜ · M6 komplet wyników i porównanie z v1 (31) ⬜ · M7 rozszerzalność i rozmiar kodu (34) ⬜ · M8 wdrożenie, dokumentacja, zamknięcie (37) ⬜
+Kamienie milowe: M1 szkielet (krok 6) ✅ · M2 model, szablony, prompty (11) ✅ · M3 formaty i wiedza (14) ✅ · M4 skan w grafie (18) ✅ · M5 notatki (26) 🟡 · M6 komplet wyników i porównanie z v1 (31) ⬜ · M7 rozszerzalność i rozmiar kodu (34) ⬜ · M8 wdrożenie, dokumentacja, zamknięcie (37) ⬜
 
 Archiwum zamkniętych faz: `dev_log/raport_wykonania_fazy_A-C.md` (kroki 1-14 z 13a, z wpisami kroków i stanem po kroku 13), `dev_log/raport_wykonania_fazy_D.md` (kroki 15-18, ze stanem po kroku 18).
 
-Stan po ostatnim kroku (krok 25): `python -m pytest tests/unit` → 396 passed, 2 skipped (test kontraktu czeka na projekty `uipath` i `nice`) · **logika pakietu (`python -m tests.logic_lines`) → 1870**; największe moduły: `agents/file_note.py` 259, `scanner.py` 144, `agents/planner.py` 135, `formats.py` 133, `technologies/python.py` 115, `llm.py` 109, `config.py` 101, `tools.py` 92, `run.py` 85, `output.py` 81, `graph.py` 75, `prompts.py` 69, `progress.py` 68, `technologies/base.py` 68, `note_check.py` 60, `generate.py` 59, `knowledge.py` 50, `reports.py` 45, `chunks.py` 37, `context.py` 36, `model.py` 35, `state.py` 10 · cel całości ≤ ok. 2150 (zapasu prawie nie ma: prognoza na koniec ok. 2150); przekroczone budżety za zgodą użytkownika: `tools.py` 92/90, `run.py` 85/80 (krok 20a), `reports.py` 45/40 (krok 25); budżet `graph.py` podniesiony do 95; od kroku 25 obowiązuje reguła 10% (`plan.md`, sekcja 13, i `AGENTS.md`)
+Stan po ostatnim kroku (krok 26): `python -m pytest tests/unit` → 397 passed, 2 skipped (test kontraktu czeka na projekty `uipath` i `nice`) · **logika pakietu (`python -m tests.logic_lines`) → 1870**; największe moduły: `agents/file_note.py` 259, `scanner.py` 144, `agents/planner.py` 135, `formats.py` 133, `technologies/python.py` 115, `llm.py` 109, `config.py` 101, `tools.py` 92, `run.py` 85, `output.py` 81, `graph.py` 75, `prompts.py` 69, `progress.py` 68, `technologies/base.py` 68, `note_check.py` 60, `generate.py` 59, `knowledge.py` 50, `reports.py` 45, `chunks.py` 37, `context.py` 36, `model.py` 35, `state.py` 10 · cel całości ≤ ok. 2150 (zapasu prawie nie ma: prognoza na koniec ok. 2150); przekroczone budżety za zgodą użytkownika: `tools.py` 92/90, `run.py` 85/80 (krok 20a), `reports.py` 45/40 (krok 25); budżet `graph.py` podniesiony do 95; od kroku 25 obowiązuje reguła 10% (`plan.md`, sekcja 13, i `AGENTS.md`)
 
 ---
 
@@ -125,6 +125,26 @@ Wpisy faz otwartych dopisujemy poniżej.
 - **Test użytkownika (robot 03, prawdziwy LangGraph):** przebieg 141,8 s, 20 wywołań modelu, tokeny 220 934/65 688, 11 plików (8 do notatek); węzeł `reports` ruszył po wszystkich notatkach (`reports: braki wiedzy: 5 plików, uwagi recenzji: 3 plików (z 8 notatek)`); `braki_wiedzy.md` wymienia OMNI (pusty plik wiedzy) i CRM, `uwagi_recenzji.md` ma 3 pliki, wszystkie z naniesioną poprawką (przypadek „nie naniesiona” sprawdzony tylko testami). Potwierdza też `Send` i `max_concurrency` na prawdziwym LangGraph (otwarte od kroku 21).
 - **Uwaga do kroku 26:** w „Brakach wiedzy” jest szum (ten sam brak w kilku plikach, w tym zgłoszony przez plik, który wiedzy nie potrzebował, np. `run.bat` i OMNI); kierunek od użytkownika: tylko wiedza, której ten plik naprawdę potrzebował.
 - Propozycja commita: „Krok 25: braki_wiedzy.md i uwagi_recenzji.md (NoteReports)”.
+
+### Krok 26. Ocena notatek - 🟡 (czeka na ocenę użytkownika)
+- **Co zrobione:** pełne przebiegi robotów 01k, 02 i 03 na wersji po kroku 25 i po zmianie reguły „Braki wiedzy” (poniżej), porównanie z `tests/wzorce_v1`. Liczby pozycji liczył jednorazowy skrypt poza repo (sekcje notatek v1 i v2: czynności, błędy, ustawienia, funkcje po nazwach, uwagi, niepewne, braki); liczby z v1 (sztywna składnia linii) i v2 (wolny tekst) porównujemy tylko orientacyjnie. Poprzedni wynik robota 03 (przed zmianą reguły) leży w `tests/wyniki/03_po_kroku_25`.
+- **Zmiana reguły (4A, zgoda użytkownika):** w „Brakach wiedzy” tylko wiedza, której ten plik sam potrzebował; jedna pozycja na plik wiedzy (brakujący albo pusty plik wystarczy wskazać, istniejący, ale niepełny - nazwać aspekt). Zmiana w `prompts/analyst/system.md` i w komentarzu sekcji w `formaty/notatka.md`, bez kodu; test `test_gap_rule_in_analyst_prompt_and_template_...`. Przyczyną szumu było to, że plan ma jedną listę wiedzy na robota, więc każdy plik widział pusty `omni.md` i zgłaszał go, także `run.bat`.
+- **Czas i tokeny (v1 → v2; v2 nie ma jeszcze przebiegów, pytań kontrolnych i indeksu - kroki 27-30 - więc to nie jest porównanie jeden do jednego):**
+
+| Robot | czas całości | czas modeli | wywołania | tokeny wej./wyj. |
+|---|---|---|---|---|
+| 01k | 287,8 s → 75,2 s | 725,0 s → 263,3 s | 39 → 18 | 398 385/120 895 → 191 207/40 471 |
+| 02 | 279,7 s → 133,6 s | 510,9 s → 274,1 s | 25 → 14 | 273 241/87 250 → 157 728/45 497 |
+| 03 | 330,4 s → 120,4 s | 722,9 s → 363,0 s | 32 → 18 | 330 397/119 782 → 200 519/57 550 |
+
+- **Usterki, które zostały:** w logach trzech przebiegów nie ma ani jednej pozostałej usterki formy ani linii; jedna usterka formy (`main.py` robota 01k) poprawiona w drugiej próbie. Odsyłacze do linii w notatkach przeszły kontrolę.
+- **Uwagi recenzenta:** 01k 0 z 8 notatek, 02 3 z 5, 03 1 z 8; wszystkie poprawki naniesione. Uwagi są merytoryczne (02: błędny opis reguły rabatu UE w `przetwarzanie.py`, pogrubienie w `raport.py` nadpisane przez pętlę, zły opis wiersza w pliku JSON; 03: zły numer linii przy `dane.wejscie` w `main.py`), więc recenzja na każdy plik się opłaca, ale na 01k nic nie znalazła.
+- **Braki wiedzy (po zmianie reguły):** 01k 3 pliki / 4 pozycje (ParaBank i RPA Challenge w `main.py`, `_Webpage` w dwóch plikach stron), 02 1 plik / 1 pozycja (API hurtowni bez pliku wiedzy), 03 3 pliki / 7 pozycji (przed zmianą 5 plików / 8). `run.bat` i `config.yml` zniknęły z listy, zostały `main.py`, `crm_api.py` i `omni_page.py`; CRM jest rozbity na dwie pozycje (`crm_fix.md`, `crm_mobile.md`), bo reguła mówi „pozycja na plik wiedzy”.
+- **Porównanie z v1 (21 plików):** nazwy funkcji we wszystkich 21 plikach są identyczne. Różnice i ocena: (1) błędy i wyjątki: v2 ma więcej pozycji (np. `wspolne.py` 0 → 6, `robot_logger.py` 0 → 4, `account_states.py` 0 → 4) - zamierzone, szablon v2 opisuje też miejsca bez obsługi błędu; (2) ustawienia: v2 grupuje (np. `parabank_page.py` 13 → 5) i nie wymienia argumentów funkcji (`username`, `password` w `login`) - bez utraty istotnej informacji, do obserwacji; (3) błędy w `przetwarzanie.py` robota 02: v2 opisuje zakresy linii i grupuje podobne zdarzenia, brak osobnej pozycji o pustym katalogu wejściowym (przepływ, nie błąd) - drobne; (4) czynności: v2 dzieli drobniej albo grubiej (±2), bez utraty treści w sprawdzonych parach; (5) forma: v1 miał pola `Czyta/Zapisuje/System/Pewność` przy czynności, v2 ich nie ma - zamierzone. Sekcje `Dane` (tabele zasobów) i `Niepewne` są w v2 w każdej notatce; porównania z agregatami v1 (`dane.md`, `slowniczek.md`) nie robiłem.
+- **Czytane w całości:** 03 `reguly.py` i `wspolne.py` (v1 i v2; v2 opisuje też ryzyko `KeyError` w linii 32 i ograniczenie wyrażenia `\bul`). **Porównane pozycja po pozycji:** ustawienia i błędy 01k `parabank_page.py`, `main.py`, `robot_logger.py` i 02 `przetwarzanie.py`; pozostałe pliki tylko mechanicznie (liczby i nazwy funkcji) - resztę notatek ocenia użytkownik.
+- **Nie objęte:** gałąź kawałków (długi plik) w tych przebiegach nie wystąpiła; poprawka nieudana (`remarks_applied = False`) nie wystąpiła - sprawdzone tylko testami.
+- **Propozycje zmian szablonu notatki:** brak - różnice formy są zamierzone, a braków treści nie znalazłem. Do decyzji użytkownika: czy akceptuje notatki (M5) i idziemy do kroku 27.
+- **Rozmiar:** bez zmian w kodzie, logika pakietu 1870.
 
 ---
 
@@ -330,3 +350,6 @@ Wpisy faz otwartych dopisujemy poniżej.
 | 25 | Przekroczenia `run.py` 85/80 i `tools.py` 92/90 (krok 20a) odnotowane jako zaakceptowane | - | zgoda (użytkownik, punkt 1) |
 | 25 | Nowa reguła rozmiaru (`plan.md`, sekcja 13, i `AGENTS.md`): moduł może przekroczyć budżet najwyżej o 10% bez pytania, jeśli logika pakietu mieści się w celu 2 150; większe przekroczenie albo przekroczenie celu wymaga zgody; w krokach 27-30 przed kodem wskazać, gdzie się oszczędza | każde przekroczenie za zgodą | zgoda (użytkownik, punkt 2) |
 | 25 | Szum w „Brakach wiedzy” oceniamy w kroku 26; kierunek: tylko wiedza, której ten plik naprawdę potrzebował | zmiana promptu od razu | zgoda (użytkownik, punkt 4) |
+| 26 | Przebiegi 01k, 02, 03 uruchomione po zmianie reguły „Braki wiedzy” (nie na wersji bazowej), z kopią poprzedniego wyniku robota 03 w `tests/wyniki/03_po_kroku_25` jako punktem odniesienia dla szumu | przebiegi 01k i 02 przed zmianą, 03 po zmianie | zgoda (użytkownik, zmiana kolejności) |
+| 26 | Porównanie mechaniczne jednorazowym skryptem poza repo (bez nowych plików w `decodagents/` i `tests/`); liczby v1 i v2 tylko orientacyjnie | narzędzie w `tests/` | zgoda (użytkownik, 2A) |
+| 26 | Reguła „Braki wiedzy” (prompt analityka i komentarz w `formaty/notatka.md`): tylko wiedza potrzebna temu plikowi; jedna pozycja na plik wiedzy; brakujący lub pusty plik wystarczy wskazać, istniejący, ale niepełny - nazwać aspekt; `config.yml` nie zgłasza CRM bez dodatkowej reguły | grupowanie raportu po plikach wiedzy w `NoteReports`; ukrywanie pustych plików wiedzy przed plikami, które z nich nie korzystają | zgoda (użytkownik, 4A z doprecyzowaniem) |
