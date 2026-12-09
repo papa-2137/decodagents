@@ -183,7 +183,7 @@ Plan na robota, nie na plik (odchudzenie O1). Sekcje: **Podsumowanie** (kilka zd
 | `index.md` | w całości kod: nagłówek (robot, data, technologia, framework) · O projekcie (podsumowanie planu) · Jak czytać ten zestaw (stały tekst) · Kolejność czytania (ze skanera) · Spis notatek (ścieżka + pierwsze zdanie „Celu”) · Pliki wyników (stały tekst) · Drzewo plików (z rolami) · Pokrycie (pliki bez notatki z powodem, problemy kontroli linii, pliki pominięte jako sekrety). Bez `przeglad_indeksu.md` i bez wywołania modelu (O5) |
 | `starting_prompt.md` | prompt dla przyszłego modelu: struktura katalogu, zacznij od `index.md`, odpowiadaj tylko z notatek, cytuj plik:linia z notatek, czego nie ma w notatkach - tego nie wiesz; na start treść `zespol/prompt_kilocode.md` z v1, dostosowana (B6) |
 
-Dane dla autora przebiegów (bez kodu, wycinane z notatek po nagłówkach według linii `źródła z notatek` w szablonie przebiegu): domyślnie Cel, Czynności, Błędy i wyjątki, Systemy i dostępy + plik wiedzy frameworka z planu + `wiedza/index.md` (C3). Notatki w kolejności czytania ze skanera.
+Dane dla autora przebiegów (bez kodu, wycinane z notatek po nagłówkach według linii `źródła z notatek:` w szablonie przebiegu, czytanej przez `Template.read_sources`): domyślnie Cel, Czynności, Błędy i wyjątki, Systemy i dostępy + plik wiedzy frameworka z planu + `wiedza/index.md` (C3). Notatki w kolejności czytania ze skanera.
 
 ## 7. Baza wiedzy
 
