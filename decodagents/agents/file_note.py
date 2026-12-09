@@ -10,6 +10,7 @@ i przekazuje dalej jako `NoteResult`.
 import datetime
 import os
 
+import decodagents.chunks as _chunks
 import decodagents.context as _context
 import decodagents.formats as _formats
 import decodagents.model as _model
@@ -20,16 +21,17 @@ import decodagents.tools as _tools
 # --- FileNote ---
 
 class FileNote:
-    """Pisze i zapisuje notatkę jednego pliku robota jednym wywołaniem modelu i zwraca ją jako `NoteResult`.
+    """Pisze i zapisuje notatkę jednego pliku robota (jednym wywołaniem modelu albo po kawałkach) i zwraca ją jako `NoteResult`.
 
     Po co: jedno miejsce zna drogę od pliku robota do notatki: odczyt i przygotowanie kodu, dobór wiedzy,
     prompt, wywołanie modelu z kontrolą formy, nagłówek od kodu i zapis pliku. Kolejne kroki (recenzja,
-    poprawka z uwag, kontrola numerów linii, kawałki dla długich plików) dochodzą do `run()` jako osobne metody.
+    poprawka z uwag, kontrola numerów linii) dochodzą do `run()` jako osobne metody.
 
     Uwaga: to feature z `run()`. Plik, którego model nie zobaczy (rola bez notatki, rozmiar ponad
     `analysis.max_file_size_kb`, nieczytelny), nie powoduje wywołania modelu: wynik ma wtedy pustą notatkę
-    i powód w `error_text`. Plik dłuższy niż `analysis.chunk_lines` jest na razie opisywany w jednym wywołaniu
-    (z ostrzeżeniem w logu). Błędy modelu (`LlmError`) i wiedzy (`KnowledgeError`) przechodzą do wołającego,
+    i powód w `error_text`. Plik dłuższy niż `analysis.chunk_lines` linii jest opisywany po kawałkach
+    (`CodeChunks`): analityk pisze notatkę każdego kawałka (z celem, czynnościami i błędami poprzednich),
+    a redaktor składa z nich jedną notatkę pliku. Błędy modelu (`LlmError`) i wiedzy (`KnowledgeError`) przechodzą do wołającego,
     który decyduje, czy przebieg idzie dalej. Atrybutów (poza wynikiem `run()`) nie czytamy z zewnątrz.
     """
 
@@ -38,6 +40,15 @@ class FileNote:
     FILE_LINE_TEMPLATE = "Plik: `<plik>`"
     ROLE_LINE_TEMPLATE = "Rola: <rola>"
     GENERATED_LINE_TEMPLATE = "Wygenerowano: <data>"
+
+    # Sekcje notatki kawałka, które trafiają do promptu kolejnego kawałka (muszą być takie same jak w `formaty/notatka.md`)
+    GOAL_SECTION = "Cel"
+    STEPS_SECTION = "Czynności"
+    ERRORS_SECTION = "Błędy i wyjątki"
+    EMPTY_SECTION_TEXT = "brak"
+
+    # Agent składający notatki kawałków w jedną notatkę pliku
+    EDITOR_AGENT_NAME = "editor"
 
     # Katalog notatek plików w katalogu wyników i adnotacja przy pustym pliku wiedzy
     NOTES_DIR = "notatki/pliki"
@@ -67,6 +78,11 @@ class FileNote:
         # Wiedza z planu robota (lista słowników ze ścieżką i treścią) i dane do promptu
         self.knowledge_blocks_lst = []
         self.prompt_data_dic = None
+
+        # Kod pliku po liniach, zakresy kawałków (jeden zakres - plik w całości) i notatki kawałków dla redaktora
+        self.code_lines_lst = []
+        self.chunk_ranges_lst = []
+        self.chunk_notes_lst = []
 
         # Odpowiedź modelu, usterki, które w niej zostały po poprawkach, i ścieżka zapisanej notatki
         self.generated_text = ""
@@ -241,37 +257,132 @@ class FileNote:
             "punkty_wejscia": entrypoints_lst,
             "wiedza": self.knowledge_blocks_lst,
             "kod": self.code_text,
+            "kawalek": None,
             "szablon": self.template.for_prompt(),
         }
 
     def _write_note(
         self,
     ) -> None:
-        """Woła model analityka przez `Generation`, które sprawdza formę notatki dla roli pliku i prosi o poprawki.
+        """Pisze notatkę pliku: jednym wywołaniem analityka albo, gdy plik ma więcej linii niż `analysis.chunk_lines`, po kawałkach z redaktorem.
 
-        Plik dłuższy niż `analysis.chunk_lines` dostaje ostrzeżenie w logu i jest opisywany w jednym wywołaniu.
+        Kawałki wyznacza `CodeChunks` po granicach jednostek kodu; plik krótki to jeden kawałek, czyli zwykłe wywołanie.
         Błąd modelu (`LlmError`) przechodzi do wołającego.
-        Wypełnia: `generated_text`, `problems_lst`. Czyta: `context`, `prompt_data_dic`, `template`, `source_file`.
+        Wypełnia: `generated_text`, `problems_lst`, `code_lines_lst`, `chunk_ranges_lst`. Czyta: `code_text`, `source_file`, `context`.
         """
-        # Ostrzeżenie o długim pliku, który idzie do modelu w całości
-        chunk_lines = self.context.config.chunk_lines
-        if self.source_file.line_count > chunk_lines:
-            self.context.run_log.write(
-                self.agent_name,
-                f"{self.source_file.relative_path}: {self.source_file.line_count} linii, więcej niż "
-                f"analysis.chunk_lines ({chunk_lines}) - plik opisywany w jednym wywołaniu",
-            )
+        # Podział kodu (jedna linia kodu dla modelu na linię pliku) na kawałki według jednostek pliku
+        self.code_lines_lst = self.code_text.split("\n")
+        chunks = _chunks.CodeChunks(self.source_file.units_lst, len(self.code_lines_lst), self.context.config.chunk_lines)
+        self.chunk_ranges_lst = chunks.run()
 
-        # Wywołanie modelu; kontrole dodatkowe (numery linii) dojdą w kolejnych krokach
+        # Jedno wywołanie dla pliku w całości, a dla długiego pliku kawałki i redakcja
+        if len(self.chunk_ranges_lst) == 1:
+            self.generated_text, self.problems_lst = self._generate(self.agent_name, self.prompt_data_dic, self.source_file.relative_path)
+        else:
+            self._write_chunk_notes()
+            self._edit_chunk_notes()
+
+    def _generate(
+        self,
+        agent_name: str,
+        prompt_data_dic: dict,
+        target: str,
+    ) -> tuple[str, list[str]]:
+        """Woła model agenta `agent_name` przez `Generation` (kontrola formy notatki dla roli pliku, prośby o poprawki) i zwraca tekst oraz usterki.
+
+        Kontrole dodatkowe (numery linii) dojdą w kolejnym kroku w jednym miejscu, dla wszystkich wywołań.
+        Czyta: `context`, `template`, `source_file`. Parametr `target` to opis w logu.
+        """
+        # Wywołanie modelu z kontrolą formy dla roli pliku
         extra_checks_lst = []
-        self.generated_text, self.problems_lst = self.context.generation.generate(
+        generated_pair = self.context.generation.generate(agent_name, prompt_data_dic, self.template, self.source_file.role, extra_checks_lst, target)
+
+        return generated_pair
+
+    def _write_chunk_notes(
+        self,
+    ) -> None:
+        """Pisze notatkę każdego kawałka kodu po kolei; kawałek dostaje cel, czynności i błędy poprzednich kawałków.
+
+        Poprzednie kawałki dają kontekst bez powtarzania kodu (np. `break` w kawałku 1, skutek w kawałku 2).
+        Usterki notatek kawałków nie są zapisywane - liczą się usterki notatki po redakcji.
+        Wypełnia: `chunk_notes_lst`. Czyta: `chunk_ranges_lst`, `code_lines_lst`, `source_file`, `context`.
+        """
+        # Zakresy kawałków w logu
+        relative_path = self.source_file.relative_path
+        ranges_text = ", ".join(f"{first_line}-{last_line}" for first_line, last_line in self.chunk_ranges_lst)
+        self.context.run_log.write(
             self.agent_name,
-            self.prompt_data_dic,
-            self.template,
-            self.source_file.role,
-            extra_checks_lst,
-            self.source_file.relative_path,
+            f"{relative_path}: {len(self.code_lines_lst)} linii - kawałki ({len(self.chunk_ranges_lst)}): {ranges_text}",
         )
+
+        # Kolejne kawałki: prompt z kontekstem poprzednich, notatka kawałka i jej streszczenie dla następnych
+        self.chunk_notes_lst = []
+        earlier_lst = []
+        for number, (first_line, last_line) in enumerate(self.chunk_ranges_lst, start=1):
+            chunk_data_dic = self._build_chunk_data(number, first_line, last_line, earlier_lst)
+            target = f"{relative_path} [kawałek {number}/{len(self.chunk_ranges_lst)}, linie {first_line}-{last_line}]"
+            chunk_text, chunk_problems_lst = self._generate(self.agent_name, chunk_data_dic, target)
+            self.chunk_notes_lst.append({"nr": number, "od": first_line, "do": last_line, "tekst": chunk_text.strip()})
+            earlier_lst.append({
+                "od": first_line,
+                "do": last_line,
+                "cel": self.template.cut_section(chunk_text, self.GOAL_SECTION) or self.EMPTY_SECTION_TEXT,
+                "czynnosci": self.template.cut_section(chunk_text, self.STEPS_SECTION) or self.EMPTY_SECTION_TEXT,
+                "bledy": self.template.cut_section(chunk_text, self.ERRORS_SECTION) or self.EMPTY_SECTION_TEXT,
+            })
+
+    def _build_chunk_data(
+        self,
+        number: int,
+        first_line: int,
+        last_line: int,
+        earlier_lst: list[dict],
+    ) -> dict:
+        """Zwraca dane promptu analityka dla kawałka: kod z linii `first_line`-`last_line` (numery bezwzględne), jednostki zachodzące na te linie i opis kawałka.
+
+        Czyta: `prompt_data_dic`, `code_lines_lst`, `chunk_ranges_lst`. Parametr `earlier_lst` to streszczenia poprzednich kawałków.
+        """
+        # Jednostki, które zachodzą na linie kawałka
+        units_lst = [unit_dic for unit_dic in self.prompt_data_dic["jednostki"] if unit_dic["od"] <= last_line and unit_dic["do"] >= first_line]
+
+        # Opis kawałka dla promptu: numer, liczba kawałków, zakres, długość pliku i poprzednie kawałki
+        chunk_dic = {
+            "nr": number,
+            "z": len(self.chunk_ranges_lst),
+            "od": first_line,
+            "do": last_line,
+            "wszystkich": len(self.code_lines_lst),
+            "wczesniej": list(earlier_lst),
+        }
+
+        # Dane całego pliku z podmienionym kodem, jednostkami i opisem kawałka
+        chunk_data_dic = dict(self.prompt_data_dic)
+        chunk_data_dic.update({"kod": "\n".join(self.code_lines_lst[first_line - 1:last_line]), "jednostki": units_lst, "kawalek": chunk_dic})
+
+        return chunk_data_dic
+
+    def _edit_chunk_notes(
+        self,
+    ) -> None:
+        """Woła redaktora, który składa notatki kawałków w jedną notatkę pliku (sekcje od `Cel`, bez nagłówka).
+
+        Redaktor nie widzi kodu, tylko notatki kawałków i jednostki całego pliku. Wynik przechodzi kontrolę formy dla roli pliku.
+        Wypełnia: `generated_text`, `problems_lst`. Czyta: `chunk_notes_lst`, `prompt_data_dic`, `code_lines_lst`, `template`, `source_file`.
+        """
+        # Dane dla redaktora: plik, jednostki całego pliku, notatki kawałków i szablon odpowiedzi
+        editor_data_dic = {
+            "plik": self.source_file.relative_path,
+            "rola": self.source_file.role,
+            "wszystkich": len(self.code_lines_lst),
+            "jednostki": self.prompt_data_dic["jednostki"],
+            "kawalki": self.chunk_notes_lst,
+            "szablon": self.template.for_prompt(),
+        }
+
+        # Jedna notatka pliku z notatek kawałków
+        target = f"{self.source_file.relative_path} [redakcja {len(self.chunk_notes_lst)} kawałków]"
+        self.generated_text, self.problems_lst = self._generate(self.EDITOR_AGENT_NAME, editor_data_dic, target)
 
     def _save_note(
         self,

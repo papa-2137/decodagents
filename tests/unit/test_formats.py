@@ -5,6 +5,7 @@ import re
 
 import pytest
 
+import decodagents.agents.file_note as _file_note
 import decodagents.agents.planner as _planner
 import decodagents.formats as _formats
 import decodagents.tools as _tools
@@ -851,6 +852,9 @@ def test_repo_template_prompts_have_no_dev_comments() -> None:
         (_planner.PlanCheck, "SUMMARY_SECTION", "plan.md"),
         (_planner.PlanCheck, "FRAMEWORK_SECTION", "plan.md"),
         (_planner.PlanCheck, "KNOWLEDGE_SECTION", "plan.md"),
+        (_file_note.FileNote, "GOAL_SECTION", "notatka.md"),
+        (_file_note.FileNote, "STEPS_SECTION", "notatka.md"),
+        (_file_note.FileNote, "ERRORS_SECTION", "notatka.md"),
     ],
 )
 def test_class_section_name_constants_exist_in_templates(

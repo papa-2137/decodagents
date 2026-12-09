@@ -2,6 +2,7 @@
 
 import datetime
 import os
+import re
 
 import pytest
 
@@ -331,20 +332,113 @@ def test_file_note_skips_unreadable_file_with_reason(
 
 # --- Długi plik i błąd modelu ---
 
-def test_file_note_warns_about_file_longer_than_chunk_lines_and_sends_it_whole(
+EDITOR_NOTE_TEXT = CODE_NOTE_TEXT.replace("Startuje robota.", "Cały plik opisany przez redaktora.")
+
+
+def make_chunk_respond_function(
+    prompts_lst: list,
+    fail_editor: bool = False,
+):
+    """Tworzy funkcję odpowiedzi modelu dla długiego pliku: redaktor (system z „redaktorem”) dostaje notatkę pliku, analityk notatkę kawałka z numerem w celu.
+
+    Każde wywołanie dopisuje parę (tekst systemowy, tekst użytkownika) do `prompts_lst`. Z `fail_editor` redaktor zgłasza awarię sieci.
+    """
+    def respond(messages: list) -> str:
+        system_text = messages[0].text
+        user_text = messages[1].text
+        prompts_lst.append((system_text, user_text))
+        if "redaktorem" in system_text:
+            if fail_editor:
+                raise RuntimeError("awaria sieci")
+            return EDITOR_NOTE_TEXT
+        chunk_number = re.search(r"To jest kawałek (\d) z", user_text).group(1)
+        return CODE_NOTE_TEXT.replace("Startuje robota.", f"Opis kawałka {chunk_number}.")
+
+    return respond
+
+
+def test_file_note_writes_long_file_in_chunks_and_editor_merges_them(
     tmp_path,
 ) -> None:
-    """Plik dłuższy niż `analysis.chunk_lines` dostaje ostrzeżenie w logu i jest opisywany w jednym wywołaniu."""
-    # Limit trzech linii przy ośmiu liniach `main.py`.
-    fake_chat_model = _fakes.FakeChatModel(responses_lst=[CODE_NOTE_TEXT])
+    """Plik dłuższy niż `analysis.chunk_lines` idzie do analityka po kawałkach (z numerami bezwzględnymi), a redaktor składa z nich notatkę pliku."""
+    # Limit trzech linii przy ośmiu liniach `main.py` daje kawałki 1-3, 4-5 i 6-8.
+    prompts_lst = []
+    fake_chat_model = _fakes.FakeChatModel(respond_function=make_chunk_respond_function(prompts_lst))
     file_note = make_file_note(tmp_path, fake_chat_model, "main.py")
     file_note.context.config.chunk_lines = 3
     note_result = file_note.run()
 
-    # Notatka powstała z jednego wywołania, a log ma ostrzeżenie z liczbami.
+    # Trzy wywołania analityka i jedno redaktora, a notatka pliku pochodzi od redaktora.
+    assert len(prompts_lst) == 4
+    assert ["redaktorem" in system_text for system_text, user_text in prompts_lst] == [False, False, False, True]
+    assert note_result.error_text == ""
+    assert "## Cel\nCały plik opisany przez redaktora.\n" in note_result.note_text
+    assert read_output_file(file_note, "notatki/pliki/main.py.md") == note_result.note_text
+
+    # Pierwszy kawałek: tylko linie 1-3 z numerami oryginału, jego jednostka i brak notatek poprzednich kawałków.
+    first_user_text = prompts_lst[0][1]
+    assert "To jest kawałek 1 z 3: linie 1-3 z 8." in first_user_text
+    assert "<kod plik=\"main.py\">\n1 | import roboforge\n2 | \n3 | class Robot:\n</kod>" in first_user_text
+    assert "- `Robot` (3-5)" in first_user_text
+    assert "- `Robot.automation_process` (4-5)" not in first_user_text
+    assert "<notatka_kawalka" not in first_user_text
+
+    # Drugi kawałek: linie 4-5, obie jednostki zachodzące na te linie i cel z kawałka pierwszego w kontekście.
+    second_user_text = prompts_lst[1][1]
+    assert "<kod plik=\"main.py\">\n4 |     def automation_process(self):\n5 |         pass\n</kod>" in second_user_text
+    assert "- `Robot.automation_process` (4-5)" in second_user_text
+    assert '<notatka_kawalka linie="1-3">\nCel: Opis kawałka 1.' in second_user_text
+
+    # Trzeci kawałek zna cel, czynności i błędy dwóch poprzednich.
+    third_user_text = prompts_lst[2][1]
+    assert '<notatka_kawalka linie="1-3">' in third_user_text
+    assert '<notatka_kawalka linie="4-5">\nCel: Opis kawałka 2.' in third_user_text
+    assert "Czynności:\n1. **Start**" in third_user_text
+
+    # Redaktor dostaje notatki wszystkich kawałków z zakresami, jednostki całego pliku i nie dostaje kodu.
+    editor_user_text = prompts_lst[3][1]
+    assert '<notatka_kawalka nr="1" linie="1-3">' in editor_user_text
+    assert '<notatka_kawalka nr="3" linie="6-8">' in editor_user_text
+    assert "Opis kawałka 3." in editor_user_text
+    assert "- `Robot` (3-5)" in editor_user_text
+    assert "<kod" not in editor_user_text
+
+    # Log ma zakresy kawałków.
+    assert "main.py: 8 linii - kawałki (3): 1-3, 4-5, 6-8" in read_log_text(file_note)
+
+
+def test_file_note_does_not_chunk_file_not_longer_than_chunk_lines(
+    tmp_path,
+) -> None:
+    """Plik, który mieści się w `analysis.chunk_lines`, idzie w jednym wywołaniu, a prompt nie ma opisu kawałka."""
+    # Plik `main.py` (8 linii) przy limicie 8.
+    fake_chat_model = _fakes.FakeChatModel(responses_lst=[CODE_NOTE_TEXT])
+    file_note = make_file_note(tmp_path, fake_chat_model, "main.py")
+    file_note.context.config.chunk_lines = 8
+    note_result = file_note.run()
+
+    # Jedno wywołanie, bez opisu kawałka w prompcie i bez linii o kawałkach w logu.
     assert note_result.error_text == ""
     assert fake_chat_model.calls_count == 1
-    assert "main.py: 8 linii, więcej niż analysis.chunk_lines (3) - plik opisywany w jednym wywołaniu" in read_log_text(file_note)
+    assert "Plik jest długi" not in read_user_text(fake_chat_model)
+    assert "kawałki (" not in read_log_text(file_note)
+
+
+def test_file_note_passes_editor_error_through_when_merging_chunks_fails(
+    tmp_path,
+) -> None:
+    """Awaria redaktora po poprawnych kawałkach przechodzi jako `LlmError`, a plik notatki nie powstaje."""
+    # Kawałki przechodzą, redaktor zgłasza awarię sieci przy każdej próbie.
+    prompts_lst = []
+    fake_chat_model = _fakes.FakeChatModel(respond_function=make_chunk_respond_function(prompts_lst, fail_editor=True))
+    file_note = make_file_note(tmp_path, fake_chat_model, "main.py")
+    file_note.context.config.chunk_lines = 3
+    with pytest.raises(_llm.LlmError):
+        file_note.run()
+
+    # Nic nie zapisano w katalogu notatek plików.
+    notes_dir = os.path.join(file_note.context.output.output_dir, "notatki", "pliki")
+    assert not os.path.exists(os.path.join(notes_dir, "main.py.md"))
 
 
 def test_file_note_passes_model_error_through_and_writes_no_note(

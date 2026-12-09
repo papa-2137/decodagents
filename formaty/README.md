@@ -76,9 +76,10 @@ Bez zmiany kodu wolno zmieniać instrukcje w komentarzach, wymagalność sekcji 
 | Szablon | Co czyta kod | Klasa (moduł) |
 |---|---|---|
 | `notatka.md` | nagłówek: linie `Plik:`, `Rola:`, `Wygenerowano:`, znaczniki `<plik>`, `<rola>`, `<data>` | `FileNote` (`agents/file_note.py`) |
-| | sekcja `Cel`, w tym jej pierwsze zdanie do spisu notatek | `FlowWriter`, `IndexWriter` |
+| | sekcja `Cel`, w tym jej pierwsze zdanie do spisu notatek | `FileNote`, `FlowWriter`, `IndexWriter` |
 | | sekcja `Funkcje` i składnia pozycji ``- `nazwa` (start-koniec) - opis`` | `LineReferenceCheck` (`note_check.py`) |
-| | sekcje `Czynności`, `Błędy i wyjątki`, `Systemy i dostępy` | `FlowWriter` (`agents/flow_writer.py`) |
+| | sekcje `Czynności`, `Błędy i wyjątki` (też do kontekstu kolejnego kawałka długiego pliku) | `FileNote`, `FlowWriter` |
+| | sekcja `Systemy i dostępy` | `FlowWriter` (`agents/flow_writer.py`) |
 | | sekcja `Braki wiedzy` i treść `Brak.` | `NoteReports` (`reports.py`) |
 | `plan.md` | nagłówek (`<robot>`, `Wygenerowano:`) | `Planner` (`agents/planner.py`) |
 | `plan.md` | sekcje `Podsumowanie`, `Framework`, `Wiedza`; linia frameworka i lista ścieżek wiedzy | `PlanCheck` (`agents/planner.py`) |
