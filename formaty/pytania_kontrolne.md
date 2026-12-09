@@ -24,4 +24,4 @@ Dokładnie trzy pytania o ten plik, na które odpowiedź wynika z samego kodu i 
    Gdzie w kodzie: `<plik>`:<linia>
 Plik wpisz ze ścieżką dokładnie taką, jak w danych, a linię z zakresu linii tego pliku.
 -->
-<!-- dev: STAŁA NAZWA - Examiner (decodagents/agents/examiner.py) czyta sekcję po nazwie i sprawdza pod pytaniami linie `Gdzie w kodzie: <plik>:<linia>`; zmiana wymaga zmiany stałej w Examiner; test_formats.py to wykryje -->
+<!-- dev: STAŁA NAZWA - QuestionCheck (decodagents/agents/examiner.py) czyta sekcję po nazwie i sprawdza pod pytaniami linie `Gdzie w kodzie: <plik>:<linia>`; zmiana wymaga zmiany stałej w QuestionCheck; test_formats.py to wykryje -->

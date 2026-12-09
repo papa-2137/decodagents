@@ -86,8 +86,10 @@ def make_planner(
     context = _context.RunContext(config, run_log, output)
     context.run()
 
-    # Agent `planner` używa w configu profilu `medium`; w jego miejsce wchodzi udawany model.
+    # Agent `planner` używa w configu jednego z profili (`medium` albo `small`); w miejsce obu wchodzi udawany model,
+    # żeby test nie zależał od przypisania agentów do profili w configu.
     context.model_client.models_dic["medium"] = fake_chat_model
+    context.model_client.models_dic["small"] = fake_chat_model
 
     # Mapa projektu ze skanu i planista.
     project_map = _scanner.ProjectScanner(config, robot_path, output.output_dir).run()

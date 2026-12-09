@@ -16,7 +16,6 @@ import decodagents.formats as _formats
 import decodagents.model as _model
 import decodagents.note_check as _note_check
 import decodagents.technologies.base as _base
-import decodagents.tools as _tools
 
 
 # --- FileNote ---
@@ -197,30 +196,23 @@ class FileNote:
     ) -> None:
         """Czyta plik przez technologię robota, maskuje sekrety i zapisuje kod z numerami linii; nieczytelny plik ustawia powód pominięcia.
 
-        Technologia jest tworzona z nazwy zapisanej w mapie projektu (`TechnologyLoader.create`), z listą plików
-        bez sekretów, tak jak robił to skaner.
+        Odczyt robi `TechnologyLoader.read_code` (technologia z nazwy zapisanej w mapie projektu, z listą plików
+        bez sekretów, tak jak robił to skaner).
         Wypełnia: `code_text`, `skip_reason`. Czyta: `project_map`, `source_file`, `context`.
         """
-        # Technologia robota z nazwy w mapie i z listą plików, których treść wolno czytać
+        # Loader z listą plików, których treść wolno czytać (bez sekretów)
         readable_paths_lst = [
             project_file.relative_path
             for project_file in self.project_map.files_lst
             if project_file.role != "sekret"
         ]
         loader = _base.TechnologyLoader(self.context.config, self.project_map.project_root, readable_paths_lst)
-        technology = loader.create(self.project_map.technology_name)
 
-        # Odczyt pliku; nieczytelny plik kończy się powodem pominięcia, a nie wyjątkiem
-        original_text = None
+        # Kod dla modelu (technologia z nazwy w mapie, sekrety zamaskowane); nieczytelny plik kończy się powodem pominięcia, a nie wyjątkiem
         try:
-            original_text = technology.read_file(self.source_file.relative_path)
+            self.code_text = loader.read_code(self.project_map.technology_name, self.source_file.relative_path)
         except (OSError, ValueError) as read_error:
             self.skip_reason = f"nie udało się odczytać pliku ({read_error})"
-
-        # Maskowanie sekretów, a dopiero potem postać dla modelu (numery linii oryginału zostają)
-        if original_text is not None:
-            masked_text = _tools.mask_secrets(original_text, self.context.config.secret_values_lst)
-            self.code_text = technology.prepare_code(self.source_file.relative_path, masked_text)
 
     def _select_knowledge(
         self,

@@ -237,6 +237,24 @@ def test_loader_create_builds_new_technology_object_for_given_name(fake_technolo
     assert first_technology.files_lst == ["main.py"]
 
 
+def test_loader_read_code_masks_secrets_then_numbers_lines_and_passes_read_errors(fake_technologies_dir, tmp_path) -> None:
+    """`read_code` czyta plik przez technologię, maskuje wartości sekretów z configu przed numerowaniem linii, a błąd odczytu przechodzi do wołającego."""
+    # Technologia z pliku, config z jednym wzorcem sekretu (grupa `wartosc`) i robot z plikiem z hasłem
+    write_technology_module(fake_technologies_dir, "fake_code", make_technology_source("Coder", True))
+    project_root = str(tmp_path)
+    with open(os.path.join(project_root, "main.py"), "w", encoding="utf-8") as robot_file:
+        robot_file.write('PASSWORD = "tajne"\nx = 1\n')
+    config = types.SimpleNamespace(technologies_lst=["fake_code"], secret_values_lst=[r"PASSWORD\s*=\s*\"(?P<wartosc>[^\"]+)\""])
+    loader = _base.TechnologyLoader(config, project_root, ["main.py"])
+
+    # Kod z zamaskowaną wartością i numerami linii oryginału
+    assert loader.read_code("fake_code", "main.py") == '1 | PASSWORD = "***"\n2 | x = 1'
+
+    # Brak pliku to `OSError` z technologii, bez opakowania
+    with pytest.raises(OSError):
+        loader.read_code("fake_code", "nie_ma.py")
+
+
 def test_loader_create_raises_for_unknown_technology_name() -> None:
     """`create` dla nazwy bez pliku technologii zgłasza `TechnologyError` z nazwą i wskazaniem pliku."""
     # Nazwa, której nie ma w pakiecie technologii.

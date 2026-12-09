@@ -11,7 +11,7 @@ import decodagents.run as _run
 import decodagents.tools as _tools
 import tests.fakes as _fakes
 from tests.unit.test_file_note import PLAIN_NOTE_TEXT
-from tests.unit.test_graph import make_flow_text
+from tests.unit.test_graph import make_flow_text, make_questions_text
 from tests.unit.test_planner import make_plan_text
 
 
@@ -87,7 +87,7 @@ def use_fake_planner_model(
     """Podmienia tworzenie klientów modeli na udawany model, który zwraca poprawny plan robota i poprawne notatki plików, i zwraca ten model.
 
     Podmiana trwa do końca testu. Przebieg woła model planisty i analityka, a test nie ma kluczy ani sieci.
-    Planista jest rozpoznawany po bloku `<mapa_projektu>` w prompcie, autor przebiegów po bloku `<notatki>`, recenzent po „recenzentem” w systemie (`Brak uwag.`); każde inne wywołanie dostaje notatkę.
+    Planista jest rozpoznawany po bloku `<mapa_projektu>` w prompcie, autor przebiegów po bloku `<notatki>`, egzaminator po „egzaminatorem” w systemie (trzy pytania), recenzent po „recenzentem” w systemie (`Brak uwag.`); każde inne wywołanie dostaje notatkę.
     """
     # Udawany model: plan robota bez frameworka dla planisty, notatka bez odsyłaczy dla analityka, brak uwag dla recenzenta.
     plan_text = make_plan_text()
@@ -97,6 +97,8 @@ def use_fake_planner_model(
             reply_text = plan_text
         elif "<notatki>" in messages[1].text:
             reply_text = make_flow_text(messages[1].text)
+        elif "egzaminatorem" in messages[0].text:
+            reply_text = make_questions_text(messages[1].text.split('<kod plik="')[1].split('"')[0])
         elif "recenzentem" in messages[0].text:
             reply_text = "## Uwagi\nBrak uwag.\n"
         else:
@@ -151,7 +153,7 @@ def test_run_creates_output_and_log_for_valid_project(tmp_path, monkeypatch):
     assert any(log_line.endswith("planner: start") for log_line in log_lines_lst)
     assert any("planner: koniec (" in log_line for log_line in log_lines_lst)
     assert any(log_line.endswith("podsumowanie: framework: brak") for log_line in log_lines_lst)
-    assert any("podsumowanie: wywołania modelu: 4, tokeny wej./wyj.: " in log_line for log_line in log_lines_lst)
+    assert any("podsumowanie: wywołania modelu: 5, tokeny wej./wyj.: " in log_line for log_line in log_lines_lst)
 
     # Sprawdzenie logu: etap `flows` z końcem; robot bez frameworka ma jeden przebieg.
     assert any("flows: koniec (" in log_line for log_line in log_lines_lst)

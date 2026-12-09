@@ -10,6 +10,7 @@ Warstwa: program; wołany przez `DecodagentsRun`.
 from langgraph.graph import END, START, StateGraph
 from langgraph.types import Send
 
+import decodagents.agents.examiner as _examiner
 import decodagents.agents.file_note as _file_note
 import decodagents.agents.flow_writer as _flow_writer
 import decodagents.agents.planner as _planner
@@ -70,11 +71,11 @@ class RunGraph:
     def _build_graph(
         self,
     ) -> None:
-        """Składa graf: `scan` i `planner` jeden po drugim, potem węzły `file_note` (po jednym na plik), potem `flows`, potem `reports`, i kompiluje go do uruchomienia.
+        """Składa graf: `scan` i `planner` jeden po drugim, potem węzły `file_note` (po jednym na plik), potem `flows`, potem węzły `examiner` (po jednym na plik z notatką), potem `reports`, i kompiluje go do uruchomienia.
 
         Wypełnia: `compiled_graph`. Po `planner` krawędź warunkowa zwraca jedno `Send` na plik, więc LangGraph uruchamia
         `file_note` tyle razy, ile jest plików do notatek (równolegle, do `llm.max_concurrency` naraz); gdy plików nie ma,
-        graf kończy się na `planner` (bez raportów). `flows` rusza po zakończeniu wszystkich `file_note`, a `reports` po `flows`.
+        graf kończy się na `planner` (bez raportów). `flows` rusza po zakończeniu wszystkich `file_note`; po `flows` krawędź warunkowa zwraca jedno `Send` na plik z notatką, a `reports` rusza po wszystkich `examiner`.
         """
         # Graf ze wspólnym stanem przebiegu i węzłami `scan`, `planner`, `file_note`, `reports` (start -> scan -> planner -> file_note x N -> reports -> koniec).
         state_graph = StateGraph(_state.RunState)
@@ -82,12 +83,14 @@ class RunGraph:
         state_graph.add_node("planner", self._planner_node)
         state_graph.add_node("file_note", self._file_note_node)
         state_graph.add_node("flows", self._flows_node)
+        state_graph.add_node("examiner", self._examiner_node)
         state_graph.add_node("reports", self._reports_node)
         state_graph.add_edge(START, "scan")
         state_graph.add_edge("scan", "planner")
         state_graph.add_conditional_edges("planner", self._send_file_notes, ["file_note"])
         state_graph.add_edge("file_note", "flows")
-        state_graph.add_edge("flows", "reports")
+        state_graph.add_conditional_edges("flows", self._send_examiners, ["examiner"])
+        state_graph.add_edge("examiner", "reports")
         state_graph.add_edge("reports", END)
 
         # Kompilacja daje obiekt, który można uruchomić.
@@ -214,6 +217,41 @@ class RunGraph:
 
         flows_update_dic = {"problems_lst": flow_writer.problems_lst}
         return flows_update_dic
+
+    def _send_examiners(
+        self,
+        graph_state: _state.RunState,
+    ) -> list[Send]:
+        """Krawędź po `flows`: zwraca jedno `Send` na plik, który ma notatkę z tekstem, z danymi dla jednego węzła `examiner`.
+
+        Gdy żaden plik nie ma notatki z tekstem, lista jest pusta i graf kończy się na `flows` (bez raportów), tak jak po `planner`
+        bez plików do notatek.
+        """
+        # Pliki z notatką z tekstem (plik pominięty albo z błędem pytań nie dostaje)
+        project_map = graph_state["project_map"]
+        note_paths_lst = [note_result.relative_path for note_result in graph_state["notes_lst"] if note_result.note_text]
+        sends_lst = [Send("examiner", {"source_file": source_file, "project_map": project_map}) for source_file in project_map.note_files_lst if source_file.relative_path in note_paths_lst]
+
+        return sends_lst
+
+    def _examiner_node(
+        self,
+        file_input_dic: dict,
+    ) -> dict:
+        """Węzeł `examiner`: układa pytania kontrolne jednego pliku i zwraca parę (ścieżka, pytania) do `questions_lst`; awaria pliku nie przerywa przebiegu.
+
+        Błędy łapie sam `Examiner` (linia w logu, wpis w `problems_lst`); plik bez pytań nie trafia do `questions_lst`.
+        """
+        # Pytania jednego pliku
+        source_file = file_input_dic["source_file"]
+        examiner = _examiner.Examiner(self.context, file_input_dic["project_map"], source_file)
+        questions_text = examiner.run()
+
+        # Para ścieżka-pytania tylko dla pliku, który dostał pytania
+        questions_lst = [(source_file.relative_path, questions_text)] if questions_text else []
+        examiner_update_dic = {"questions_lst": questions_lst, "problems_lst": examiner.problems_lst}
+
+        return examiner_update_dic
 
     def _reports_node(
         self,

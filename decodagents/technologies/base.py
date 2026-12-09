@@ -284,3 +284,23 @@ class TechnologyLoader:
 
         created_technology = technology_class(self.project_root, self.files_lst)
         return created_technology
+
+    def read_code(
+        self,
+        technology_name: str,
+        relative_path: str,
+    ) -> str:
+        """Czyta plik `relative_path` przez technologię `technology_name`, maskuje sekrety z configu i zwraca kod dla modelu (numery linii oryginału).
+
+        Po co: agenci, którzy pokazują modelowi kod pliku (`FileNote`, `Examiner`), czytają go tak samo: przez technologię robota,
+        z zamaskowanymi sekretami, a dopiero potem w postaci z `Technology.prepare_code`.
+
+        Uwaga: `OSError` i `ValueError` z odczytu pliku (`Technology.read_file`) przechodzą do wołającego. Czyta: `config`.
+        """
+        # Odczyt pliku przez technologię, maskowanie sekretów, a dopiero potem postać dla modelu
+        technology = self.create(technology_name)
+        original_text = technology.read_file(relative_path)
+        masked_text = _tools.mask_secrets(original_text, self.config.secret_values_lst)
+        code_text = technology.prepare_code(relative_path, masked_text)
+
+        return code_text
