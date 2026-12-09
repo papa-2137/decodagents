@@ -10,6 +10,7 @@ import decodagents.llm as _llm
 import decodagents.run as _run
 import decodagents.tools as _tools
 import tests.fakes as _fakes
+from tests.unit.test_file_note import CODE_NOTE_TEXT
 from tests.unit.test_planner import make_plan_text
 
 
@@ -82,13 +83,19 @@ def capture_printed_lines(
 def use_fake_planner_model(
     monkeypatch,
 ) -> _fakes.FakeChatModel:
-    """Podmienia tworzenie klientów modeli na udawany model, który zwraca poprawny plan robota, i zwraca ten model.
+    """Podmienia tworzenie klientów modeli na udawany model, który zwraca poprawny plan robota i poprawne notatki plików, i zwraca ten model.
 
-    Podmiana trwa do końca testu. Przebieg woła teraz model plannera, a test nie ma kluczy ani sieci.
+    Podmiana trwa do końca testu. Przebieg woła model planisty i analityka, a test nie ma kluczy ani sieci.
+    Planista jest rozpoznawany po bloku `<mapa_projektu>` w prompcie; każde inne wywołanie dostaje notatkę.
     """
-    # Udawany model z poprawnym planem robota bez frameworka.
+    # Udawany model: plan robota bez frameworka dla planisty, notatka kodu dla analityka.
     plan_text = make_plan_text()
-    fake_chat_model = _fakes.FakeChatModel(responses_lst=[plan_text])
+
+    def respond(messages):
+        reply_text = plan_text if "<mapa_projektu>" in messages[1].text else CODE_NOTE_TEXT
+        return reply_text
+
+    fake_chat_model = _fakes.FakeChatModel(respond_function=respond)
 
     # Funkcja zastępująca tworzenie klienta modelu: każdy profil dostaje ten sam udawany model.
     def create_fake_model(self, profile_name):
@@ -118,6 +125,7 @@ def test_run_creates_output_and_log_for_valid_project(tmp_path, monkeypatch):
     assert os.path.isfile(os.path.join(notes_dir, ".decodagents_output"))
     assert os.path.isfile(os.path.join(notes_dir, "_robocze", "run_log.txt"))
     assert not os.path.exists(os.path.join(notes_dir, "_robocze", "zuzycie.md"))
+    assert os.path.isfile(os.path.join(notes_dir, "pliki", "main.py.md"))
 
     # Sprawdzenie logu: etap `main` z początkiem i końcem, parametry przebiegu i miejsce wyników.
     log_lines_lst = read_log_lines(project_path)
@@ -135,7 +143,7 @@ def test_run_creates_output_and_log_for_valid_project(tmp_path, monkeypatch):
     assert any(log_line.endswith("planner: start") for log_line in log_lines_lst)
     assert any("planner: koniec (" in log_line for log_line in log_lines_lst)
     assert any(log_line.endswith("podsumowanie: framework: brak") for log_line in log_lines_lst)
-    assert any("podsumowanie: wywołania modelu: 1, tokeny wej./wyj.: " in log_line for log_line in log_lines_lst)
+    assert any("podsumowanie: wywołania modelu: 2, tokeny wej./wyj.: " in log_line for log_line in log_lines_lst)
     assert log_lines_lst[-1].endswith(f"podsumowanie: gotowe - wyniki: {os.path.join(project_path, 'decodagents_notes')}")
 
 

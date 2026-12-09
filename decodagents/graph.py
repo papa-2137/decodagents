@@ -2,14 +2,18 @@
 
 Istnieje, żeby cała kolejność etapów (skan, planista, notatki, przebiegi, pytania, indeks) była
 widoczna w jednym miejscu, a każdy etap był osobnym węzłem, który czyta wspólny stan i dopisuje do niego
-swój wynik. Na razie graf ma dwa węzły, `scan` i `planner`; kolejne dochodzą z kolejnymi etapami programu.
+swój wynik. Na razie graf ma trzy węzły: `scan`, `planner` i `file_note`, który rozchodzi się na jedną
+kopię na plik; kolejne węzły dochodzą z kolejnymi etapami programu.
 Warstwa: program; wołany przez `DecodagentsRun`.
 """
 
 from langgraph.graph import END, START, StateGraph
+from langgraph.types import Send
 
+import decodagents.agents.file_note as _file_note
 import decodagents.agents.planner as _planner
 import decodagents.context as _context
+import decodagents.model as _model
 import decodagents.scanner as _scanner
 import decodagents.state as _state
 
@@ -48,8 +52,8 @@ class RunGraph:
     ) -> _state.RunState:
         """Buduje graf, uruchamia go na robocie z katalogu `project_root` i zwraca stan końcowy (zapisane w nim pola węzłów).
 
-        Stan końcowy ma `project_root`, `project_map` (po węźle `scan`), `plan` (po węźle `planner`) i problemy planu
-        w `problems_lst`; kolejne etapy dopiszą swoje pola.
+        Stan końcowy ma `project_root`, `project_map` (po węźle `scan`), `plan` (po węźle `planner`), `notes_lst`
+        z jednym `NoteResult` na plik do notatek (po węzłach `file_note`) i problemy w `problems_lst`.
         """
         self._build_graph()
         self._invoke_graph(project_root)
@@ -64,17 +68,21 @@ class RunGraph:
     def _build_graph(
         self,
     ) -> None:
-        """Składa graf: węzły `scan` i `planner` jeden po drugim między startem a końcem i kompiluje go do uruchomienia.
+        """Składa graf: `scan` i `planner` jeden po drugim, potem węzły `file_note` (po jednym na plik), i kompiluje go do uruchomienia.
 
-        Wypełnia: `compiled_graph`.
+        Wypełnia: `compiled_graph`. Po `planner` krawędź warunkowa zwraca jedno `Send` na plik, więc LangGraph uruchamia
+        `file_note` tyle razy, ile jest plików do notatek (równolegle, do `llm.max_concurrency` naraz); gdy plików nie ma,
+        graf kończy się na `planner`.
         """
-        # Graf ze wspólnym stanem przebiegu i węzłami `scan`, `planner` (start -> scan -> planner -> koniec).
+        # Graf ze wspólnym stanem przebiegu i węzłami `scan`, `planner`, `file_note` (start -> scan -> planner -> file_note x N -> koniec).
         state_graph = StateGraph(_state.RunState)
         state_graph.add_node("scan", self._scan_node)
         state_graph.add_node("planner", self._planner_node)
+        state_graph.add_node("file_note", self._file_note_node)
         state_graph.add_edge(START, "scan")
         state_graph.add_edge("scan", "planner")
-        state_graph.add_edge("planner", END)
+        state_graph.add_conditional_edges("planner", self._send_file_notes, ["file_note"])
+        state_graph.add_edge("file_note", END)
 
         # Kompilacja daje obiekt, który można uruchomić.
         self.compiled_graph = state_graph.compile()
@@ -87,9 +95,10 @@ class RunGraph:
 
         Wypełnia: `final_state`. Czyta: `compiled_graph`.
         """
-        # Stan początkowy to katalog robota; reszta pól powstaje w węzłach.
+        # Stan początkowy to katalog robota; reszta pól powstaje w węzłach. Limit równoległości z configu obejmuje węzły `file_note`.
         initial_state = {"project_root": project_root}
-        self.final_state = self.compiled_graph.invoke(initial_state)
+        invoke_config_dic = {"max_concurrency": self.context.config.max_concurrency}
+        self.final_state = self.compiled_graph.invoke(initial_state, config=invoke_config_dic)
 
     def _scan_node(
         self,
@@ -134,3 +143,52 @@ class RunGraph:
         # Węzeł zwraca tylko pola stanu, które zmienia.
         planner_update_dic = {"plan": project_plan, "problems_lst": planner_problems_lst}
         return planner_update_dic
+
+    def _send_file_notes(
+        self,
+        graph_state: _state.RunState,
+    ) -> list[Send]:
+        """Krawędź po `planner`: zwraca jedno `Send` na plik do notatek, w kolejności czytania, z danymi dla jednego węzła `file_note`.
+
+        `Send` to polecenie „uruchom ten węzeł z tymi danymi”: każde z nich daje osobne uruchomienie `file_note`, które dostaje
+        tylko swoje dane (plik, mapę i plan), a nie cały stan.
+        """
+        # Pliki do notatek po ścieżce, mapa i plan robota ze stanu
+        project_map = graph_state["project_map"]
+        project_plan = graph_state["plan"]
+        source_files_dic = {source_file.relative_path: source_file for source_file in project_map.note_files_lst}
+
+        # Jedno polecenie na plik w kolejności czytania
+        sends_lst = []
+        for note_path in project_map.reading_order_lst:
+            file_input_dic = {"source_file": source_files_dic[note_path], "project_map": project_map, "plan": project_plan}
+            sends_lst.append(Send("file_note", file_input_dic))
+
+        return sends_lst
+
+    def _file_note_node(
+        self,
+        file_input_dic: dict,
+    ) -> dict:
+        """Węzeł `file_note`: pisze notatkę jednego pliku i zwraca ją do dopisania do `notes_lst`; awaria pliku nie przerywa przebiegu.
+
+        Wyjątek z `FileNote` (model, wiedza, zapis) daje `NoteResult` z `error_text`, linię błędu w logu (traceback tylko w pliku)
+        i wpis w `problems_lst`; `KeyboardInterrupt` nie jest łapany.
+        """
+        # Agent dla jednego pliku z wspólnym kontekstem przebiegu
+        source_file = file_input_dic["source_file"]
+        file_note = _file_note.FileNote(self.context, file_input_dic["project_map"], file_input_dic["plan"], source_file)
+
+        # Notatka pliku; awaria zamienia się w wynik z błędem, żeby reszta plików szła dalej
+        file_problems_lst = []
+        try:
+            note_result = file_note.run()
+        except Exception as raised_error:
+            self.context.run_log.write_error(file_note.agent_name, raised_error)
+            error_text = f"{type(raised_error).__name__}: {raised_error}"
+            note_result = _model.NoteResult(source_file.relative_path, error_text=error_text)
+            file_problems_lst.append(f"[{file_note.agent_name}] {source_file.relative_path}: {error_text}")
+
+        # Węzeł zwraca tylko pola stanu, które zmienia.
+        note_update_dic = {"notes_lst": [note_result], "problems_lst": file_problems_lst}
+        return note_update_dic
