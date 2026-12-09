@@ -11,7 +11,7 @@
 | B - Model, szablony i prompty (7-11) | ✅ (archiwum) |
 | C - Formaty i wiedza (12-14, z 13a) | ✅ (archiwum) |
 | D - Skan i graf (15-18) | ✅ (archiwum) |
-| E - Notatki (19-26) | 🟡 (kroki 19-23 ✅; dalej krok 24) |
+| E - Notatki (19-26) | 🟡 (kroki 19-24 ✅; dalej krok 25) |
 | F - Pliki przekrojowe i index (27-31) | ⬜ |
 | G - Rozszerzalność i porządek (32-34) | ⬜ |
 | H - Wdrożenie i zamknięcie (35-37) | ⬜ |
@@ -20,7 +20,7 @@ Kamienie milowe: M1 szkielet (krok 6) ✅ · M2 model, szablony, prompty (11) �
 
 Archiwum zamkniętych faz: `dev_log/raport_wykonania_fazy_A-C.md` (kroki 1-14 z 13a, z wpisami kroków i stanem po kroku 13), `dev_log/raport_wykonania_fazy_D.md` (kroki 15-18, ze stanem po kroku 18).
 
-Stan po ostatnim kroku (krok 23): `python -m pytest tests/unit` → 380 passed, 2 skipped (test kontraktu czeka na projekty `uipath` i `nice`) · **logika pakietu (`python -m tests.logic_lines`) → 1762**; największe moduły: `agents/file_note.py` 203, `scanner.py` 144, `agents/planner.py` 135, `formats.py` 133, `technologies/python.py` 115, `llm.py` 109, `config.py` 101, `tools.py` 92, `run.py` 85, `output.py` 81, `graph.py` 69, `prompts.py` 69, `progress.py` 68, `technologies/base.py` 68, `generate.py` 59, `knowledge.py` 50, `context.py` 36, `chunks.py` 37, `note_check.py` 60, `model.py` 34, `state.py` 10 · cel całości ≤ ok. 2150; przekroczone budżety: `tools.py` (+2) i `run.py` (+5), zgoda użytkownika w kroku 20a
+Stan po ostatnim kroku (krok 24): `python -m pytest tests/unit` → 388 passed, 2 skipped (test kontraktu czeka na projekty `uipath` i `nice`) · **logika pakietu (`python -m tests.logic_lines`) → 1819**; największe moduły: `agents/file_note.py` 259, `scanner.py` 144, `agents/planner.py` 135, `formats.py` 133, `technologies/python.py` 115, `llm.py` 109, `config.py` 101, `tools.py` 92, `run.py` 85, `output.py` 81, `graph.py` 69, `prompts.py` 69, `progress.py` 68, `technologies/base.py` 68, `generate.py` 59, `knowledge.py` 50, `context.py` 36, `chunks.py` 37, `note_check.py` 60, `model.py` 34, `state.py` 10 · cel całości ≤ ok. 2150; przekroczone budżety: `tools.py` (+2) i `run.py` (+5), zgoda użytkownika w kroku 20a
 
 ---
 
@@ -103,6 +103,17 @@ Wpisy faz otwartych dopisujemy poniżej.
 - **Rozmiar:** logika pakietu 1762; zmienione moduły: `note_check.py` 60 (nowy, budżet 60), `file_note.py` 200 → 203 (budżet końcowy 300).
 - **Test użytkownika:** `python main.py` na robocie 02 - ocena linii `  - [...]` w logu po ponowieniach (wynik do oceny przez użytkownika).
 - Propozycja commita: „Krok 23: kontrola linii - LineReferenceCheck w FileNote” (wykonany przez użytkownika).
+
+### Krok 24. Recenzja jednej rundy - ✅
+- **Co zrobione:** w `FileNote.run()` po `_write_note` dochodzą `_review_note` i `_apply_remarks`, a `_save_note` zapisuje notatkę raz, w wersji końcowej. Recenzent (agent `reviewer`, `prompts/reviewer/system.md` i `user.md`) dostaje cały kod z numerami linii (także dla pliku opisanego po kawałkach), kontekst projektu, tę samą wiedzę i notatkę oraz szablon `formaty/recenzja.md`; odpowiada sekcją `Uwagi` (`Brak uwag.` albo `Brak.` = brak uwag, każda inna niepusta linia to uwaga `[sekcja] opis`).
+- **Poprawka (4A):** plik bez kawałków poprawia analityk z kodem (blok `<poprzednia_notatka>` i uwagi w `prompts/analyst/user.md`; uwagę niezgodną z kodem wolno pominąć), plik po kawałkach - redaktor bez kodu (`_build_editor_data` + blok poprawki w `prompts/editor/`). Poprawiona notatka przechodzi kontrolę formy i `LineReferenceCheck` jak każda odpowiedź; drugiej recenzji nie ma.
+- **Awarie (2A):** błąd recenzji → linia `BŁĄD` w logu i „recenzja nieudana - notatka bez uwag”; błąd poprawki → „poprawka po recenzji nieudana - zostaje notatka sprzed poprawki”, notatka w wersji sprzed poprawki, uwagi zachowane, `remarks_applied = False`. Plik nie jest błędem. `KeyboardInterrupt` nie jest łapany.
+- **Wynik (3A):** `NoteResult.remarks_text` (uwagi po jednej w linii `- [sekcja] opis`) i nowe `remarks_applied: bool`; osobnych plików recenzji nie ma. Dopisek „poprawka nie naniesiona” dla `remarks_applied = False` w `uwagi_recenzji.md` jest zapisany w kroku 25 w `plan_kroki.md`.
+- **Przeniesione z v1 / od nowa:** prompty recenzenta i bloki poprawki z v1 (bez wskazówek per plik, punktów frameworka i sąsiadów, których v2 nie ma; dopisane: `(wiedza: <plik>)` i „Braki wiedzy” nie są uwagami); reszta od nowa.
+- **Testy:** `test_file_note.py` na modelu rozpoznającym agenta po prompcie (`make_responder`, `make_model`) + 7 nowych (dane recenzenta, brak uwag w obu zapisach, poprawka analityka z kodem, poprawka redaktora bez kodu, awaria recenzji, awaria poprawki); `test_graph.py` i `test_run.py` z trzecim wywołaniem na plik (recenzja `Brak uwag.`); `test_formats.py` + stała `REMARKS_SECTION`. `python -m pytest tests/unit` → 388 passed, 2 skipped. Mutacje (poprawka wyłączona, `remarks_applied` zawsze fałsz, redaktor zamiast analityka, każda linia jako uwaga) - testy czerwone.
+- **Rozmiar:** logika pakietu 1819; zmienione moduły: `file_note.py` 203 → 259 (budżet końcowy 300), `model.py` 34 → 35.
+- **Test użytkownika:** przebieg robota 03 - przegląd uwag recenzenta w logu i poprawionych notatek (wynik do oceny przez użytkownika).
+- Propozycja commita: „Krok 24: recenzja jednej rundy i poprawka w FileNote” (wykonany przez użytkownika).
 
 ---
 
@@ -293,3 +304,9 @@ Wpisy faz otwartych dopisujemy poniżej.
 | 23 | Konstruktor `LineReferenceCheck(template, units_lst, total_lines)` z szablonem (plan: bez szablonu), bo sekcje są wycinane po nazwie przez `Template.cut_section`; komunikaty wskazują sekcję i pozycję, bez numeru linii notatki | `LineReferenceCheck(units, total_lines)` z własnym czytaniem sekcji | tryb mieszany |
 | 23 | Sprawdzane sekcje: `Funkcje`, `Czynności`, `Błędy i wyjątki`; `Ustawienia` nie (szablon nie narzuca tam składni linii); klasy to jednostki skanera, więc osobnego rozpoznawania klas (`_is_class` z v1) nie ma | sprawdzanie `linia N` w `Ustawieniach`; `_is_class` | tryb mieszany |
 | 23 | Jedna kontrola dla każdej odpowiedzi modelu w `FileNote` (pliku, kawałka, redaktora) z liczbą linii całego pliku, jak w v1; usterki po ponowieniach trafiają do `NoteResult.problems_lst` | kontrola tylko dla notatki pliku | tryb mieszany |
+| 24 | Zakres recenzji: każdy plik z notatką, także po kawałkach (recenzent z całym kodem) | tylko rola `kod`; bez recenzji plików po kawałkach | zgoda (użytkownik, wariant 1A) |
+| 24 | Awaria recenzji albo poprawki nie psuje pliku: notatka zostaje (przy poprawce - sprzed poprawki z uwagami, `remarks_applied = False`; w kroku 25 dopisek „poprawka nie naniesiona”) | `NoteResult` z błędem | zgoda (użytkownik, wariant 2A z doprecyzowaniem) |
+| 24 | Uwagi w `NoteResult` (`remarks_text`, `remarks_applied`), bez osobnych plików `_robocze/recenzje/` | plik recenzji na plik jak w v1 | zgoda (użytkownik, wariant 3A) |
+| 24 | Poprawka pliku bez kawałków: analityk z kodem; pliku po kawałkach: redaktor bez kodu | zawsze redaktor | zgoda (użytkownik, wariant 4A) |
+| 24 | Recenzja bez roli pliku i bez kontroli dodatkowych (szablon `recenzja.md` ma jedną sekcję `Uwagi`); uwagi czytane z sekcji `Uwagi` przez `Template.cut_section`, każda niepusta linia to uwaga (znak listy obcinany) | wymóg składni `- [sekcja] opis` w kontroli | tryb mieszany |
+| 24 | Prompt recenzenta bez wskazówek per plik, punktów frameworka i sąsiadów (v2 ich nie ma); dopisana reguła o `(wiedza: <plik>)` i „Braki wiedzy” | pełny prompt z v1 | tryb mieszany |
