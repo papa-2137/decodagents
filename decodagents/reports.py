@@ -3,7 +3,7 @@
 Istnieje, bo zespół widzi w jednym miejscu, co uzupełnić w bazie wiedzy i jakie uwagi recenzent miał do notatek,
 a przyszły model dostaje listę luk, o których nie ma sensu zgadywać. Raporty składa kod z gotowych notatek
 (sekcja `Braki wiedzy`) i z wyników recenzji (`NoteResult`), bez modelu.
-Warstwa: rdzeń; wołany po wszystkich notatkach (w kroku 30 przejmie to `IndexWriter`).
+Warstwa: rdzeń; wołany po wszystkich notatkach przez `IndexWriter`.
 """
 
 import os

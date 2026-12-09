@@ -158,6 +158,11 @@ def test_run_creates_output_and_log_for_valid_project(tmp_path, monkeypatch):
     # Sprawdzenie logu: etap `flows` z końcem; robot bez frameworka ma jeden przebieg.
     assert any("flows: koniec (" in log_line for log_line in log_lines_lst)
     assert os.path.isfile(os.path.join(notes_dir, "przebieg.md"))
+
+    # Sprawdzenie logu i plików: etap `index` z końcem, indeks na górze wyników i pytania kontrolne w `notatki/`.
+    assert any("index: koniec (" in log_line for log_line in log_lines_lst)
+    assert os.path.isfile(os.path.join(project_path, "decodagents_notes", "index.md"))
+    assert os.path.isfile(os.path.join(notes_dir, "pytania_kontrolne.md"))
     assert log_lines_lst[-1].endswith(f"podsumowanie: gotowe - wyniki: {os.path.join(project_path, 'decodagents_notes')}")
 
 

@@ -1,4 +1,4 @@
-"""Testy `decodagents/graph.py`: graf przebiegu z węzłami `scan`, `planner`, `file_note`, `flows`, `examiner` i `reports` uruchomiony na kopii projektu przykładowego, na udawanym modelu."""
+"""Testy `decodagents/graph.py`: graf przebiegu z węzłami `scan`, `planner`, `file_note`, `flows`, `examiner` i `index` uruchomiony na kopii projektu przykładowego, na udawanym modelu."""
 
 import os
 import re
@@ -129,7 +129,7 @@ def copy_example_project(
     return project_root
 
 
-# --- Węzły scan, planner, file_note i reports ---
+# --- Węzły scan, planner, file_note, flows, examiner i index ---
 
 def test_run_scans_example_project_and_plans_it_into_state(
     tmp_path,
@@ -247,7 +247,7 @@ def test_run_writes_one_note_per_file_into_state_and_notes_dir(
 def test_run_writes_reports_after_all_file_notes(
     tmp_path,
 ) -> None:
-    """Węzeł `reports` po wszystkich `file_note` zapisuje `braki_wiedzy.md` i `uwagi_recenzji.md` w `notatki/` (przy notatkach bez braków i uwag - z informacją o ich braku)."""
+    """Węzeł `index` po wszystkich `file_note` zapisuje `braki_wiedzy.md` i `uwagi_recenzji.md` w `notatki/` (przy notatkach bez braków i uwag - z informacją o ich braku)."""
     # Graf na kopii projektu przykładowego z poprawnym modelem
     project_root = copy_example_project(tmp_path)
     fake_chat_model = _fakes.FakeChatModel(respond_function=make_respond_function(make_plan_text()))
@@ -263,10 +263,10 @@ def test_run_writes_reports_after_all_file_notes(
     assert "reports: braki wiedzy: 0 plików" in read_log_text(graph_context)
 
 
-def test_run_writes_flows_after_all_file_notes_and_before_reports(
+def test_run_writes_flows_after_all_file_notes_and_before_index(
     tmp_path,
 ) -> None:
-    """Węzeł `flows` rusza po wszystkich `file_note` (model autora przebiegów dostaje wycinki wszystkich sześciu notatek) i przed `reports`; robot bez frameworka ma `przebieg.md`."""
+    """Węzeł `flows` rusza po wszystkich `file_note` (model autora przebiegów dostaje wycinki wszystkich sześciu notatek) i przed `index`; robot bez frameworka ma `przebieg.md`."""
     # Graf na kopii projektu przykładowego; prompt autora przebiegów zapamiętany z wywołań modelu
     project_root = copy_example_project(tmp_path)
     flow_prompts_lst = []
@@ -288,7 +288,7 @@ def test_run_writes_flows_after_all_file_notes_and_before_reports(
 
     # Etap `flows` kończy się przed raportami
     log_text = read_log_text(graph_context)
-    assert log_text.index("flows: koniec (") < log_text.index("reports: braki wiedzy")
+    assert log_text.index("flows: koniec (") < log_text.index("index: koniec (")
 
 
 def test_run_collects_questions_for_every_note_with_text_into_state(
@@ -331,6 +331,51 @@ def test_run_keeps_notes_and_flows_when_examiner_fails(
     assert graph_state.get("questions_lst", []) == []
     assert len(graph_state["problems_lst"]) == 6
     assert all(problem.startswith("[examiner] ") for problem in graph_state["problems_lst"])
+
+
+def test_run_writes_index_and_questions_after_all_examiners(
+    tmp_path,
+) -> None:
+    """Węzeł `index` rusza po wszystkich `examiner`: `index.md` na górze wyników linkuje sześć notatek, a `pytania_kontrolne.md` ma blok każdego pliku."""
+    # Graf na kopii projektu przykładowego z poprawnym modelem
+    project_root = copy_example_project(tmp_path)
+    graph_context = make_graph_context(project_root, _fakes.FakeChatModel(respond_function=make_respond_function(make_plan_text())))
+    graph_state = _graph.RunGraph(graph_context).run(project_root)
+
+    # Indeks na górze wyniku ze wszystkimi notatkami i przebiegiem planu; pytania sześciu plików w kolejności czytania
+    with open(os.path.join(graph_context.output.output_dir, "index.md"), encoding="utf-8") as index_file:
+        index_text = index_file.read()
+    for note_path in EXAMPLE_NOTE_PATHS_LST:
+        assert f"[{note_path}](notatki/pliki/{note_path}.md)" in index_text
+    with open(os.path.join(graph_context.output.output_dir, "notatki", "pytania_kontrolne.md"), encoding="utf-8") as questions_file:
+        questions_text = questions_file.read()
+    assert [line[3:] for line in questions_text.split("\n") if line.startswith("## ")] == graph_state["project_map"].reading_order_lst
+
+    # Etap `index` kończy się po etapie `flows`
+    log_text = read_log_text(graph_context)
+    assert log_text.index("flows: koniec (") < log_text.index("index: koniec (")
+
+
+def test_run_writes_index_with_coverage_when_every_note_fails(
+    tmp_path,
+) -> None:
+    """Gdy żaden plik nie ma notatki z tekstem, graf idzie z `flows` prosto do `index`: indeks z `Pokrycie` powstaje, a egzaminatorów i przebiegów nie ma."""
+    # Model, który zawodzi przy każdym pliku robota
+    project_root = copy_example_project(tmp_path)
+    respond_function = make_respond_function(make_plan_text(), failing_paths_lst=EXAMPLE_NOTE_PATHS_LST)
+    graph_context = make_graph_context(project_root, _fakes.FakeChatModel(respond_function=respond_function))
+    graph_state = _graph.RunGraph(graph_context).run(project_root)
+
+    # Indeks z powodem braku notatki każdego pliku; pliku przebiegu nie ma, pytania z informacją o braku
+    notes_dir = os.path.join(graph_context.output.output_dir, "notatki")
+    with open(os.path.join(graph_context.output.output_dir, "index.md"), encoding="utf-8") as index_file:
+        index_text = index_file.read()
+    assert index_text.count("bez notatki: LlmError") == 6
+    assert "## Kolejność czytania\n\nBrak.\n" in index_text
+    assert not os.path.exists(os.path.join(notes_dir, "przebieg.md"))
+    with open(os.path.join(notes_dir, "pytania_kontrolne.md"), encoding="utf-8") as questions_file:
+        assert "Nie ułożono pytań kontrolnych." in questions_file.read()
+    assert graph_state.get("questions_lst", []) == []
 
 
 def test_run_keeps_notes_and_reports_when_flow_fails(

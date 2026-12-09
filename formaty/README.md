@@ -85,13 +85,13 @@ Bez zmiany kodu wolno zmieniać instrukcje w komentarzach, wymagalność sekcji 
 | `recenzja.md` | sekcja `Uwagi` i zapis braku uwag (`Brak uwag.`, `Brak.`) | `FileNote` (`agents/file_note.py`) |
 | `przebieg_frameworku.md`, `przebieg_transakcji.md`, `przebieg.md` | nagłówek (`<robot>`, `Wygenerowano:`), nazwa szablonu i linia `źródła z notatek: <sekcja>, <sekcja>` (sekcje notatek, z których model pisze przebieg; `Template.read_sources`); nazw sekcji samego przebiegu kod nie czyta | `FlowWriter` (`agents/flow_writer.py`) |
 | `pytania_kontrolne.md` | sekcja `Pytania`, linia `Gdzie w kodzie: <plik>:<linia>`; tekst przed sekcją z `<robot>` i `<data>` | `Examiner` (`agents/examiner.py`), `IndexWriter` |
-| `index.md` | nagłówek (`<robot>`, `<technologia>`, `<framework>`, `<data>`) i wszystkie sekcje: `O projekcie`, `Jak czytać ten zestaw`, `Kolejność czytania`, `Spis notatek`, `Pliki wyników`, `Drzewo plików`, `Pokrycie` | `IndexWriter` (`agents/index_writer.py`) |
+| `index.md` | nagłówek (`<robot>`, `<technologia>`, `<framework>`, `<data>`) i sekcje składane przez kod po nazwie: `O projekcie`, `Kolejność czytania`, `Spis notatek`, `Drzewo plików`, `Pokrycie`; inne sekcje (`Jak czytać ten zestaw`, `Pliki wyników`) mają stały tekst kopiowany bez znajomości nazwy | `IndexWriter` (`agents/index_writer.py`) |
 | `starting_prompt.md` | tylko nazwa pliku i brak znaczników do podstawienia; nazwy plików wyników w treści muszą zgadzać się z układem wyników | `OutputDir` (`output.py`) |
 
 ## Pliki składane z części
 
 - `pytania_kontrolne.md` opisuje część jednego pliku robota, czyli sekcję „Pytania”. Egzaminator pisze tylko ją, a plik końcowy składa kod: nagłówek z szablonu (tekst przed sekcją, bez komentarza, z podstawionymi `<robot>` i `<data>`), potem dla każdego pliku w kolejności czytania nagłówek `## <ścieżka>` i pytania egzaminatora.
-- `index.md` opisuje cały indeks. „Jak czytać ten zestaw” i „Pliki wyników” mają stały tekst, który kod kopiuje z szablonu w całości (`Template.cut_section`); opisy przebiegu są w nim warunkowe (z frameworkiem albo bez), więc nie zależą od tego, które pliki powstały. „O projekcie” to podsumowanie z planu. Kolejność czytania, spis notatek, drzewo plików i pokrycie kod składa z planu, notatek i skanu.
+- `index.md` opisuje cały indeks. „Jak czytać ten zestaw” i „Pliki wyników” mają stały tekst, który kod kopiuje z szablonu w całości (`Template.cut_section`); kod kopiuje każdą sekcję, której sam nie składa, więc można dopisać kolejną sekcję ze stałym tekstem bez zmiany kodu; opisy przebiegu są w nim warunkowe (z frameworkiem albo bez), więc nie zależą od tego, które pliki powstały. „O projekcie” to podsumowanie z planu. Kolejność czytania, spis notatek, drzewo plików i pokrycie kod składa z planu, notatek i skanu.
 
 ## Klasy wymiany
 

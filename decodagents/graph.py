@@ -2,8 +2,8 @@
 
 Istnieje, żeby cała kolejność etapów (skan, planista, notatki, przebiegi, pytania, indeks) była
 widoczna w jednym miejscu, a każdy etap był osobnym węzłem, który czyta wspólny stan i dopisuje do niego
-swój wynik. Na razie graf ma cztery węzły: `scan`, `planner`, `file_note` (jedna kopia na plik) i `reports`
-(raporty zbiorcze z notatek); kolejne węzły dochodzą z kolejnymi etapami programu.
+swój wynik. Węzły: `scan`, `planner`, `file_note` (jedna kopia na plik), `flows`, `examiner` (jedna kopia na plik z notatką)
+i `index` (indeks, pytania kontrolne i raporty zbiorcze).
 Warstwa: program; wołany przez `DecodagentsRun`.
 """
 
@@ -13,10 +13,10 @@ from langgraph.types import Send
 import decodagents.agents.examiner as _examiner
 import decodagents.agents.file_note as _file_note
 import decodagents.agents.flow_writer as _flow_writer
+import decodagents.agents.index_writer as _index_writer
 import decodagents.agents.planner as _planner
 import decodagents.context as _context
 import decodagents.model as _model
-import decodagents.reports as _reports
 import decodagents.scanner as _scanner
 import decodagents.state as _state
 
@@ -71,27 +71,27 @@ class RunGraph:
     def _build_graph(
         self,
     ) -> None:
-        """Składa graf: `scan` i `planner` jeden po drugim, potem węzły `file_note` (po jednym na plik), potem `flows`, potem węzły `examiner` (po jednym na plik z notatką), potem `reports`, i kompiluje go do uruchomienia.
+        """Składa graf: `scan` i `planner` jeden po drugim, potem węzły `file_note` (po jednym na plik), potem `flows`, potem węzły `examiner` (po jednym na plik z notatką), potem `index`, i kompiluje go do uruchomienia.
 
         Wypełnia: `compiled_graph`. Po `planner` krawędź warunkowa zwraca jedno `Send` na plik, więc LangGraph uruchamia
         `file_note` tyle razy, ile jest plików do notatek (równolegle, do `llm.max_concurrency` naraz); gdy plików nie ma,
-        graf kończy się na `planner` (bez raportów). `flows` rusza po zakończeniu wszystkich `file_note`; po `flows` krawędź warunkowa zwraca jedno `Send` na plik z notatką, a `reports` rusza po wszystkich `examiner`.
+        graf kończy się na `planner` (bez indeksu). `flows` rusza po zakończeniu wszystkich `file_note`; po `flows` krawędź warunkowa zwraca jedno `Send` na plik z notatką, a `index` rusza po wszystkich `examiner`; gdy żaden plik nie ma notatki z tekstem, krawędź prowadzi prosto do `index`.
         """
-        # Graf ze wspólnym stanem przebiegu i węzłami `scan`, `planner`, `file_note`, `reports` (start -> scan -> planner -> file_note x N -> reports -> koniec).
+        # Graf ze wspólnym stanem przebiegu (start -> scan -> planner -> file_note x N -> flows -> examiner x N -> index -> koniec).
         state_graph = StateGraph(_state.RunState)
         state_graph.add_node("scan", self._scan_node)
         state_graph.add_node("planner", self._planner_node)
         state_graph.add_node("file_note", self._file_note_node)
         state_graph.add_node("flows", self._flows_node)
         state_graph.add_node("examiner", self._examiner_node)
-        state_graph.add_node("reports", self._reports_node)
+        state_graph.add_node("index", self._index_node)
         state_graph.add_edge(START, "scan")
         state_graph.add_edge("scan", "planner")
         state_graph.add_conditional_edges("planner", self._send_file_notes, ["file_note"])
         state_graph.add_edge("file_note", "flows")
-        state_graph.add_conditional_edges("flows", self._send_examiners, ["examiner"])
-        state_graph.add_edge("examiner", "reports")
-        state_graph.add_edge("reports", END)
+        state_graph.add_conditional_edges("flows", self._send_examiners, ["examiner", "index"])
+        state_graph.add_edge("examiner", "index")
+        state_graph.add_edge("index", END)
 
         # Kompilacja daje obiekt, który można uruchomić.
         self.compiled_graph = state_graph.compile()
@@ -221,18 +221,18 @@ class RunGraph:
     def _send_examiners(
         self,
         graph_state: _state.RunState,
-    ) -> list[Send]:
+    ) -> list[Send] | list[str]:
         """Krawędź po `flows`: zwraca jedno `Send` na plik, który ma notatkę z tekstem, z danymi dla jednego węzła `examiner`.
 
-        Gdy żaden plik nie ma notatki z tekstem, lista jest pusta i graf kończy się na `flows` (bez raportów), tak jak po `planner`
-        bez plików do notatek.
+        Gdy żaden plik nie ma notatki z tekstem (np. wszystkie zawiodły), zwraca `["index"]`: indeks z sekcją `Pokrycie` powstaje
+        mimo to, a wyniki bez notatek mają wyjaśnienie, dlaczego ich nie ma.
         """
         # Pliki z notatką z tekstem (plik pominięty albo z błędem pytań nie dostaje)
         project_map = graph_state["project_map"]
         note_paths_lst = [note_result.relative_path for note_result in graph_state["notes_lst"] if note_result.note_text]
         sends_lst = [Send("examiner", {"source_file": source_file, "project_map": project_map}) for source_file in project_map.note_files_lst if source_file.relative_path in note_paths_lst]
 
-        return sends_lst
+        return sends_lst or ["index"]
 
     def _examiner_node(
         self,
@@ -253,15 +253,17 @@ class RunGraph:
 
         return examiner_update_dic
 
-    def _reports_node(
+    def _index_node(
         self,
         graph_state: _state.RunState,
     ) -> dict:
-        """Węzeł `reports`: składa i zapisuje `braki_wiedzy.md` i `uwagi_recenzji.md` z notatek zebranych w `notes_lst`.
+        """Węzeł `index`: zapisuje `pytania_kontrolne.md`, raporty zbiorcze i `index.md` z wyników zebranych w stanie.
 
-        Węzeł nic nie dopisuje do stanu (raporty idą na dysk), więc zwraca pusty słownik.
+        Węzeł nic nie dopisuje do stanu (pliki idą na dysk), więc zwraca pusty słownik. Czas jest mierzony w logu jako etap `index`.
         """
-        # Raporty zbiorcze ze wszystkich notatek
-        _reports.NoteReports(self.context, graph_state["notes_lst"]).run()
+        # Indeks i pliki zbiorcze ze wszystkich wyników; bez pytań (żaden egzaminator nie zwrócił części) lista jest pusta
+        index_writer = _index_writer.IndexWriter(self.context, graph_state["project_map"], graph_state["plan"], graph_state["notes_lst"], graph_state.get("questions_lst", []))
+        with self.context.run_log.measure_stage("index"):
+            index_writer.run()
 
         return {}

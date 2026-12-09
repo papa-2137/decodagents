@@ -64,6 +64,10 @@ class Template:
         # Tekst sekcji szablonu od pierwszego nagłówka `## ` do końca pliku, w postaci wklejanej do promptu
         self.prompt_text = None
 
+        # Tekst przed pierwszą sekcją (tytuł i linie nagłówka, które pisze kod) oraz cały szablon, oba bez komentarzy
+        self.head_text = None
+        self.document_text = None
+
     # --- Wczytanie szablonu ---
 
     def load(
@@ -79,7 +83,7 @@ class Template:
         Komentarze `<!-- dev: ... -->` są usuwane z tekstu przed analizą, więc nie przeszkadzają w odczycie
         wymagalności (komentarz z wymagalnością nie musi stać pierwszy) i nie trafiają do `prompt_text`.
 
-        Wypełnia: `sections_dic`, `prompt_text`. Czyta: `template_path`.
+        Wypełnia: `sections_dic`, `prompt_text`, `head_text`, `document_text`. Czyta: `template_path`.
         """
         # Odczyt pliku szablonu i podział na linie
         template_text = self._read_template_file()
@@ -99,6 +103,11 @@ class Template:
         first_heading_index = sections_lst[0][1]
         prompt_body = "\n".join(template_lines_lst[first_heading_index:])
         self.prompt_text = prompt_body.strip("\n") + "\n"
+
+        # Nagłówek pisany przez kod (tekst przed pierwszą sekcją bez komentarzy) i cały szablon bez komentarzy `dev`
+        head_text = re.sub(r"<!--.*?-->", "", "\n".join(template_lines_lst[:first_heading_index]), flags=re.S)
+        self.head_text = re.sub(r"\n{3,}", "\n\n", head_text).strip()
+        self.document_text = "\n".join(template_lines_lst)
 
     def read_sources(
         self,

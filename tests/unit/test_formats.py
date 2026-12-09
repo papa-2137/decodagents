@@ -7,6 +7,7 @@ import pytest
 
 import decodagents.agents.examiner as _examiner
 import decodagents.agents.file_note as _file_note
+import decodagents.agents.index_writer as _index_writer
 import decodagents.agents.planner as _planner
 import decodagents.formats as _formats
 import decodagents.note_check as _note_check
@@ -749,13 +750,7 @@ def read_fixed_name_notes(
         ("przebieg_transakcji.md", []),
         ("przebieg.md", []),
         ("pytania_kontrolne.md", ["Pytania"]),
-        (
-            "index.md",
-            [
-                "O projekcie", "Jak czytać ten zestaw", "Kolejność czytania", "Spis notatek", "Pliki wyników",
-                "Drzewo plików", "Pokrycie",
-            ],
-        ),
+        ("index.md", ["O projekcie", "Kolejność czytania", "Spis notatek", "Drzewo plików", "Pokrycie"]),
         ("starting_prompt.md", []),
     ],
     ids=[
@@ -881,6 +876,37 @@ def test_class_section_name_constants_exist_in_templates(
     assert section_name in template.sections_dic
     assert section_name in fixed_name_notes_dic
     assert owner_class.__name__ in fixed_name_notes_dic[section_name]
+
+
+def test_index_writer_builds_exactly_the_sections_with_fixed_name_notes_in_index_template() -> None:
+    """Sekcje składane przez `IndexWriter` (`SECTION_BUILDERS_DIC`) to dokładnie sekcje szablonu indeksu z notką `STAŁA NAZWA` wymieniającą `IndexWriter`; reszta jest kopiowana."""
+    # Notki szablonu indeksu i sekcje szablonu
+    template = load_repo_template("index.md")
+    fixed_name_notes_dic = read_fixed_name_notes("index.md")
+    builders_dic = _index_writer.IndexWriter.SECTION_BUILDERS_DIC
+
+    # Klucze słownika to sekcje szablonu z notkami, każda notka wymienia klasę, a metody istnieją
+    assert list(builders_dic) == list(fixed_name_notes_dic)
+    assert all(section_name in template.sections_dic for section_name in builders_dic)
+    assert all("IndexWriter" in note_text for note_text in fixed_name_notes_dic.values())
+    assert all(hasattr(_index_writer.IndexWriter, method_name) for method_name in builders_dic.values())
+
+
+def test_load_keeps_head_text_without_comments_and_document_text_without_dev_comments(tmp_path) -> None:
+    """`head_text` to tekst przed pierwszą sekcją bez komentarzy (z pojedynczymi pustymi liniami), a `document_text` to cały szablon bez komentarzy `dev`, ale z pozostałymi."""
+    template_text = (
+        "<!-- dev: ZAKRES -->\n# Indeks: <robot>\n\n<!--\nOpis dla ludzi.\n-->\n\nWygenerowano: <data>\n<!-- dev: notka -->\n\n"
+        "## Cel\n<!-- wymagane: Zdanie. -->\n\nStały tekst.\n"
+    )
+    template = make_template(tmp_path, template_text)
+
+    # Nagłówek: tytuł i linia kodu, bez komentarzy i bez nadmiaru pustych linii
+    assert template.head_text == "# Indeks: <robot>\n\nWygenerowano: <data>"
+
+    # Dokument: bez komentarza `dev`, z komentarzem wymagalności, a sekcję można z niego wyciąć
+    assert "dev:" not in template.document_text
+    assert "<!-- wymagane: Zdanie. -->" in template.document_text
+    assert template.cut_section(template.document_text, "Cel") == "Stały tekst."
 
 
 # --- Linia `źródła z notatek` w szablonach przebiegów ---
