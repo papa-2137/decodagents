@@ -37,8 +37,8 @@ class NoteReports:
     ]
 
     # Opisy poprawki przy uwagach recenzenta
-    APPLIED_TEXT = "poprawka naniesiona"
-    NOT_APPLIED_TEXT = "poprawka nie naniesiona - notatka zostaje w wersji sprzed poprawki"
+    APPLIED_TEXT = "naniesiona"
+    NOT_APPLIED_TEXT = "nie naniesiona - notatka zostaje w wersji sprzed poprawki"
 
     def __init__(
         self,

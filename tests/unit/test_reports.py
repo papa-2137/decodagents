@@ -112,12 +112,12 @@ def test_reports_mark_whether_review_fix_was_applied(
     note_reports = make_reports(tmp_path, notes_lst)
     note_reports.run()
 
-    # Blok a.py z `poprawka naniesiona`, blok b.py z dopiskiem `poprawka nie naniesiona`, c.py bez bloku
+    # Blok a.py z `naniesiona`, blok b.py z `nie naniesiona`, c.py bez bloku
     remarks_text = read_report(note_reports, "notatki/uwagi_recenzji.md")
     a_block, b_block = remarks_text.split("## `b.py`")
-    assert "Poprawka: poprawka naniesiona." in a_block
+    assert "Poprawka: naniesiona." in a_block
     assert "- brak kroku logowania" in a_block
-    assert "Poprawka: poprawka nie naniesiona" in b_block
+    assert "Poprawka: nie naniesiona - notatka zostaje w wersji sprzed poprawki." in b_block
     assert "- zły numer linii" in b_block
     assert "## `c.py`" not in remarks_text
 
