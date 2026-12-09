@@ -83,7 +83,8 @@ Bez zmiany kodu wolno zmieniać instrukcje w komentarzach, wymagalność sekcji 
 | | sekcje `Czynności`, `Błędy i wyjątki`, `Systemy i dostępy` | `FlowWriter` (`agents/flow_writer.py`) |
 | | sekcje `Dane`, `Ustawienia`, `Błędy i wyjątki`, `Systemy i dostępy`, `Terminy` | `CrossSectionWriter` (`agents/cross_writer.py`) |
 | | sekcja `Braki wiedzy` i treść `Brak.` | `NoteReports` (`reports.py`) |
-| `plan.md` | nagłówek (`<robot>`, `Wygenerowano:`); sekcje `Podsumowanie`, `Framework`, `Kolejność czytania`, `Pliki`; linie `Wskazówka:` i `Wiedza:` | `Planner` (`agents/planner.py`) |
+| `plan.md` | nagłówek (`<robot>`, `Wygenerowano:`) | `Planner` (`agents/planner.py`) |
+| `plan.md` | sekcje `Podsumowanie`, `Framework`, `Kolejność czytania`, `Pliki`; linie `Wskazówka:` i `Wiedza:` | `PlanCheck` (`agents/planner.py`) |
 | `recenzja.md` | sekcja `Uwagi` i zapis braku uwag (`Brak uwag.`, `Brak.`) | `FileNote` (`agents/file_note.py`) |
 | `przebieg_frameworku.md`, `przebieg_transakcji.md`, `przebieg.md` | tylko nagłówek (`<robot>`, `Wygenerowano:`) i nazwa szablonu; nazw sekcji kod nie czyta | `FlowWriter` (`agents/flow_writer.py`) |
 | `przekroje.md` | tylko nagłówek (`<robot>`, `Wygenerowano:`) i nazwa szablonu; nazw sekcji kod nie czyta | `CrossSectionWriter` (`agents/cross_writer.py`) |

@@ -5,6 +5,7 @@ import re
 
 import pytest
 
+import decodagents.agents.planner as _planner
 import decodagents.formats as _formats
 import decodagents.tools as _tools
 
@@ -800,10 +801,15 @@ def test_repo_template_prompts_have_no_dev_comments() -> None:
 
 
 # Pozycje dopisuje krok, w którym powstaje klasa czytająca nazwę sekcji: (klasa, nazwa stałej w klasie, plik szablonu),
-# np. (_planner.Planner, "FRAMEWORK_SECTION", "plan.md"). Dopóki żadna klasa nie czyta nazwy sekcji, test jest pominięty.
+# np. (_planner.PlanCheck, "FRAMEWORK_SECTION", "plan.md").
 @pytest.mark.parametrize(
     "owner_class, constant_name, template_file_name",
-    [],
+    [
+        (_planner.PlanCheck, "SUMMARY_SECTION", "plan.md"),
+        (_planner.PlanCheck, "FRAMEWORK_SECTION", "plan.md"),
+        (_planner.PlanCheck, "READING_ORDER_SECTION", "plan.md"),
+        (_planner.PlanCheck, "FILES_SECTION", "plan.md"),
+    ],
 )
 def test_class_section_name_constants_exist_in_templates(
     owner_class: type,

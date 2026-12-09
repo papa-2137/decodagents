@@ -4,8 +4,11 @@ import os
 import shutil
 import sys
 
+import decodagents.llm as _llm
 import decodagents.run as _run
 import decodagents.tools as _tools
+import tests.fakes as _fakes
+from tests.unit.test_planner import make_plan_text
 
 
 REPO_CONFIG = os.path.join(os.path.dirname(__file__), "..", "..", "config.yaml")
@@ -74,11 +77,34 @@ def capture_printed_lines(
     return printed_lines_lst
 
 
+def use_fake_planner_model(
+    monkeypatch,
+    note_paths_lst: list,
+) -> _fakes.FakeChatModel:
+    """Podmienia tworzenie klientów modeli na udawany model, który zwraca poprawny plan dla plików `note_paths_lst`, i zwraca ten model.
+
+    Podmiana trwa do końca testu. Przebieg woła teraz model plannera, a test nie ma kluczy ani sieci.
+    """
+    # Udawany model z poprawnym planem robota bez frameworka.
+    plan_text = make_plan_text(note_paths_lst)
+    fake_chat_model = _fakes.FakeChatModel(responses_lst=[plan_text])
+
+    # Funkcja zastępująca tworzenie klienta modelu: każdy profil dostaje ten sam udawany model.
+    def create_fake_model(self, profile_name):
+        return fake_chat_model
+
+    # Podmiana na czas testu.
+    monkeypatch.setattr(_llm.ModelClient, "_create_model", create_fake_model)
+
+    return fake_chat_model
+
+
 # --- Poprawny przebieg ---
 
-def test_run_creates_output_and_log_for_valid_project(tmp_path):
-    # Uruchomienie programu na małym robocie z domyślnym configiem repozytorium.
+def test_run_creates_output_and_log_for_valid_project(tmp_path, monkeypatch):
+    # Uruchomienie programu na małym robocie z domyślnym configiem repozytorium i udawanym modelem plannera.
     project_path = make_project(tmp_path)
+    use_fake_planner_model(monkeypatch, ["main.py"])
     decodagents_run = _run.DecodagentsRun(project_path)
     exit_code = decodagents_run.run()
 
@@ -102,12 +128,19 @@ def test_run_creates_output_and_log_for_valid_project(tmp_path):
     assert any(log_line.endswith("scan: start") for log_line in log_lines_lst)
     assert any("scan: koniec (" in log_line for log_line in log_lines_lst)
     assert any(log_line.endswith("main: technologia robota: Python") for log_line in log_lines_lst)
+
+    # Sprawdzenie logu: etap `planner` z początkiem i końcem oraz podsumowanie planu (robot bez frameworka, bez usterek).
+    assert any(log_line.endswith("planner: start") for log_line in log_lines_lst)
+    assert any("planner: koniec (" in log_line for log_line in log_lines_lst)
+    assert any(log_line.endswith("main: framework: brak") for log_line in log_lines_lst)
+    assert any(log_line.endswith("main: plan: wskazówki 1/1, pliki z wiedzą 0/1, usterki 0") for log_line in log_lines_lst)
     assert log_lines_lst[-1].endswith(f"main: gotowe - wyniki: {os.path.join(project_path, 'decodagents_notes')}")
 
 
-def test_run_copies_starting_prompt_to_output_top(tmp_path):
-    # Uruchomienie programu na małym robocie z domyślnym configiem repozytorium.
+def test_run_copies_starting_prompt_to_output_top(tmp_path, monkeypatch):
+    # Uruchomienie programu na małym robocie z domyślnym configiem repozytorium i udawanym modelem plannera.
     project_path = make_project(tmp_path)
+    use_fake_planner_model(monkeypatch, ["main.py"])
     exit_code = _run.DecodagentsRun(project_path).run()
 
     # Odczyt szablonu z repozytorium i jego kopii z katalogu wyników.
@@ -125,9 +158,10 @@ def test_run_copies_starting_prompt_to_output_top(tmp_path):
     assert copied_text == _tools.remove_dev_comments(template_text)
 
 
-def test_run_again_on_same_project_succeeds(tmp_path):
-    # Dwa uruchomienia programu na tym samym robocie.
+def test_run_again_on_same_project_succeeds(tmp_path, monkeypatch):
+    # Dwa uruchomienia programu na tym samym robocie z udawanym modelem plannera.
     project_path = make_project(tmp_path)
+    use_fake_planner_model(monkeypatch, ["main.py"])
     first_exit_code = _run.DecodagentsRun(project_path).run()
     second_exit_code = _run.DecodagentsRun(project_path).run()
 
@@ -139,7 +173,7 @@ def test_run_again_on_same_project_succeeds(tmp_path):
     assert sum(1 for log_line in log_lines_lst if log_line.endswith("main: start")) == 1
 
 
-def test_run_writes_scan_summary_to_log(tmp_path):
+def test_run_writes_scan_summary_to_log(tmp_path, monkeypatch):
     # Robot z kodem z blokiem `__main__`, skryptem uruchamiającym, sekretem i pustym plikiem `__init__.py`.
     robot_files_dic = {
         "main.py": 'if __name__ == "__main__":\n    print(1)\n',
@@ -148,6 +182,7 @@ def test_run_writes_scan_summary_to_log(tmp_path):
         "src/__init__.py": "",
     }
     project_path = make_project_with_files(tmp_path, robot_files_dic)
+    use_fake_planner_model(monkeypatch, ["main.py", "run.bat"])
     exit_code = _run.DecodagentsRun(project_path).run()
 
     # Sprawdzenie podsumowania skanu: role, pliki do notatek, punkty wejścia, pominięte sekrety i puste pliki.
@@ -316,3 +351,31 @@ def test_run_reports_keyboard_interrupt_with_exit_code_130(tmp_path, monkeypatch
     assert exit_code == 130
     assert any(log_line.endswith("main: przerwano (Ctrl+C)") for log_line in log_lines_lst)
     assert not any("gotowe" in log_line for log_line in log_lines_lst)
+
+
+def test_run_stops_before_notes_when_planner_cannot_get_plan(tmp_path, monkeypatch):
+    # Model, którego każde wywołanie kończy się błędem połączenia.
+    def fail_with_connection_error(messages):
+        raise RuntimeError("awaria sieci")
+
+    fake_chat_model = _fakes.FakeChatModel(respond_function=fail_with_connection_error)
+    monkeypatch.setattr(_llm.ModelClient, "_create_model", lambda self, profile_name: fake_chat_model)
+
+    # Zbieranie linii wypisywanych na ekran i uruchomienie programu na małym robocie.
+    printed_lines_lst = capture_printed_lines(monkeypatch)
+    project_path = make_project(tmp_path)
+    exit_code = _run.DecodagentsRun(project_path).run()
+
+    # Sprawdzenie logu: skan skończony, planista przerwany, błąd z wyjaśnieniem skutku, brak podsumowania planu i linii "gotowe".
+    log_lines_lst = read_log_lines(project_path)
+    assert exit_code == 1
+    assert any("scan: koniec (" in log_line for log_line in log_lines_lst)
+    assert any("planner: przerwany po" in log_line for log_line in log_lines_lst)
+    assert any("main: BŁĄD: PlannerError: Plan robota nie powstał" in log_line for log_line in log_lines_lst)
+    assert not any("main: framework:" in log_line for log_line in log_lines_lst)
+    assert not any("gotowe" in log_line for log_line in log_lines_lst)
+
+    # Sprawdzenie ekranu: jest linia błędu z wyjaśnieniem i wskazanie pliku logu.
+    screen_lines_lst = [printed_line for printed_line, printed_stream in printed_lines_lst]
+    assert any("fałszywe braki wiedzy" in screen_line for screen_line in screen_lines_lst)
+    assert any("szczegóły w logu" in screen_line for screen_line in screen_lines_lst)

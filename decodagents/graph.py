@@ -2,12 +2,13 @@
 
 Istnieje, żeby cała kolejność etapów (skan, planista, notatki, przebiegi, przekroje, pytania, indeks) była
 widoczna w jednym miejscu, a każdy etap był osobnym węzłem, który czyta wspólny stan i dopisuje do niego
-swój wynik. Na razie graf ma jeden węzeł, `scan`; kolejne dochodzą z kolejnymi etapami programu.
+swój wynik. Na razie graf ma dwa węzły, `scan` i `planner`; kolejne dochodzą z kolejnymi etapami programu.
 Warstwa: program; wołany przez `DecodagentsRun`.
 """
 
 from langgraph.graph import END, START, StateGraph
 
+import decodagents.agents.planner as _planner
 import decodagents.context as _context
 import decodagents.scanner as _scanner
 import decodagents.state as _state
@@ -47,7 +48,8 @@ class RunGraph:
     ) -> _state.RunState:
         """Buduje graf, uruchamia go na robocie z katalogu `project_root` i zwraca stan końcowy (zapisane w nim pola węzłów).
 
-        Stan końcowy ma `project_root` i `project_map` (po węźle `scan`); kolejne etapy dopiszą swoje pola.
+        Stan końcowy ma `project_root`, `project_map` (po węźle `scan`), `plan` (po węźle `planner`) i problemy planu
+        w `problems_lst`; kolejne etapy dopiszą swoje pola.
         """
         self._build_graph()
         self._invoke_graph(project_root)
@@ -62,15 +64,17 @@ class RunGraph:
     def _build_graph(
         self,
     ) -> None:
-        """Składa graf: węzeł `scan` między startem a końcem i kompiluje go do uruchomienia.
+        """Składa graf: węzły `scan` i `planner` jeden po drugim między startem a końcem i kompiluje go do uruchomienia.
 
         Wypełnia: `compiled_graph`.
         """
-        # Graf ze wspólnym stanem przebiegu i jedynym węzłem `scan` (start -> scan -> koniec).
+        # Graf ze wspólnym stanem przebiegu i węzłami `scan`, `planner` (start -> scan -> planner -> koniec).
         state_graph = StateGraph(_state.RunState)
         state_graph.add_node("scan", self._scan_node)
+        state_graph.add_node("planner", self._planner_node)
         state_graph.add_edge(START, "scan")
-        state_graph.add_edge("scan", END)
+        state_graph.add_edge("scan", "planner")
+        state_graph.add_edge("planner", END)
 
         # Kompilacja daje obiekt, który można uruchomić.
         self.compiled_graph = state_graph.compile()
@@ -106,3 +110,27 @@ class RunGraph:
         # Węzeł zwraca tylko pola stanu, które zmienia.
         scan_update_dic = {"project_map": project_map}
         return scan_update_dic
+
+    def _planner_node(
+        self,
+        graph_state: _state.RunState,
+    ) -> dict:
+        """Węzeł `planner`: pisze plan robota z mapy projektu i zwraca plan oraz usterki planu do zapisania w stanie.
+
+        Czas jest mierzony w logu jako etap `planner`. Usterki, które zostały po poprawkach formy, trafiają do
+        `problems_lst` z prefiksem `[planner]`; brak planu (błąd modelu) kończy węzeł `PlannerError`.
+        """
+        # Mapa projektu ze stanu i planista z wspólnym kontekstem przebiegu.
+        project_map = graph_state["project_map"]
+        project_planner = _planner.Planner(self.context, project_map)
+
+        # Pisanie planu w etapie `planner` (linie początku i końca z czasem w logu).
+        with self.context.run_log.measure_stage("planner"):
+            project_plan = project_planner.run()
+
+        # Usterki planu z prefiksem węzła, żeby było widać, skąd pochodzą.
+        planner_problems_lst = [f"[planner] {problem_text}" for problem_text in project_planner.problems_lst]
+
+        # Węzeł zwraca tylko pola stanu, które zmienia.
+        planner_update_dic = {"plan": project_plan, "problems_lst": planner_problems_lst}
+        return planner_update_dic

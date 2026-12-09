@@ -93,6 +93,7 @@ class DecodagentsRun:
         self._open_log()
         self._execute()
         self._write_scan_summary()
+        self._write_plan_summary()
         self._write_summary()
 
         exit_code = self.exit_code
@@ -264,6 +265,41 @@ class DecodagentsRun:
         self.run_log.write("main", f"punkty wejścia: {entrypoints_text}")
         self.run_log.write("main", f"pominięte sekrety: {secrets_text}")
         self.run_log.write("main", f"puste pliki: {empty_files_text}")
+
+    def _write_plan_summary(
+        self,
+    ) -> None:
+        """Zapisuje w logu podsumowanie planu: framework robota, liczbę plików z wskazówką i z przypisaną wiedzą oraz liczbę usterek.
+
+        Bez planu w stanie końcowym (przebieg przerwany albo zakończony błędem przed końcem planisty) nic nie zapisuje.
+        Czyta: `graph_state`, `run_log`.
+        """
+        # Bez stanu końcowego grafu albo bez planu nie ma czego podsumować.
+        if self.graph_state is None or "plan" not in self.graph_state:
+            return
+
+        # Plan ze stanu i usterki zgłoszone do tej pory (na tym etapie pochodzą tylko od planisty).
+        project_plan = self.graph_state["plan"]
+        problems_lst = self.graph_state.get("problems_lst", [])
+
+        # Framework słowami: nazwa z plikiem wiedzy albo „brak”.
+        if project_plan.framework_name:
+            framework_text = f"{project_plan.framework_name} (wiedza: {project_plan.framework_knowledge_path})"
+        else:
+            framework_text = "brak"
+
+        # Liczba plików z niepustą wskazówką i z co najmniej jednym plikiem wiedzy, na tle wszystkich plików planu.
+        planned_files_count = len(project_plan.hints_dic)
+        hinted_files_count = sum(1 for hint_text in project_plan.hints_dic.values() if hint_text)
+        knowledge_files_count = sum(1 for knowledge_paths_lst in project_plan.knowledge_paths_dic.values() if knowledge_paths_lst)
+
+        # Linie podsumowania planu.
+        self.run_log.write("main", f"framework: {framework_text}")
+        self.run_log.write(
+            "main",
+            f"plan: wskazówki {hinted_files_count}/{planned_files_count}, "
+            f"pliki z wiedzą {knowledge_files_count}/{planned_files_count}, usterki {len(problems_lst)}",
+        )
 
     def _write_summary(
         self,
