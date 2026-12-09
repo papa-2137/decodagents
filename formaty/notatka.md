@@ -21,7 +21,7 @@ Wygenerowano: <data>
 <!-- dev: STAŁA NAZWA - FileNote (decodagents/agents/file_note.py) zapisuje nagłówek notatki: linie `Plik:`, `Rola:`, `Wygenerowano:` i znaczniki `<plik>`, `<rola>`, `<data>`; zmiana wymaga zmiany stałej w FileNote; test_formats.py to wykryje -->
 
 ## Cel
-<!-- wymagane: Jedno do trzech zdań: po co ten plik istnieje i co robi robot dzięki niemu. Pisz o roli pliku, nie o jego budowie. -->
+<!-- wymagane: Jedno do trzech zdań: po co ten plik istnieje i co robi robot dzięki niemu. Pisz o roli pliku, nie o jego budowie. Pierwsze zdanie trafia samo do spisu notatek w `index.md`, więc ma w całości mówić, co plik robi i po co, bez wstępu w rodzaju „Plik X jest plikiem, który ...”. -->
 <!-- dev: STAŁA NAZWA - FileNote (decodagents/agents/file_note.py), IndexWriter (decodagents/agents/index_writer.py) wycinają sekcję po nazwie (FileNote do kontekstu kolejnego kawałka długiego pliku), a IndexWriter bierze z niej pierwsze zdanie do spisu notatek; zmiana wymaga zmiany stałej w FileNote, IndexWriter; test_formats.py to wykryje -->
 
 ## Rola w przepływie
