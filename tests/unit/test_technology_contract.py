@@ -14,8 +14,7 @@ import decodagents.graph as _graph
 import decodagents.technologies as _technologies
 import decodagents.technologies.base as _base
 import tests.fakes as _fakes
-from tests.unit.test_graph import make_graph_context, make_respond_function
-from tests.unit.test_planner import make_plan_text
+import tests.helpers as _helpers
 
 
 # --- Pomocniki ---
@@ -351,7 +350,7 @@ def test_technology_contract_on_example_project(
     `technologies/<technologia>.py`; po dodaniu obu zaczyna działać bez zmian w teście.
     """
     # Projekt przykładowy i plik technologii muszą istnieć, inaczej test jest pomijany.
-    repo_dir = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    repo_dir = _helpers.REPO_DIR
     example_root = os.path.join(repo_dir, "tests", "przyklady", technology_name)
     if not os.path.isdir(example_root):
         pytest.skip(f"brak projektu przykładowego tests/przyklady/{technology_name}/")
@@ -388,34 +387,30 @@ def test_technology_from_readme_runs_through_whole_graph(fake_technologies_dir, 
     Dowód na zasadę „nowa technologia to jedna klasa”: graf, agenci i formaty nie wiedzą nic o plikach `.toy`.
     """
     # Jedyny blok kodu Pythona z README zapisany jako plik udawanej technologii.
-    repo_dir = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    repo_dir = _helpers.REPO_DIR
     with open(os.path.join(repo_dir, "decodagents", "technologies", "README.md"), encoding="utf-8") as readme_file:
         python_blocks_lst = re.findall(r"```python\n(.*?)```", readme_file.read(), flags=re.S)
     assert len(python_blocks_lst) == 1
     write_technology_module(fake_technologies_dir, "fake_toy", python_blocks_lst[0])
 
     # Robot w nowej technologii: dwa pliki `.toy` (start i biblioteka) oraz plik konfiguracji.
-    project_root = os.path.join(str(tmp_path), "robot")
-    os.makedirs(project_root)
     robot_files_dic = {
         "start.toy": "sub main\n  call pobierz\nend\n",
         "lib.toy": "sub pobierz\n  log ok\nend\n",
         "ustawienia.yml": "adres: http://system\n",
     }
-    for file_name, file_text in robot_files_dic.items():
-        with open(os.path.join(project_root, file_name), "w", encoding="utf-8", newline="") as robot_file:
-            robot_file.write(file_text)
+    project_root = _helpers.make_project_with_files(tmp_path, robot_files_dic)
 
     # Graf na udawanym modelu (zapamiętuje prompty) z technologią `fake_toy` zamiast `python` w configu.
     prompts_lst = []
-    respond_function = make_respond_function(make_plan_text())
+    respond_function = _helpers.make_respond_function(_helpers.make_plan_text())
 
     def respond_and_remember(messages: list) -> str:
         prompts_lst.append(messages[1].text)
         return respond_function(messages)
 
     fake_chat_model = _fakes.FakeChatModel(respond_function=respond_and_remember)
-    graph_context = make_graph_context(project_root, fake_chat_model, technologies_lst=["fake_toy"])
+    graph_context = _helpers.make_graph_context(project_root, fake_chat_model, technologies_lst=["fake_toy"])
     graph_state = _graph.RunGraph(graph_context).run(project_root)
 
     # Skan: technologia z configu, punkt wejścia z technologii, jednostki z technologii, kolejność czytania od punktu wejścia.

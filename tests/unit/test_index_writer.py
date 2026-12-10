@@ -8,9 +8,7 @@ import decodagents.agents.index_writer as _index_writer
 import decodagents.model as _model
 import decodagents.technologies.base as _base
 import tests.fakes as _fakes
-from tests.unit.test_examiner import make_questions_part
-from tests.unit.test_graph import make_graph_context, read_log_text
-from tests.unit.test_planner import REPO_DIR
+import tests.helpers as _helpers
 
 
 # Notatki trzech plików z kodem (sekcja `Cel` ma dwa zdania, w spisie ma być tylko pierwsze)
@@ -50,7 +48,7 @@ def make_index_writer(
     # Pusty katalog robota; model nie jest wołany
     project_root = os.path.join(str(tmp_path), "robot")
     os.makedirs(project_root)
-    index_context = make_graph_context(project_root, _fakes.FakeChatModel(responses_lst=[]))
+    index_context = _helpers.make_graph_context(project_root, _fakes.FakeChatModel(responses_lst=[]))
     if formats_dir:
         index_context.config.formats_dir = formats_dir
 
@@ -67,17 +65,6 @@ def make_index_writer(
     return index_writer
 
 
-def read_output(
-    index_writer: _index_writer.IndexWriter,
-    relative_path: str,
-) -> str:
-    """Zwraca treść pliku z katalogu wyników `index_writer`."""
-    with open(os.path.join(index_writer.context.output.output_dir, relative_path), encoding="utf-8") as output_file:
-        output_text = output_file.read()
-
-    return output_text
-
-
 # --- index.md ---
 
 def test_index_has_header_and_sections_in_template_order(
@@ -86,7 +73,7 @@ def test_index_has_header_and_sections_in_template_order(
     """Indeks ma nagłówek z podstawionymi znacznikami i wszystkie sekcje szablonu w jego kolejności; sekcje o stałym tekście są skopiowane z szablonu."""
     index_writer = make_index_writer(tmp_path, make_notes_lst())
     index_writer.run()
-    index_text = read_output(index_writer, "index.md")
+    index_text = _helpers.read_output_text(index_writer.context, "index.md")
 
     # Nagłówek: robot, technologia, framework z planu, dzisiejsza data; żadnego znacznika
     assert index_text.startswith("# Indeks: robot\n\nTechnologia: python\nFramework: roboforge\nWygenerowano: " + datetime.date.today().isoformat() + "\n\n## O projekcie")
@@ -109,7 +96,7 @@ def test_index_says_no_framework_when_plan_has_none(
     plan = _model.Plan(summary_text="")
     index_writer = make_index_writer(tmp_path, make_notes_lst(), plan=plan)
     index_writer.run()
-    index_text = read_output(index_writer, "index.md")
+    index_text = _helpers.read_output_text(index_writer.context, "index.md")
 
     assert "Framework: brak\n" in index_text
     assert "## O projekcie\n\nBrak.\n" in index_text
@@ -121,7 +108,7 @@ def test_index_lists_entrypoints_with_reason_and_only_files_with_note(
     """`Punkty wejścia` to odsyłacze do notatek z powodem ze skanu (bez pliku bez notatki); bez żadnego punktu wejścia sekcja ma `Brak.`."""
     index_writer = make_index_writer(tmp_path, make_notes_lst())
     index_writer.run()
-    index_text = read_output(index_writer, "index.md")
+    index_text = _helpers.read_output_text(index_writer.context, "index.md")
 
     # Jeden punkt wejścia z notatką; `src/pusty.py` nie ma notatki, więc go nie ma w sekcji
     assert "## Punkty wejścia\n\n- [main.py](notatki/pliki/main.py.md): blok __main__ (linia 3)\n\n## Kolejność czytania" in index_text
@@ -130,7 +117,7 @@ def test_index_lists_entrypoints_with_reason_and_only_files_with_note(
     empty_writer = make_index_writer(tmp_path / "bez", make_notes_lst())
     empty_writer.project_map.entrypoints_lst = []
     empty_writer.run()
-    assert "## Punkty wejścia\n\nBrak.\n" in read_output(empty_writer, "index.md")
+    assert "## Punkty wejścia\n\nBrak.\n" in _helpers.read_output_text(empty_writer.context, "index.md")
 
 
 def test_index_lists_notes_in_reading_order_with_first_goal_sentence(
@@ -139,7 +126,7 @@ def test_index_lists_notes_in_reading_order_with_first_goal_sentence(
     """Kolejność czytania to lista numerowana odsyłaczy z planu skanera, a spis notatek ma odsyłacz i tylko pierwsze zdanie `Celu` (z połączonych linii)."""
     index_writer = make_index_writer(tmp_path, make_notes_lst())
     index_writer.run()
-    index_text = read_output(index_writer, "index.md")
+    index_text = _helpers.read_output_text(index_writer.context, "index.md")
 
     # Odsyłacze względem katalogu wyników, w kolejności czytania
     assert "1. [main.py](notatki/pliki/main.py.md)\n2. [src/a.py](notatki/pliki/src/a.py.md)\n3. [src/b.py](notatki/pliki/src/b.py.md)\n" in index_text
@@ -160,7 +147,7 @@ def test_index_skips_files_without_note_in_links_and_lists_them_in_coverage(
     notes_lst[2] = _model.NoteResult("src/b.py", error_text="LlmError: awaria sieci")
     index_writer = make_index_writer(tmp_path, notes_lst)
     index_writer.run()
-    index_text = read_output(index_writer, "index.md")
+    index_text = _helpers.read_output_text(index_writer.context, "index.md")
 
     # Bez odsyłacza do pliku bez notatki
     assert "src/b.py.md" not in index_text
@@ -183,7 +170,7 @@ def test_index_coverage_keeps_long_multiline_error_in_one_short_line(
     notes_lst[0] = _model.NoteResult("main.py", error_text=error_text)
     index_writer = make_index_writer(tmp_path, notes_lst)
     index_writer.run()
-    coverage_lines_lst = read_output(index_writer, "index.md").split("## Pokrycie\n\n", 1)[1].strip().split("\n")
+    coverage_lines_lst = _helpers.read_output_text(index_writer.context, "index.md").split("## Pokrycie\n\n", 1)[1].strip().split("\n")
 
     # Jedna linia na plik: błąd, sekret, pusty plik; powód w jednej linii i skrócony
     assert len(coverage_lines_lst) == 3
@@ -200,7 +187,7 @@ def test_index_coverage_says_none_when_everything_is_covered(
     index_writer.project_map.empty_paths_lst = []
     index_writer.run()
 
-    assert read_output(index_writer, "index.md").endswith("## Pokrycie\n\nBrak.\n")
+    assert _helpers.read_output_text(index_writer.context, "index.md").endswith("## Pokrycie\n\nBrak.\n")
 
 
 def test_index_tree_lists_all_files_with_roles_in_code_block(
@@ -209,7 +196,7 @@ def test_index_tree_lists_all_files_with_roles_in_code_block(
     """Drzewo plików to blok kodu ze wszystkimi plikami ze skanu (także bez notatki) i ich rolami."""
     index_writer = make_index_writer(tmp_path, make_notes_lst())
     index_writer.run()
-    tree_text = read_output(index_writer, "index.md").split("## Drzewo plików\n\n", 1)[1].split("\n\n## Pokrycie", 1)[0]
+    tree_text = _helpers.read_output_text(index_writer.context, "index.md").split("## Drzewo plików\n\n", 1)[1].split("\n\n## Pokrycie", 1)[0]
 
     assert tree_text == "```\n" + "\n".join(f"{path}  [{role}]" for path, role in FILES_LST) + "\n```"
 
@@ -220,7 +207,7 @@ def test_index_copies_every_section_it_does_not_build_from_template(
     """Sekcja dopisana do szablonu indeksu ze stałym tekstem jest skopiowana bez zmiany kodu, w miejscu z szablonu."""
     # Kopia katalogu formatów z dopisaną sekcją przed `Drzewo plików`
     formats_dir = os.path.join(str(tmp_path), "formaty")
-    shutil.copytree(os.path.join(REPO_DIR, "formaty"), formats_dir)
+    shutil.copytree(os.path.join(_helpers.REPO_DIR, "formaty"), formats_dir)
     index_path = os.path.join(formats_dir, "index.md")
     with open(index_path, encoding="utf-8") as index_file:
         template_text = index_file.read()
@@ -231,7 +218,7 @@ def test_index_copies_every_section_it_does_not_build_from_template(
     index_writer = make_index_writer(tmp_path, make_notes_lst(), formats_dir=formats_dir)
     index_writer.run()
 
-    assert "## Dodatek\n\nTekst dodatku zespołu.\n\n## Drzewo plików" in read_output(index_writer, "index.md")
+    assert "## Dodatek\n\nTekst dodatku zespołu.\n\n## Drzewo plików" in _helpers.read_output_text(index_writer.context, "index.md")
 
 
 # --- pytania_kontrolne.md ---
@@ -242,13 +229,13 @@ def test_questions_file_has_head_and_files_in_reading_order(
     """Plik pytań ma nagłówek z szablonu (robot, data) i dla plików w kolejności czytania (nie w kolejności stanu) blok `## <ścieżka>` z pytaniami bez nagłówka sekcji."""
     # Pytania w odwrotnej kolejności niż czytanie; plik bez notatki z pytaniami nie wchodzi
     questions_lst = [
-        ("src/b.py", make_questions_part([("src/b.py", 1), ("src/b.py", 2), ("src/b.py", 3)])),
-        ("main.py", make_questions_part([("main.py", 1), ("main.py", 2), ("main.py", 3)])),
-        ("src/pusty.py", make_questions_part([("src/pusty.py", 1), ("src/pusty.py", 1), ("src/pusty.py", 1)])),
+        ("src/b.py", _helpers.make_questions_part([("src/b.py", 1), ("src/b.py", 2), ("src/b.py", 3)])),
+        ("main.py", _helpers.make_questions_part([("main.py", 1), ("main.py", 2), ("main.py", 3)])),
+        ("src/pusty.py", _helpers.make_questions_part([("src/pusty.py", 1), ("src/pusty.py", 1), ("src/pusty.py", 1)])),
     ]
     index_writer = make_index_writer(tmp_path, make_notes_lst(), questions_lst)
     index_writer.run()
-    questions_text = read_output(index_writer, "notatki/pytania_kontrolne.md")
+    questions_text = _helpers.read_output_text(index_writer.context, "notatki/pytania_kontrolne.md")
 
     # Nagłówek z szablonu z podstawionymi znacznikami, potem pliki w kolejności czytania
     assert questions_text.startswith("# Pytania kontrolne: robot\n\nWygenerowano: " + datetime.date.today().isoformat() + "\n\nZadaj pytania przyszłemu modelowi")
@@ -264,7 +251,7 @@ def test_questions_file_is_written_with_note_when_there_are_no_questions(
     index_writer = make_index_writer(tmp_path, make_notes_lst())
     index_writer.run()
 
-    assert read_output(index_writer, "notatki/pytania_kontrolne.md").endswith("\n\nNie ułożono pytań kontrolnych.\n")
+    assert _helpers.read_output_text(index_writer.context, "notatki/pytania_kontrolne.md").endswith("\n\nNie ułożono pytań kontrolnych.\n")
 
 
 # --- Raporty i log ---
@@ -273,14 +260,14 @@ def test_run_writes_reports_and_log_line(
     tmp_path,
 ) -> None:
     """`run()` zapisuje też raporty zbiorcze (`braki_wiedzy.md`, `uwagi_recenzji.md`) i dopisuje linię `index` do logu z liczbą notatek i plików z pytaniami."""
-    questions_lst = [("main.py", make_questions_part([("main.py", 1), ("main.py", 2), ("main.py", 3)]))]
+    questions_lst = [("main.py", _helpers.make_questions_part([("main.py", 1), ("main.py", 2), ("main.py", 3)]))]
     index_writer = make_index_writer(tmp_path, make_notes_lst(), questions_lst)
     index_writer.run()
 
     # Pliki wyników na dysku
     for output_path in ("index.md", "notatki/braki_wiedzy.md", "notatki/uwagi_recenzji.md", "notatki/pytania_kontrolne.md"):
         assert os.path.isfile(os.path.join(index_writer.context.output.output_dir, *output_path.split("/")))
-    assert "index: index.md: 3 notatek w spisie, pytania: 1 plików" in read_log_text(index_writer.context)
+    assert "index: index.md: 3 notatek w spisie, pytania: 1 plików" in _helpers.read_log_text(index_writer.context.run_log)
 
 
 def test_run_without_any_note_text_writes_index_with_coverage_only(
@@ -290,7 +277,7 @@ def test_run_without_any_note_text_writes_index_with_coverage_only(
     notes_lst = [_model.NoteResult(path, error_text="LlmError: awaria") for path in READING_ORDER_LST]
     index_writer = make_index_writer(tmp_path, notes_lst)
     index_writer.run()
-    index_text = read_output(index_writer, "index.md")
+    index_text = _helpers.read_output_text(index_writer.context, "index.md")
 
     assert "## Kolejność czytania\n\nBrak.\n" in index_text
     assert "## Spis notatek\n\nBrak.\n" in index_text

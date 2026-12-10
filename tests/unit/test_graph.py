@@ -1,7 +1,6 @@
 """Testy `decodagents/graph.py`: graf przebiegu z węzłami `scan`, `planner`, `file_note`, `flows`, `examiner` i `index` uruchomiony na kopii projektu przykładowego, na udawanym modelu."""
 
 import os
-import re
 import shutil
 import threading
 import time
@@ -9,18 +8,11 @@ import time
 import pytest
 
 import decodagents.agents.planner as _planner
-import decodagents.config as _config
-import decodagents.context as _context
 import decodagents.graph as _graph
-import decodagents.output as _output
-import decodagents.progress as _progress
 import decodagents.technologies.base as _base
 import tests.fakes as _fakes
-from tests.unit.test_file_note import PLAIN_NOTE_TEXT
-from tests.unit.test_planner import make_plan_text
+import tests.helpers as _helpers
 
-
-REPO_CONFIG = os.path.join(os.path.dirname(__file__), "..", "..", "config.yaml")
 
 # Pliki projektu przykładowego, które dostają notatkę
 EXAMPLE_NOTE_PATHS_LST = ["config.yml", "main.py", "run.bat", "src/pomocnik.py", "src/raport.py", "src/wspolne.py"]
@@ -28,106 +20,11 @@ EXAMPLE_NOTE_PATHS_LST = ["config.yml", "main.py", "run.bat", "src/pomocnik.py",
 
 # --- Pomocniki ---
 
-def make_flow_text(
-    user_text: str,
-) -> str:
-    """Zwraca poprawny przebieg dla promptu `user_text` agenta `flow_writer`: każda sekcja szablonu z prompu z jednym zdaniem treści."""
-    # Nagłówki sekcji szablonu przebiegu stoją w prompcie pod linią „Szablon odpowiedzi”
-    template_text = user_text.split("Szablon odpowiedzi")[1]
-    headings_lst = re.findall(r"^## (.+)$", template_text, flags=re.M)
-    flow_text = "".join(f"## {heading_text}\nTekst sekcji.\n\n" for heading_text in headings_lst)
-
-    return flow_text
-
-
-def make_questions_text(
-    file_path: str,
-) -> str:
-    """Zwraca poprawną część pytań egzaminatora dla pliku `file_path`: trzy pytania z miejscem odpowiedzi w linii 1 tego pliku."""
-    questions_text = "## Pytania\n" + "".join(f"{number}. Pytanie {number}?\n   Gdzie w kodzie: `{file_path}`:1\n" for number in (1, 2, 3))
-
-    return questions_text
-
-
-def make_respond_function(
-    plan_text: str,
-    failing_paths_lst: list | None = None,
-    calls_lst: list | None = None,
-):
-    """Tworzy funkcję odpowiedzi udawanego modelu: plan dla planisty, poprawny przebieg dla autora przebiegów, poprawne pytania dla egzaminatora, poprawna notatka dla analityka, `Brak uwag.` dla recenzenta, błąd analityka dla plików z `failing_paths_lst`.
-
-    Planista jest rozpoznawany po bloku `<mapa_projektu>` w prompcie, autor przebiegów po bloku `<notatki>` (w `calls_lst` wpis
-    `przebieg`), egzaminator i recenzent po „egzaminatorem” i „recenzentem” w systemie, a plik po bloku
-    `<kod plik="...">`. Każde wywołanie dopisuje `plan`, ścieżkę pliku (analityk) albo `recenzja:<ścieżka>` do `calls_lst`,
-    które jest bezpieczne przy równoległych wywołaniach.
-    """
-    failing_paths_lst = failing_paths_lst or []
-    calls_lst = calls_lst if calls_lst is not None else []
-
-    def respond(messages: list) -> str:
-        user_text = messages[1].text
-        if "<mapa_projektu>" in user_text:
-            calls_lst.append("plan")
-            return plan_text
-        if "<notatki>" in user_text:
-            calls_lst.append("przebieg")
-            return make_flow_text(user_text)
-        file_path = user_text.split('<kod plik="')[1].split('"')[0]
-        if "egzaminatorem" in messages[0].text:
-            calls_lst.append(f"pytania:{file_path}")
-            return make_questions_text(file_path)
-        if "recenzentem" in messages[0].text:
-            calls_lst.append(f"recenzja:{file_path}")
-            return "## Uwagi\nBrak uwag.\n"
-        calls_lst.append(file_path)
-        if file_path in failing_paths_lst:
-            raise RuntimeError("awaria sieci")
-        return PLAIN_NOTE_TEXT
-
-    return respond
-
-
-def make_graph_context(
-    project_root: str,
-    fake_chat_model: _fakes.FakeChatModel,
-    technologies_lst: list | None = None,
-) -> _context.RunContext:
-    """Tworzy prawdziwy kontekst przebiegu robota `project_root` (config repozytorium, log bez ekranu), w którym agenci z profili `medium` (planista, analityk, autor przebiegów) i `small` (egzaminator) używają udawanego modelu.
-
-    Gdy podano `technologies_lst`, zastępuje ona listę technologii z configu repozytorium (np. dla technologii testowej).
-    """
-    # Config repozytorium (z własną listą technologii, jeśli podano), katalog wyników i log, który nie pisze na ekran.
-    config = _config.Config(REPO_CONFIG)
-    config.run()
-    if technologies_lst:
-        config.technologies_lst = technologies_lst
-    output = _output.OutputDir(project_root)
-    run_log = _progress.RunLog(output.output_dir, show_on_screen=False)
-
-    # Kontekst z wiedzą, promptami i `Generation`; agenci mają w configu profile `medium` i `small`.
-    graph_context = _context.RunContext(config, run_log, output)
-    graph_context.run()
-    graph_context.model_client.models_dic["medium"] = fake_chat_model
-    graph_context.model_client.models_dic["small"] = fake_chat_model
-
-    return graph_context
-
-
-def read_log_text(
-    graph_context: _context.RunContext,
-) -> str:
-    """Zwraca treść pliku logu przebiegu z kontekstu."""
-    with open(graph_context.run_log.log_file_path, encoding="utf-8") as log_file:
-        log_text = log_file.read()
-
-    return log_text
-
-
 def copy_example_project(
     tmp_path,
 ) -> str:
     """Kopiuje projekt przykładowy do `tmp_path` (log powstaje w katalogu robota, więc nie w repozytorium) i zwraca jego ścieżkę."""
-    repo_dir = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    repo_dir = _helpers.REPO_DIR
     example_root = os.path.join(repo_dir, "tests", "przyklady", "python")
     project_root = os.path.join(str(tmp_path), "robot")
     shutil.copytree(example_root, project_root)
@@ -144,8 +41,8 @@ def test_run_scans_example_project_and_plans_it_into_state(
     # Graf uruchomiony na kopii projektu przykładowego z modelem zwracającym poprawny plan i poprawne notatki.
     project_root = copy_example_project(tmp_path)
     calls_lst = []
-    fake_chat_model = _fakes.FakeChatModel(respond_function=make_respond_function(make_plan_text(), calls_lst=calls_lst))
-    graph_context = make_graph_context(project_root, fake_chat_model)
+    fake_chat_model = _fakes.FakeChatModel(respond_function=_helpers.make_respond_function(_helpers.make_plan_text(), calls_lst=calls_lst))
+    graph_context = _helpers.make_graph_context(project_root, fake_chat_model)
     graph_state = _graph.RunGraph(graph_context).run(project_root)
 
     # Stan końcowy: katalog robota, mapa z technologią Python, sześcioma plikami do notatek i ich kolejnością czytania oraz plan robota.
@@ -163,7 +60,7 @@ def test_run_scans_example_project_and_plans_it_into_state(
     )
 
     # Log: oba etapy zaczynają się i kończą z czasem, a plan jest zapisany w katalogu wyników.
-    log_text = read_log_text(graph_context)
+    log_text = _helpers.read_log_text(graph_context.run_log)
     assert "scan: start" in log_text
     assert "scan: koniec (" in log_text
     assert "planner: start" in log_text
@@ -183,12 +80,12 @@ def test_run_passes_scan_error_through_unchanged(
 
     # Uruchomienie grafu musi zgłosić błąd technologii bez opakowywania.
     fake_chat_model = _fakes.FakeChatModel(responses_lst=["nie powinno być użyte"])
-    graph_context = make_graph_context(project_root, fake_chat_model)
+    graph_context = _helpers.make_graph_context(project_root, fake_chat_model)
     with pytest.raises(_base.TechnologyError):
         _graph.RunGraph(graph_context).run(project_root)
 
     # Log: etap `scan` został przerwany, a planista nie ruszył.
-    log_text = read_log_text(graph_context)
+    log_text = _helpers.read_log_text(graph_context.run_log)
     assert "scan: przerwany po" in log_text
     assert "planner: start" not in log_text
     assert fake_chat_model.calls_count == 0
@@ -205,12 +102,12 @@ def test_run_stops_at_planner_error_when_model_fails(
     # Uruchomienie grafu na kopii projektu przykładowego.
     project_root = copy_example_project(tmp_path)
     fake_chat_model = _fakes.FakeChatModel(respond_function=fail_with_connection_error)
-    graph_context = make_graph_context(project_root, fake_chat_model)
+    graph_context = _helpers.make_graph_context(project_root, fake_chat_model)
     with pytest.raises(_planner.PlannerError):
         _graph.RunGraph(graph_context).run(project_root)
 
     # Log: skan skończony, etap `planner` przerwany.
-    log_text = read_log_text(graph_context)
+    log_text = _helpers.read_log_text(graph_context.run_log)
     assert "scan: koniec (" in log_text
     assert "planner: przerwany po" in log_text
 
@@ -220,12 +117,12 @@ def test_run_adds_planner_problems_to_state_with_prefix(
 ) -> None:
     """Usterka planu, która została po poprawkach, trafia do `problems_lst` stanu z prefiksem `[planner]`, a przebieg idzie dalej."""
     # Model zawsze zwraca plan z nieistniejącym plikiem wiedzy, a notatki poprawne.
-    bad_plan_text = make_plan_text(knowledge_text="- `systemy/nie_ma.md`")
-    fake_chat_model = _fakes.FakeChatModel(respond_function=make_respond_function(bad_plan_text))
+    bad_plan_text = _helpers.make_plan_text(knowledge_text="- `systemy/nie_ma.md`")
+    fake_chat_model = _fakes.FakeChatModel(respond_function=_helpers.make_respond_function(bad_plan_text))
 
     # Uruchomienie grafu: plan jest, a usterka jest w stanie.
     project_root = copy_example_project(tmp_path)
-    graph_context = make_graph_context(project_root, fake_chat_model)
+    graph_context = _helpers.make_graph_context(project_root, fake_chat_model)
     graph_state = _graph.RunGraph(graph_context).run(project_root)
     assert graph_state["plan"].knowledge_paths_lst == []
     assert graph_state["problems_lst"] == ["[planner] Wiedza: plik `systemy/nie_ma.md` nie istnieje w spisie plików wiedzy."]
@@ -237,8 +134,8 @@ def test_run_writes_one_note_per_file_into_state_and_notes_dir(
     """Węzły `file_note` dopisują do `notes_lst` jedną notatkę na plik w kolejności czytania, a notatki leżą w `notatki/pliki/`."""
     # Graf na kopii projektu przykładowego z poprawnym modelem.
     project_root = copy_example_project(tmp_path)
-    fake_chat_model = _fakes.FakeChatModel(respond_function=make_respond_function(make_plan_text()))
-    graph_context = make_graph_context(project_root, fake_chat_model)
+    fake_chat_model = _fakes.FakeChatModel(respond_function=_helpers.make_respond_function(_helpers.make_plan_text()))
+    graph_context = _helpers.make_graph_context(project_root, fake_chat_model)
     graph_state = _graph.RunGraph(graph_context).run(project_root)
 
     # Sześć notatek bez błędów, w kolejności czytania z mapy, z tekstem zapisanym na dysku.
@@ -256,8 +153,8 @@ def test_run_writes_reports_after_all_file_notes(
     """Węzeł `index` po wszystkich `file_note` zapisuje `braki_wiedzy.md` i `uwagi_recenzji.md` w `notatki/` (przy notatkach bez braków i uwag - z informacją o ich braku)."""
     # Graf na kopii projektu przykładowego z poprawnym modelem
     project_root = copy_example_project(tmp_path)
-    fake_chat_model = _fakes.FakeChatModel(respond_function=make_respond_function(make_plan_text()))
-    graph_context = make_graph_context(project_root, fake_chat_model)
+    fake_chat_model = _fakes.FakeChatModel(respond_function=_helpers.make_respond_function(_helpers.make_plan_text()))
+    graph_context = _helpers.make_graph_context(project_root, fake_chat_model)
     _graph.RunGraph(graph_context).run(project_root)
 
     # Oba raporty na dysku, z informacją o braku pozycji
@@ -266,7 +163,7 @@ def test_run_writes_reports_after_all_file_notes(
         assert "Autorzy notatek nie zgłosili braków wiedzy." in gaps_file.read()
     with open(os.path.join(notes_dir, "uwagi_recenzji.md"), encoding="utf-8") as remarks_file:
         assert "Recenzent nie miał uwag do żadnej notatki." in remarks_file.read()
-    assert "reports: braki wiedzy: 0 plików" in read_log_text(graph_context)
+    assert "reports: braki wiedzy: 0 plików" in _helpers.read_log_text(graph_context.run_log)
 
 
 def test_run_writes_flows_after_all_file_notes_and_before_index(
@@ -276,14 +173,14 @@ def test_run_writes_flows_after_all_file_notes_and_before_index(
     # Graf na kopii projektu przykładowego; prompt autora przebiegów zapamiętany z wywołań modelu
     project_root = copy_example_project(tmp_path)
     flow_prompts_lst = []
-    respond_function = make_respond_function(make_plan_text())
+    respond_function = _helpers.make_respond_function(_helpers.make_plan_text())
 
     def respond(messages: list) -> str:
         if "<notatki>" in messages[1].text:
             flow_prompts_lst.append(messages[1].text)
         return respond_function(messages)
 
-    graph_context = make_graph_context(project_root, _fakes.FakeChatModel(respond_function=respond))
+    graph_context = _helpers.make_graph_context(project_root, _fakes.FakeChatModel(respond_function=respond))
     graph_state = _graph.RunGraph(graph_context).run(project_root)
 
     # Jeden przebieg zbudowany z notatek wszystkich sześciu plików i zapisany na dysku
@@ -293,7 +190,7 @@ def test_run_writes_flows_after_all_file_notes_and_before_index(
     assert graph_state.get("problems_lst", []) == []
 
     # Etap `flows` kończy się przed raportami
-    log_text = read_log_text(graph_context)
+    log_text = _helpers.read_log_text(graph_context.run_log)
     assert log_text.index("flows: koniec (") < log_text.index("index: koniec (")
 
 
@@ -303,8 +200,8 @@ def test_run_collects_questions_for_every_note_with_text_into_state(
     """Węzły `examiner` dopisują do `questions_lst` jedną parę (plik, pytania) na notatkę z tekstem, a plik z błędem notatki nie dostaje pytań."""
     # Graf na kopii projektu przykładowego; jeden plik bez notatki (awaria analityka)
     project_root = copy_example_project(tmp_path)
-    respond_function = make_respond_function(make_plan_text(), failing_paths_lst=["src/raport.py"])
-    graph_context = make_graph_context(project_root, _fakes.FakeChatModel(respond_function=respond_function))
+    respond_function = _helpers.make_respond_function(_helpers.make_plan_text(), failing_paths_lst=["src/raport.py"])
+    graph_context = _helpers.make_graph_context(project_root, _fakes.FakeChatModel(respond_function=respond_function))
     graph_state = _graph.RunGraph(graph_context).run(project_root)
 
     # Pięć par: dla każdego pliku z notatką, bez pliku z błędem; pytania są tekstem modelu
@@ -318,7 +215,7 @@ def test_run_keeps_notes_and_flows_when_examiner_fails(
 ) -> None:
     """Awaria modelu egzaminatora nie psuje grafu: notatki, przebieg i raporty powstają, pytań nie ma, a awarie są w `problems_lst`."""
     # Model, który zawodzi tylko przy egzaminatorze (jego prompt nie ma notatek, ma kod w `<kod`)
-    respond_function = make_respond_function(make_plan_text())
+    respond_function = _helpers.make_respond_function(_helpers.make_plan_text())
 
     def respond(messages: list) -> str:
         if "egzaminatorem" in messages[0].text:
@@ -326,7 +223,7 @@ def test_run_keeps_notes_and_flows_when_examiner_fails(
         return respond_function(messages)
 
     project_root = copy_example_project(tmp_path)
-    graph_context = make_graph_context(project_root, _fakes.FakeChatModel(respond_function=respond))
+    graph_context = _helpers.make_graph_context(project_root, _fakes.FakeChatModel(respond_function=respond))
     graph_state = _graph.RunGraph(graph_context).run(project_root)
 
     # Notatki, przebieg i raporty są; pytań brak; po jednym problemie na plik
@@ -345,7 +242,7 @@ def test_run_writes_index_and_questions_after_all_examiners(
     """Węzeł `index` rusza po wszystkich `examiner`: `index.md` na górze wyników linkuje sześć notatek, a `pytania_kontrolne.md` ma blok każdego pliku."""
     # Graf na kopii projektu przykładowego z poprawnym modelem
     project_root = copy_example_project(tmp_path)
-    graph_context = make_graph_context(project_root, _fakes.FakeChatModel(respond_function=make_respond_function(make_plan_text())))
+    graph_context = _helpers.make_graph_context(project_root, _fakes.FakeChatModel(respond_function=_helpers.make_respond_function(_helpers.make_plan_text())))
     graph_state = _graph.RunGraph(graph_context).run(project_root)
 
     # Indeks na górze wyniku ze wszystkimi notatkami i przebiegiem planu; pytania sześciu plików w kolejności czytania
@@ -358,7 +255,7 @@ def test_run_writes_index_and_questions_after_all_examiners(
     assert [line[3:] for line in questions_text.split("\n") if line.startswith("## ")] == graph_state["project_map"].reading_order_lst
 
     # Etap `index` kończy się po etapie `flows`
-    log_text = read_log_text(graph_context)
+    log_text = _helpers.read_log_text(graph_context.run_log)
     assert log_text.index("flows: koniec (") < log_text.index("index: koniec (")
 
 
@@ -368,8 +265,8 @@ def test_run_writes_index_with_coverage_when_every_note_fails(
     """Gdy żaden plik nie ma notatki z tekstem, graf idzie z `flows` prosto do `index`: indeks z `Pokrycie` powstaje, a egzaminatorów i przebiegów nie ma."""
     # Model, który zawodzi przy każdym pliku robota
     project_root = copy_example_project(tmp_path)
-    respond_function = make_respond_function(make_plan_text(), failing_paths_lst=EXAMPLE_NOTE_PATHS_LST)
-    graph_context = make_graph_context(project_root, _fakes.FakeChatModel(respond_function=respond_function))
+    respond_function = _helpers.make_respond_function(_helpers.make_plan_text(), failing_paths_lst=EXAMPLE_NOTE_PATHS_LST)
+    graph_context = _helpers.make_graph_context(project_root, _fakes.FakeChatModel(respond_function=respond_function))
     graph_state = _graph.RunGraph(graph_context).run(project_root)
 
     # Indeks z powodem braku notatki każdego pliku; pliku przebiegu nie ma, pytania z informacją o braku
@@ -389,7 +286,7 @@ def test_run_keeps_notes_and_reports_when_flow_fails(
 ) -> None:
     """Awaria modelu przy przebiegu nie psuje przebiegu grafu: notatki i raporty powstają, a awaria jest w `problems_lst` stanu."""
     # Model, który zawodzi tylko przy autorze przebiegów
-    respond_function = make_respond_function(make_plan_text())
+    respond_function = _helpers.make_respond_function(_helpers.make_plan_text())
 
     def respond(messages: list) -> str:
         if "<notatki>" in messages[1].text:
@@ -397,7 +294,7 @@ def test_run_keeps_notes_and_reports_when_flow_fails(
         return respond_function(messages)
 
     project_root = copy_example_project(tmp_path)
-    graph_context = make_graph_context(project_root, _fakes.FakeChatModel(respond_function=respond))
+    graph_context = _helpers.make_graph_context(project_root, _fakes.FakeChatModel(respond_function=respond))
     graph_state = _graph.RunGraph(graph_context).run(project_root)
 
     # Notatki i raporty są, przebiegu nie ma, awaria zgłoszona w stanie
@@ -415,9 +312,9 @@ def test_run_keeps_other_notes_when_one_file_fails(
     """Awaria modelu przy jednym pliku daje jego `NoteResult` z błędem, wpis w `problems_lst` i linię w logu, a pozostałe pliki dostają notatki."""
     # Model, który dla jednego pliku zgłasza awarię sieci przy każdej próbie.
     project_root = copy_example_project(tmp_path)
-    respond_function = make_respond_function(make_plan_text(), failing_paths_lst=["src/raport.py"])
+    respond_function = _helpers.make_respond_function(_helpers.make_plan_text(), failing_paths_lst=["src/raport.py"])
     fake_chat_model = _fakes.FakeChatModel(respond_function=respond_function)
-    graph_context = make_graph_context(project_root, fake_chat_model)
+    graph_context = _helpers.make_graph_context(project_root, fake_chat_model)
     graph_state = _graph.RunGraph(graph_context).run(project_root)
 
     # Pięć notatek poprawnych i jedna z błędem, bez notatki tego pliku na dysku.
@@ -433,7 +330,7 @@ def test_run_keeps_other_notes_when_one_file_fails(
     # Problem w stanie i linia błędu w logu.
     assert len(graph_state["problems_lst"]) == 1
     assert graph_state["problems_lst"][0].startswith("[analyst] src/raport.py: LlmError")
-    assert "analyst: BŁĄD: LlmError" in read_log_text(graph_context)
+    assert "analyst: BŁĄD: LlmError" in _helpers.read_log_text(graph_context.run_log)
 
 
 def test_run_limits_parallel_file_notes_to_max_concurrency(
@@ -443,8 +340,8 @@ def test_run_limits_parallel_file_notes_to_max_concurrency(
     # Model, który liczy jednoczesne wywołania analityka i chwilę czeka, żeby wywołania na siebie zachodziły.
     concurrency_dic = {"now": 0, "max": 0}
     concurrency_lock = threading.Lock()
-    plan_text = make_plan_text()
-    respond_function = make_respond_function(plan_text)
+    plan_text = _helpers.make_plan_text()
+    respond_function = _helpers.make_respond_function(plan_text)
 
     def respond_slowly(messages: list) -> str:
         if "<mapa_projektu>" in messages[1].text:
@@ -460,7 +357,7 @@ def test_run_limits_parallel_file_notes_to_max_concurrency(
     # Graf z limitem dwóch wywołań naraz.
     project_root = copy_example_project(tmp_path)
     fake_chat_model = _fakes.FakeChatModel(respond_function=respond_slowly)
-    graph_context = make_graph_context(project_root, fake_chat_model)
+    graph_context = _helpers.make_graph_context(project_root, fake_chat_model)
     graph_context.config.max_concurrency = 2
     graph_state = _graph.RunGraph(graph_context).run(project_root)
 
@@ -481,7 +378,7 @@ def test_run_ends_after_planner_when_robot_has_no_files_for_notes(
 
     # Uruchomienie grafu na modelu, którego nie wolno wołać.
     fake_chat_model = _fakes.FakeChatModel(responses_lst=["nie powinno być użyte"])
-    graph_context = make_graph_context(project_root, fake_chat_model)
+    graph_context = _helpers.make_graph_context(project_root, fake_chat_model)
     graph_state = _graph.RunGraph(graph_context).run(project_root)
 
     # Brak notatek i brak wywołań modelu.

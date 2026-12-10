@@ -10,41 +10,15 @@ import decodagents.llm as _llm
 import decodagents.run as _run
 import decodagents.tools as _tools
 import tests.fakes as _fakes
-from tests.unit.test_file_note import PLAIN_NOTE_TEXT
-from tests.unit.test_graph import make_flow_text, make_questions_text
-from tests.unit.test_planner import make_plan_text
-
-
-REPO_CONFIG = os.path.join(os.path.dirname(__file__), "..", "..", "config.yaml")
+import tests.helpers as _helpers
 
 
 def make_project(
     tmp_path,
 ) -> str:
-    """Tworzy w `tmp_path` mały katalog robota z jednym plikiem i zwraca jego ścieżkę."""
-    project_path = os.path.join(str(tmp_path), "robot")
-    os.makedirs(project_path)
-    with open(os.path.join(project_path, "main.py"), "w", encoding="utf-8") as robot_file:
-        robot_file.write("print('robot')\n")
-
-    return project_path
-
-
-def make_project_with_files(
-    tmp_path,
-    robot_files_dic: dict,
-) -> str:
-    """Tworzy w `tmp_path` katalog robota z plikami z `robot_files_dic` (ścieżka względna z `/` -> tekst) i zwraca jego ścieżkę."""
-    # Katalog robota.
-    project_path = os.path.join(str(tmp_path), "robot")
-    os.makedirs(project_path)
-
-    # Pliki robota wraz z brakującymi podkatalogami.
-    for relative_path, file_text in robot_files_dic.items():
-        file_path = os.path.join(project_path, *relative_path.split("/"))
-        os.makedirs(os.path.dirname(file_path), exist_ok=True)
-        with open(file_path, "w", encoding="utf-8", newline="") as robot_file:
-            robot_file.write(file_text)
+    """Tworzy w `tmp_path` mały katalog robota z jednym plikiem `main.py` i zwraca jego ścieżkę."""
+    robot_files_dic = {"main.py": "print('robot')\n"}
+    project_path = _helpers.make_project_with_files(tmp_path, robot_files_dic)
 
     return project_path
 
@@ -60,52 +34,17 @@ def read_log_lines(
     return log_lines_lst
 
 
-def capture_printed_lines(
-    monkeypatch,
-) -> list:
-    """Podmienia `print` na funkcję zbierającą wypisane linie jako pary (linia, strumień) i zwraca listę tych par.
-
-    Podmiana trwa do końca testu. Zastępuje `capsys`, bo wystarcza do sprawdzenia, co i na który strumień trafia.
-    """
-    # Lista par (linia, strumień) wypisanych w czasie testu
-    printed_lines_lst = []
-
-    # Funkcja zastępująca `print`: odkłada wypisaną linię i strumień na liście zamiast pokazać je na ekranie
-    def collect_printed_line(printed_line, file=None, flush=False):
-        printed_pair = (printed_line, file)
-        printed_lines_lst.append(printed_pair)
-
-    # Podmiana `print` na tę funkcję
-    monkeypatch.setattr("builtins.print", collect_printed_line)
-
-    return printed_lines_lst
-
-
 def use_fake_planner_model(
     monkeypatch,
 ) -> _fakes.FakeChatModel:
     """Podmienia tworzenie klientów modeli na udawany model, który zwraca poprawny plan robota i poprawne notatki plików, i zwraca ten model.
 
-    Podmiana trwa do końca testu. Przebieg woła model planisty i analityka, a test nie ma kluczy ani sieci.
-    Planista jest rozpoznawany po bloku `<mapa_projektu>` w prompcie, autor przebiegów po bloku `<notatki>`, egzaminator po „egzaminatorem” w systemie (trzy pytania), recenzent po „recenzentem” w systemie (`Brak uwag.`); każde inne wywołanie dostaje notatkę.
+    Podmiana trwa do końca testu. Przebieg woła wszystkich agentów, a test nie ma kluczy ani sieci; odpowiedzi daje
+    `_helpers.make_respond_function` (plan robota bez frameworka, przebieg, pytania, `Brak uwag.` recenzenta, notatka).
     """
-    # Udawany model: plan robota bez frameworka dla planisty, notatka bez odsyłaczy dla analityka, brak uwag dla recenzenta.
-    plan_text = make_plan_text()
-
-    def respond(messages):
-        if "<mapa_projektu>" in messages[1].text:
-            reply_text = plan_text
-        elif "<notatki>" in messages[1].text:
-            reply_text = make_flow_text(messages[1].text)
-        elif "egzaminatorem" in messages[0].text:
-            reply_text = make_questions_text(messages[1].text.split('<kod plik="')[1].split('"')[0])
-        elif "recenzentem" in messages[0].text:
-            reply_text = "## Uwagi\nBrak uwag.\n"
-        else:
-            reply_text = PLAIN_NOTE_TEXT
-        return reply_text
-
-    fake_chat_model = _fakes.FakeChatModel(respond_function=respond)
+    # Udawany model wszystkich agentów z planem robota bez frameworka.
+    plan_text = _helpers.make_plan_text()
+    fake_chat_model = _fakes.FakeChatModel(respond_function=_helpers.make_respond_function(plan_text))
 
     # Funkcja zastępująca tworzenie klienta modelu: każdy profil dostaje ten sam udawany model.
     def create_fake_model(self, profile_name):
@@ -128,7 +67,7 @@ def test_run_creates_output_and_log_for_valid_project(tmp_path, monkeypatch):
 
     # Sprawdzenie, czy program zakończył się sukcesem i użył configu leżącego obok `main.py`.
     assert exit_code == 0
-    assert os.path.samefile(decodagents_run.config_path, REPO_CONFIG)
+    assert os.path.samefile(decodagents_run.config_path, _helpers.REPO_CONFIG)
 
     # Sprawdzenie układu wyników: znacznik w `notatki/`, log w `_robocze/` i brak osobnej tabeli zużycia.
     notes_dir = os.path.join(project_path, "decodagents_notes", "notatki")
@@ -173,7 +112,7 @@ def test_run_copies_starting_prompt_to_output_top(tmp_path, monkeypatch):
     exit_code = _run.DecodagentsRun(project_path).run()
 
     # Odczyt szablonu z repozytorium i jego kopii z katalogu wyników.
-    template_path = os.path.join(os.path.dirname(REPO_CONFIG), "formaty", "starting_prompt.md")
+    template_path = os.path.join(os.path.dirname(_helpers.REPO_CONFIG), "formaty", "starting_prompt.md")
     copied_path = os.path.join(project_path, "decodagents_notes", "starting_prompt.md")
     with open(template_path, encoding="utf-8") as template_file:
         template_text = template_file.read()
@@ -210,7 +149,7 @@ def test_run_writes_scan_summary_to_log(tmp_path, monkeypatch):
         ".env": "HASLO=tajne\n",
         "src/__init__.py": "",
     }
-    project_path = make_project_with_files(tmp_path, robot_files_dic)
+    project_path = _helpers.make_project_with_files(tmp_path, robot_files_dic)
     use_fake_planner_model(monkeypatch)
     exit_code = _run.DecodagentsRun(project_path).run()
 
@@ -227,7 +166,7 @@ def test_run_writes_scan_summary_to_log(tmp_path, monkeypatch):
 
 def test_run_summary_counts_files_without_note(tmp_path, monkeypatch):
     # Robot z dwoma plikami kodu; model analityka zgłasza awarię dla jednego z nich.
-    project_path = make_project_with_files(tmp_path, {"a.py": "x = 1\n", "b.py": "y = 2\n"})
+    project_path = _helpers.make_project_with_files(tmp_path, {"a.py": "x = 1\n", "b.py": "y = 2\n"})
     fake_chat_model = use_fake_planner_model(monkeypatch)
     respond_function = fake_chat_model.respond_function
 
@@ -249,7 +188,7 @@ def test_run_summary_counts_files_without_note(tmp_path, monkeypatch):
 
 def test_run_refuses_missing_project_and_creates_nothing(tmp_path, monkeypatch):
     # Zbieranie linii wypisywanych na ekran i uruchomienie programu na katalogu, którego nie ma.
-    printed_lines_lst = capture_printed_lines(monkeypatch)
+    printed_lines_lst = _helpers.capture_printed_lines(monkeypatch)
     missing_project_path = os.path.join(str(tmp_path), "nie_ma_takiego_robota")
     exit_code = _run.DecodagentsRun(missing_project_path).run()
 
@@ -267,7 +206,7 @@ def test_run_refuses_broken_config_before_touching_output(tmp_path, monkeypatch)
         config_file.write("llmm: {}\n")
 
     # Zbieranie linii wypisywanych na ekran i uruchomienie programu z tym configiem.
-    printed_lines_lst = capture_printed_lines(monkeypatch)
+    printed_lines_lst = _helpers.capture_printed_lines(monkeypatch)
     exit_code = _run.DecodagentsRun(project_path, broken_config_path).run()
 
     # Sprawdzenie, czy błąd configu jest pokazany jedną linią i czy katalog wyników nie powstał.
@@ -289,7 +228,7 @@ def test_run_refuses_foreign_output_dir_and_keeps_it(tmp_path, monkeypatch):
         foreign_file.write("nie kasować")
 
     # Zbieranie linii wypisywanych na ekran i uruchomienie programu.
-    printed_lines_lst = capture_printed_lines(monkeypatch)
+    printed_lines_lst = _helpers.capture_printed_lines(monkeypatch)
     exit_code = _run.DecodagentsRun(project_path).run()
 
     # Odczyt cudzego pliku po próbie uruchomienia programu.
@@ -310,10 +249,10 @@ def test_run_refuses_missing_starting_prompt_template(tmp_path, monkeypatch):
     config_dir = os.path.join(str(tmp_path), "repo")
     os.makedirs(config_dir)
     copied_config_path = os.path.join(config_dir, "config.yaml")
-    shutil.copyfile(REPO_CONFIG, copied_config_path)
+    shutil.copyfile(_helpers.REPO_CONFIG, copied_config_path)
 
     # Zbieranie linii wypisywanych na ekran i uruchomienie programu z tym configiem.
-    printed_lines_lst = capture_printed_lines(monkeypatch)
+    printed_lines_lst = _helpers.capture_printed_lines(monkeypatch)
     exit_code = _run.DecodagentsRun(project_path, copied_config_path).run()
 
     # Sprawdzenie, czy program odmówił jedną linią z nazwą szablonu, a katalog wyników nie dostał kopii.
@@ -336,7 +275,7 @@ def test_run_logs_unexpected_error_with_traceback(tmp_path, monkeypatch):
     monkeypatch.setattr(_run.DecodagentsRun, "_write_parameters", fail_with_runtime_error)
 
     # Zbieranie linii wypisywanych na ekran i uruchomienie programu.
-    printed_lines_lst = capture_printed_lines(monkeypatch)
+    printed_lines_lst = _helpers.capture_printed_lines(monkeypatch)
     project_path = make_project(tmp_path)
     exit_code = _run.DecodagentsRun(project_path).run()
 
@@ -358,10 +297,10 @@ def test_run_logs_unexpected_error_with_traceback(tmp_path, monkeypatch):
 def test_run_reports_project_without_recognized_technology(tmp_path, monkeypatch):
     # Robot z samą dokumentacją: żadna włączona technologia go nie rozpozna.
     robot_files_dic = {"uwagi.md": "# Uwagi\n"}
-    project_path = make_project_with_files(tmp_path, robot_files_dic)
+    project_path = _helpers.make_project_with_files(tmp_path, robot_files_dic)
 
     # Zbieranie linii wypisywanych na ekran i uruchomienie programu.
-    printed_lines_lst = capture_printed_lines(monkeypatch)
+    printed_lines_lst = _helpers.capture_printed_lines(monkeypatch)
     exit_code = _run.DecodagentsRun(project_path).run()
 
     # Sprawdzenie logu: błąd technologii z tracebackiem, przerwany etap `scan`, brak podsumowania skanu i brak linii "gotowe".
@@ -382,18 +321,18 @@ def test_run_reports_project_without_recognized_technology(tmp_path, monkeypatch
 
 def test_run_reports_empty_technology_in_one_screen_line_without_traceback(tmp_path, monkeypatch):
     # Kopia configu z włączoną tylko pustą technologią UiPath, z katalogami `formaty`, `prompts` i `wiedza` obok niej.
-    repo_dir = os.path.dirname(REPO_CONFIG)
+    repo_dir = os.path.dirname(_helpers.REPO_CONFIG)
     config_dir = os.path.join(str(tmp_path), "repo")
     for directory_name in ["formaty", "prompts", "wiedza"]:
         shutil.copytree(os.path.join(repo_dir, directory_name), os.path.join(config_dir, directory_name))
-    config_content_dic = yaml.safe_load(open(REPO_CONFIG, encoding="utf-8").read())
+    config_content_dic = yaml.safe_load(open(_helpers.REPO_CONFIG, encoding="utf-8").read())
     config_content_dic["technologies"] = ["uipath"]
     copied_config_path = os.path.join(config_dir, "config.yaml")
     with open(copied_config_path, "w", encoding="utf-8") as config_file:
         yaml.safe_dump(config_content_dic, config_file, allow_unicode=True)
 
     # Zbieranie linii wypisywanych na ekran i uruchomienie programu na małym robocie.
-    printed_lines_lst = capture_printed_lines(monkeypatch)
+    printed_lines_lst = _helpers.capture_printed_lines(monkeypatch)
     project_path = make_project(tmp_path)
     exit_code = _run.DecodagentsRun(project_path, copied_config_path).run()
 
@@ -439,7 +378,7 @@ def test_run_stops_before_notes_when_planner_cannot_get_plan(tmp_path, monkeypat
     monkeypatch.setattr(_llm.ModelClient, "_create_model", lambda self, profile_name: fake_chat_model)
 
     # Zbieranie linii wypisywanych na ekran i uruchomienie programu na małym robocie.
-    printed_lines_lst = capture_printed_lines(monkeypatch)
+    printed_lines_lst = _helpers.capture_printed_lines(monkeypatch)
     project_path = make_project(tmp_path)
     exit_code = _run.DecodagentsRun(project_path).run()
 

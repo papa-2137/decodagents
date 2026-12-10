@@ -11,24 +11,12 @@ import decodagents.llm as _llm
 import decodagents.progress as _progress
 import decodagents.prompts as _prompts
 import tests.fakes as _fakes
+import tests.helpers as _helpers
 
 
 GOOD_TEXT = "## Cel\nRobot liczy zamówienia.\n\n## Pliki\n- `a.py` - wejście\n"
 TEXT_WITHOUT_GOAL = "## Pliki\n- `a.py` - wejście\n"
 MISSING_GOAL_PROBLEM = "Brak wymaganej sekcji `## Cel`."
-
-
-def write_file(
-    file_path: str,
-    file_text: str,
-) -> None:
-    """Zapisuje plik tekstowy pod `file_path` jako UTF-8, tworząc brakujące katalogi."""
-    # Utworzenie katalogu pliku, jeśli jeszcze go nie ma.
-    os.makedirs(os.path.dirname(file_path), exist_ok=True)
-
-    # Zapis tekstu pliku.
-    with open(file_path, "w", encoding="utf-8") as written_file:
-        written_file.write(file_text)
 
 
 def make_template(
@@ -38,7 +26,7 @@ def make_template(
     # Tekst szablonu zapisany w katalogu tymczasowym.
     template_text = "## Cel\n<!-- wymagane: Jedno zdanie o celu. -->\n\n## Pliki\n<!-- opcjonalne: Lista plików. -->\n"
     template_path = os.path.join(str(tmp_path), "maly.md")
-    write_file(template_path, template_text)
+    _helpers.write_file(template_path, template_text)
 
     # Wczytanie szablonu.
     template = _formats.Template(template_path)
@@ -55,11 +43,11 @@ def make_generation(
     """Tworzy `Generation` z udawanym modelem agenta `planner`, promptami w `tmp_path` i podanym limitem poprawek."""
     # Pliki promptów: agent `planner`, wspólne zasady formy i prośba o poprawę.
     prompts_dir = os.path.join(str(tmp_path), "prompts")
-    write_file(os.path.join(prompts_dir, "planner", "system.md"), "Jesteś planistą.\n")
-    write_file(os.path.join(prompts_dir, "planner", "user.md"), "Napisz notatkę dla {{ plik }}.\n")
-    write_file(os.path.join(prompts_dir, "zasady_formy.md"), "Trzymaj się formy.\n")
+    _helpers.write_file(os.path.join(prompts_dir, "planner", "system.md"), "Jesteś planistą.\n")
+    _helpers.write_file(os.path.join(prompts_dir, "planner", "user.md"), "Napisz notatkę dla {{ plik }}.\n")
+    _helpers.write_file(os.path.join(prompts_dir, "zasady_formy.md"), "Trzymaj się formy.\n")
     fix_template_text = "Popraw:\n{% for problem in problemy -%}\n- {{ problem }}\n{% endfor %}"
-    write_file(os.path.join(prompts_dir, "poprawa_formy.md"), fix_template_text)
+    _helpers.write_file(os.path.join(prompts_dir, "poprawa_formy.md"), fix_template_text)
 
     # Config udający wczytany (profil i przypisanie agenta) oraz log przebiegu w katalogu testu.
     small_profile_dic = {"provider": "openai_compatible", "model": "model-testowy", "api_key_env": "X", "base_url_env": "Y", "params": {}}
@@ -79,17 +67,6 @@ def make_generation(
     return generation
 
 
-def make_fake_chat_model(
-    *replies: object,
-) -> _fakes.FakeChatModel:
-    """Tworzy udawany model, który zwraca podane odpowiedzi po kolei (po ostatniej powtarza ostatnią)."""
-    # Odpowiedzi zebrane w listę i przekazane do modelu.
-    responses_lst = list(replies)
-    fake_chat_model = _fakes.FakeChatModel(responses_lst=responses_lst)
-
-    return fake_chat_model
-
-
 def call_generate(
     generation: _generate.Generation,
     tmp_path,
@@ -107,23 +84,12 @@ def call_generate(
     return generation_result
 
 
-def read_log(
-    generation: _generate.Generation,
-) -> str:
-    """Zwraca treść pliku logu przebiegu, do którego pisze `Generation`."""
-    # Odczyt pliku logu.
-    with open(generation.run_log.log_file_path, encoding="utf-8") as log_file:
-        log_text = log_file.read()
-
-    return log_text
-
-
 # --- Dobra forma ---
 
 def test_generate_returns_good_answer_with_single_call(tmp_path):
     """Dobra forma od razu: jedno wywołanie z promptami agenta, tekst bez zmian i pusta lista problemów."""
     # Wywołanie z udawanym modelem, który od razu odpowiada poprawnie.
-    fake_chat_model = make_fake_chat_model(GOOD_TEXT)
+    fake_chat_model = _helpers.make_fake_chat_model(GOOD_TEXT)
     generation = make_generation(tmp_path, fake_chat_model)
     answer_text, problems_lst = call_generate(generation, tmp_path)
 
@@ -137,7 +103,7 @@ def test_generate_returns_good_answer_with_single_call(tmp_path):
 def test_generate_fills_empty_optional_section_without_fix_call(tmp_path):
     """Pustą sekcję opcjonalną uzupełnia kod słowem `Brak.`, bez prośby o poprawę."""
     # Odpowiedź z pustą sekcją opcjonalną `Pliki`.
-    fake_chat_model = make_fake_chat_model("## Cel\nOpis.\n\n## Pliki\n")
+    fake_chat_model = _helpers.make_fake_chat_model("## Cel\nOpis.\n\n## Pliki\n")
     generation = make_generation(tmp_path, fake_chat_model)
     answer_text, problems_lst = call_generate(generation, tmp_path)
 
@@ -151,7 +117,7 @@ def test_generate_fills_empty_optional_section_without_fix_call(tmp_path):
 def test_generate_asks_for_fix_with_previous_answer_and_problems(tmp_path):
     """Zła forma, potem dobra: prośba o poprawę niesie pierwotne wiadomości, poprzednią odpowiedź i listę problemów; log opisuje poprawkę."""
     # Pierwsza odpowiedź bez wymaganej sekcji, druga poprawna.
-    fake_chat_model = make_fake_chat_model(TEXT_WITHOUT_GOAL, GOOD_TEXT)
+    fake_chat_model = _helpers.make_fake_chat_model(TEXT_WITHOUT_GOAL, GOOD_TEXT)
     generation = make_generation(tmp_path, fake_chat_model)
     answer_text, problems_lst = call_generate(generation, tmp_path)
 
@@ -162,7 +128,7 @@ def test_generate_asks_for_fix_with_previous_answer_and_problems(tmp_path):
     assert fix_message.content == f"Popraw:\n- {MISSING_GOAL_PROBLEM}\n"
 
     # Log zawiera opis poprawki, problem w osobnej linii i oznaczone wywołanie poprawki.
-    log_text = read_log(generation)
+    log_text = _helpers.read_log_text(generation.run_log)
     assert "planner: raport.py: forma - problemów: 1, poprawka 1/2" in log_text
     assert f"planner:   - {MISSING_GOAL_PROBLEM}" in log_text
     assert "planner: raport.py (poprawka 1/2): model - próba 1" in log_text
@@ -180,20 +146,20 @@ def test_generate_returns_remaining_problems_after_limit(
 ) -> None:
     """Zła forma po limicie poprawek: pierwsza odpowiedź i wszystkie poprawki (przy limicie 0 tylko pierwsza), tekst z problemami i wpis w logu."""
     # Model, który za każdym razem odpowiada bez wymaganej sekcji.
-    fake_chat_model = make_fake_chat_model(TEXT_WITHOUT_GOAL)
+    fake_chat_model = _helpers.make_fake_chat_model(TEXT_WITHOUT_GOAL)
     generation = make_generation(tmp_path, fake_chat_model, form_fix_attempts=form_fix_attempts)
     answer_text, problems_lst = call_generate(generation, tmp_path)
 
     # Liczba wywołań to pierwsza odpowiedź plus poprawki, a tekst zostaje z problemami, które nie zniknęły.
     assert (answer_text, problems_lst, fake_chat_model.calls_count) == (TEXT_WITHOUT_GOAL, [MISSING_GOAL_PROBLEM], expected_calls_count)
-    assert f"forma nie została poprawiona - odpowiedzi: {expected_calls_count}, problemów: 1" in read_log(generation)
+    assert f"forma nie została poprawiona - odpowiedzi: {expected_calls_count}, problemów: 1" in _helpers.read_log_text(generation.run_log)
 
 
 def test_generate_keeps_better_version_when_fix_is_worse(tmp_path):
     """Poprawka z większą liczbą problemów nie zastępuje lepszej wersji."""
     # Druga odpowiedź nie ma żadnej sekcji, więc ma dwa problemy zamiast jednego (brak sekcji i brak `Cel`).
     worse_text = "Bez sekcji.\n"
-    fake_chat_model = make_fake_chat_model(TEXT_WITHOUT_GOAL, worse_text)
+    fake_chat_model = _helpers.make_fake_chat_model(TEXT_WITHOUT_GOAL, worse_text)
     generation = make_generation(tmp_path, fake_chat_model, form_fix_attempts=1)
     answer_text, problems_lst = call_generate(generation, tmp_path)
 
@@ -222,7 +188,7 @@ def test_generate_adds_problems_from_extra_checks(tmp_path):
     extra_checks_lst = [missing_file_check]
 
     # Pierwsza odpowiedź wspomina `b.py`, druga jest poprawna.
-    fake_chat_model = make_fake_chat_model(GOOD_TEXT.replace("a.py", "b.py"), GOOD_TEXT)
+    fake_chat_model = _helpers.make_fake_chat_model(GOOD_TEXT.replace("a.py", "b.py"), GOOD_TEXT)
     generation = make_generation(tmp_path, fake_chat_model)
     answer_text, problems_lst = call_generate(generation, tmp_path, extra_checks_lst)
 
@@ -235,7 +201,7 @@ def test_generate_adds_problems_from_extra_checks(tmp_path):
 def test_generate_passes_model_error_on(tmp_path):
     """Błąd modelu (ucięta odpowiedź) przechodzi do wołającego, a `generate` go nie ukrywa."""
     # Model, który ucina odpowiedź na limicie.
-    fake_chat_model = make_fake_chat_model(("## Cel\nRo", "length"))
+    fake_chat_model = _helpers.make_fake_chat_model(("## Cel\nRo", "length"))
     generation = make_generation(tmp_path, fake_chat_model)
 
     # Wywołanie musi zgłosić błąd uciętej odpowiedzi.

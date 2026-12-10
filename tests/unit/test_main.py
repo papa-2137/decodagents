@@ -6,8 +6,10 @@ import sys
 
 import pytest
 
+import tests.helpers as _helpers
 
-MAIN_PATH = os.path.join(os.path.dirname(__file__), "..", "..", "main.py")
+
+MAIN_PATH = os.path.join(_helpers.REPO_DIR, "main.py")
 
 
 def run_main(

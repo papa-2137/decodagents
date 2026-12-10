@@ -7,29 +7,12 @@ import re
 import pytest
 
 import decodagents.agents.file_note as _file_note
-import decodagents.config as _config
-import decodagents.context as _context
 import decodagents.formats as _formats
 import decodagents.llm as _llm
-import decodagents.model as _model
-import decodagents.output as _output
-import decodagents.progress as _progress
-import decodagents.scanner as _scanner
 import decodagents.tools as _tools
 import tests.fakes as _fakes
-from tests.unit.test_planner import MAIN_TEXT, REPO_CONFIG, REPO_DIR, write_file
+import tests.helpers as _helpers
 
-
-# Robot testowy: kod z frameworkiem, plik pomocniczy z hasłem w kodzie, config, zależności, sekret i pusty plik.
-HELPER_TEXT = 'API_TOKEN = "abc123tajne"\n\ndef help_me():\n    return 1\n'
-ROBOT_FILES_DIC = {
-    "main.py": MAIN_TEXT,
-    "src/helper.py": HELPER_TEXT,
-    "src/__init__.py": "",
-    "config.yml": "adres: https://omni\n",
-    "requirements.txt": "roboforge\n",
-    ".env": "HASLO=tajne\n",
-}
 
 # Sekcje notatki dla roli `kod` (wymagane) i dla roli `konfiguracja` (wymagane): bez opcjonalnych, które uzupełnia kod
 CODE_NOTE_TEXT = (
@@ -37,101 +20,10 @@ CODE_NOTE_TEXT = (
     "## Funkcje\n- `Robot` (3-5) - klasa robota.\n\n## Czynności\n1. **Start** (`Robot`:3) Uruchamia proces.\n\n"
     "## Braki wiedzy\nBrak.\n"
 )
-# Notatka bez odsyłaczy do linii i bez pozycji funkcji, poprawna dla każdego pliku robota (testy grafu i przebiegu)
-PLAIN_NOTE_TEXT = (
-    "## Cel\nOpis pliku.\n\n## Rola w przepływie\nRola pliku.\n\n## Funkcje\nBrak.\n\n"
-    "## Czynności\n1. **Start** Robi coś.\n\n## Braki wiedzy\nBrak.\n"
-)
 CONFIG_NOTE_TEXT = "## Cel\nAdres systemu.\n\n## Rola w przepływie\nCzytany przy starcie.\n\n## Braki wiedzy\nBrak.\n"
 
 
 # --- Pomocniki ---
-
-def make_plan() -> _model.Plan:
-    """Zwraca plan robota testowego: framework roboforge i jego plik wiedzy jako wiedza całego robota."""
-    # Plan z frameworkiem i wiedzą frameworka; `technologie/python.md` nie jest w planie.
-    plan = _model.Plan(
-        summary_text="Robot testowy z frameworkiem.",
-        framework_name="roboforge",
-        framework_knowledge_path="frameworki/roboforge.md",
-        knowledge_paths_lst=["frameworki/roboforge.md"],
-    )
-
-    return plan
-
-
-def find_source_file(
-    project_map: _model.ProjectMap,
-    relative_path: str,
-) -> _model.SourceFile:
-    """Zwraca plik o ścieżce `relative_path` z mapy projektu."""
-    # Plik z mapy o szukanej ścieżce
-    found_file = None
-    for source_file in project_map.files_lst:
-        if source_file.relative_path == relative_path:
-            found_file = source_file
-
-    return found_file
-
-
-def make_file_note(
-    tmp_path,
-    fake_chat_model: _fakes.FakeChatModel,
-    relative_path: str,
-    plan: _model.Plan | None = None,
-) -> _file_note.FileNote:
-    """Tworzy robota z `ROBOT_FILES_DIC`, skanuje go i zwraca `FileNote` dla pliku `relative_path` z prawdziwym kontekstem i udawanym modelem analityka."""
-    # Pliki robota w katalogu tymczasowym.
-    robot_path = os.path.join(str(tmp_path), "robot")
-    for robot_relative_path, file_text in ROBOT_FILES_DIC.items():
-        write_file(os.path.join(robot_path, *robot_relative_path.split("/")), file_text)
-
-    # Prawdziwy config, katalog wyników, log bez ekranu i kontekst z promptami oraz wiedzą z repozytorium.
-    config = _config.Config(REPO_CONFIG)
-    config.run()
-    output = _output.OutputDir(robot_path)
-    run_log = _progress.RunLog(output.output_dir, show_on_screen=False)
-    context = _context.RunContext(config, run_log, output)
-    context.run()
-
-    # Agent `analyst` używa w configu jednego z profili (`medium` albo `small`); w miejsce obu wchodzi udawany model,
-    # żeby test nie zależał od przypisania agentów do profili w configu.
-    context.model_client.models_dic["medium"] = fake_chat_model
-    context.model_client.models_dic["small"] = fake_chat_model
-
-    # Mapa projektu ze skanu, plan (domyślnie `make_plan`) i plik do opisania.
-    project_map = _scanner.ProjectScanner(config, robot_path, output.output_dir).run()
-    robot_plan = plan if plan is not None else make_plan()
-    source_file = find_source_file(project_map, relative_path)
-    file_note = _file_note.FileNote(context, project_map, robot_plan, source_file)
-
-    return file_note
-
-
-def read_output_file(
-    file_note: _file_note.FileNote,
-    relative_path: str,
-) -> str:
-    """Zwraca tekst pliku z katalogu wyników robota (ścieżka względna z `/`)."""
-    # Ścieżka pliku w katalogu wyników i jego treść.
-    output_dir = file_note.context.output.output_dir
-    file_path = os.path.join(output_dir, *relative_path.split("/"))
-    with open(file_path, encoding="utf-8") as read_file:
-        file_text = read_file.read()
-
-    return file_text
-
-
-def read_log_text(
-    file_note: _file_note.FileNote,
-) -> str:
-    """Zwraca treść pliku logu przebiegu."""
-    # Treść pliku logu z kontekstu notatki
-    with open(file_note.context.run_log.log_file_path, encoding="utf-8") as log_file:
-        log_text = log_file.read()
-
-    return log_text
-
 
 # Odpowiedzi udawanego modelu: recenzja bez uwag, notatka redaktora i notatki po poprawce
 NO_REMARKS_REVIEW_TEXT = "## Uwagi\nBrak uwag.\n"
@@ -212,11 +104,11 @@ def test_file_note_writes_note_with_header_from_code_and_all_template_sections(
     """Notatka ma nagłówek od kodu, sekcje szablonu w jego kolejności (opcjonalne z `Brak.`) i leży w `notatki/pliki/<ścieżka>.md`."""
     # Model zwraca notatkę z samymi sekcjami wymaganymi dla kodu, a recenzja nie ma uwag.
     fake_chat_model = make_model()
-    file_note = make_file_note(tmp_path, fake_chat_model, "main.py")
+    file_note = _helpers.make_file_note(tmp_path, fake_chat_model, "main.py")
     note_result = file_note.run()
 
     # Zapisany plik: nagłówek od kodu z dzisiejszą datą, a pod nim sekcje modelu.
-    saved_text = read_output_file(file_note, "notatki/pliki/main.py.md")
+    saved_text = _helpers.read_output_text(file_note.context, "notatki/pliki/main.py.md")
     expected_header = (
         f"# Notatka: main.py\n\nPlik: `main.py`\nRola: kod\nWygenerowano: {datetime.date.today().isoformat()}\n\n## Cel\nStartuje robota.\n"
     )
@@ -244,11 +136,11 @@ def test_file_note_saves_note_of_nested_file_in_mirrored_directory(
     """Notatka pliku z podkatalogu leży w tej samej strukturze katalogów: `notatki/pliki/src/helper.py.md`."""
     # Notatka pliku `src/helper.py`.
     fake_chat_model = make_model()
-    file_note = make_file_note(tmp_path, fake_chat_model, "src/helper.py")
+    file_note = _helpers.make_file_note(tmp_path, fake_chat_model, "src/helper.py")
     file_note.run()
 
     # Plik notatki istnieje w odwzorowanej strukturze, a nagłówek zawiera ścieżkę z `/`.
-    saved_text = read_output_file(file_note, "notatki/pliki/src/helper.py.md")
+    saved_text = _helpers.read_output_text(file_note.context, "notatki/pliki/src/helper.py.md")
     assert saved_text.startswith("# Notatka: src/helper.py\n\nPlik: `src/helper.py`\n")
 
 
@@ -261,7 +153,7 @@ def test_file_note_prompt_has_numbered_masked_code_units_plan_context_and_knowle
     # Notatka pliku `main.py` z wiedzą frameworka z planu (`technologie/python.md` nie jest w planie).
     prompts_lst = []
     fake_chat_model = make_model(prompts_lst)
-    file_note = make_file_note(tmp_path, fake_chat_model, "main.py")
+    file_note = _helpers.make_file_note(tmp_path, fake_chat_model, "main.py")
     file_note.run()
     user_text = read_user_text(prompts_lst)
 
@@ -295,7 +187,7 @@ def test_file_note_masks_secrets_before_numbering_code_and_never_sends_secret_fi
     # Notatka pliku z hasłem w kodzie.
     prompts_lst = []
     fake_chat_model = make_model(prompts_lst)
-    file_note = make_file_note(tmp_path, fake_chat_model, "src/helper.py")
+    file_note = _helpers.make_file_note(tmp_path, fake_chat_model, "src/helper.py")
     file_note.run()
     user_text = read_user_text(prompts_lst)
 
@@ -311,11 +203,11 @@ def test_file_note_marks_empty_knowledge_file_so_author_can_report_missing_knowl
 ) -> None:
     """Pusty plik wiedzy z planu trafia do promptu z adnotacją o braku wiedzy, a nie jest pomijany."""
     # Plan z pustym plikiem wiedzy o systemie.
-    plan = make_plan()
+    plan = _helpers.make_plan()
     plan.knowledge_paths_lst = ["systemy/omni.md"]
     prompts_lst = []
     fake_chat_model = make_model(prompts_lst)
-    file_note = make_file_note(tmp_path, fake_chat_model, "main.py", plan)
+    file_note = _helpers.make_file_note(tmp_path, fake_chat_model, "main.py", plan)
     file_note.run()
     user_text = read_user_text(prompts_lst)
 
@@ -331,7 +223,7 @@ def test_file_note_checks_form_against_role_of_the_file(
     """Ta sama notatka bez sekcji `Funkcje` i `Czynności` jest dobra dla konfiguracji, a dla kodu kończy się poprawkami i usterkami w wyniku."""
     # Konfiguracja z notatką bez sekcji wymaganych tylko dla kodu: bez usterek, wywołania notatki i recenzji.
     config_model = make_model(analyst_replies_lst=[CONFIG_NOTE_TEXT])
-    config_note = make_file_note(tmp_path / "config", config_model, "config.yml")
+    config_note = _helpers.make_file_note(tmp_path / "config", config_model, "config.yml")
     config_result = config_note.run()
     assert config_result.problems_lst == []
     assert config_model.calls_count == 2
@@ -339,7 +231,7 @@ def test_file_note_checks_form_against_role_of_the_file(
 
     # Kod z taką samą notatką: pierwsza odpowiedź, poprawki formy i recenzja, a usterki zostają w wyniku.
     code_model = make_model(analyst_replies_lst=[CONFIG_NOTE_TEXT])
-    code_note = make_file_note(tmp_path / "code", code_model, "main.py")
+    code_note = _helpers.make_file_note(tmp_path / "code", code_model, "main.py")
     code_result = code_note.run()
     assert len(code_result.problems_lst) == 2
     assert code_model.calls_count == code_note.context.config.form_fix_attempts + 2
@@ -359,7 +251,7 @@ def test_file_note_skips_file_without_note_and_does_not_call_model(
     """Plik bez notatki (pusty, zależności, sekret) nie jest otwierany: model nie jest wołany, wynik ma powód, a plik notatki nie powstaje."""
     # Uruchomienie dla pliku, który skaner wyłączył z notatek.
     fake_chat_model = _fakes.FakeChatModel(responses_lst=["nie powinno być użyte"])
-    file_note = make_file_note(tmp_path, fake_chat_model, relative_path)
+    file_note = _helpers.make_file_note(tmp_path, fake_chat_model, relative_path)
     note_result = file_note.run()
 
     # Wynik z powodem pominięcia, bez notatki, i brak pliku notatki na dysku.
@@ -368,7 +260,7 @@ def test_file_note_skips_file_without_note_and_does_not_call_model(
     assert note_result.error_text.startswith("plik nie dostaje notatki (rola: ")
     assert fake_chat_model.calls_count == 0
     assert not os.path.exists(note_path + ".md")
-    assert f"{relative_path}: pominięty - plik nie dostaje notatki" in read_log_text(file_note)
+    assert f"{relative_path}: pominięty - plik nie dostaje notatki" in _helpers.read_log_text(file_note.context.run_log)
 
 
 def test_file_note_skips_file_larger_than_size_limit(
@@ -377,7 +269,7 @@ def test_file_note_skips_file_larger_than_size_limit(
     """Plik większy niż `analysis.max_file_size_kb` nie idzie do modelu; wynik wskazuje rozmiar i limit."""
     # Limit zero KB, więc każdy niepusty plik jest za duży.
     fake_chat_model = _fakes.FakeChatModel(responses_lst=["nie powinno być użyte"])
-    file_note = make_file_note(tmp_path, fake_chat_model, "main.py")
+    file_note = _helpers.make_file_note(tmp_path, fake_chat_model, "main.py")
     file_note.context.config.max_file_size_kb = 0
     note_result = file_note.run()
 
@@ -393,7 +285,7 @@ def test_file_note_skips_unreadable_file_with_reason(
     """Plik, który zniknął po skanie, nie kończy się wyjątkiem: wynik ma powód, a model nie jest wołany."""
     # Plik usunięty między skanem a opisem.
     fake_chat_model = _fakes.FakeChatModel(responses_lst=["nie powinno być użyte"])
-    file_note = make_file_note(tmp_path, fake_chat_model, "main.py")
+    file_note = _helpers.make_file_note(tmp_path, fake_chat_model, "main.py")
     os.remove(os.path.join(file_note.project_map.project_root, "main.py"))
     note_result = file_note.run()
 
@@ -412,7 +304,7 @@ def test_file_note_writes_long_file_in_chunks_and_editor_merges_them(
     # Limit trzech linii przy ośmiu liniach `main.py` daje kawałki 1-3, 4-5 i 6-8.
     prompts_lst = []
     fake_chat_model = make_model(prompts_lst)
-    file_note = make_file_note(tmp_path, fake_chat_model, "main.py")
+    file_note = _helpers.make_file_note(tmp_path, fake_chat_model, "main.py")
     file_note.context.config.chunk_lines = 3
     note_result = file_note.run()
 
@@ -422,7 +314,7 @@ def test_file_note_writes_long_file_in_chunks_and_editor_merges_them(
     assert "recenzentem" in prompts_lst[4][0]
     assert note_result.error_text == ""
     assert "## Cel\nCały plik opisany przez redaktora.\n" in note_result.note_text
-    assert read_output_file(file_note, "notatki/pliki/main.py.md") == note_result.note_text
+    assert _helpers.read_output_text(file_note.context, "notatki/pliki/main.py.md") == note_result.note_text
 
     # Pierwszy kawałek: tylko linie 1-3 z numerami oryginału, jego jednostka i brak notatek poprzednich kawałków.
     first_user_text = prompts_lst[0][1]
@@ -453,7 +345,7 @@ def test_file_note_writes_long_file_in_chunks_and_editor_merges_them(
     assert "<kod" not in editor_user_text
 
     # Log ma zakresy kawałków.
-    assert "main.py: 8 linii - kawałki (3): 1-3, 4-5, 6-8" in read_log_text(file_note)
+    assert "main.py: 8 linii - kawałki (3): 1-3, 4-5, 6-8" in _helpers.read_log_text(file_note.context.run_log)
 
     # Recenzent dostaje cały kod pliku (osiem linii), a nie kawałek, i notatkę redaktora.
     review_user_text = prompts_lst[4][1]
@@ -469,7 +361,7 @@ def test_file_note_does_not_chunk_file_not_longer_than_chunk_lines(
     # Plik `main.py` (8 linii) przy limicie 8.
     prompts_lst = []
     fake_chat_model = make_model(prompts_lst)
-    file_note = make_file_note(tmp_path, fake_chat_model, "main.py")
+    file_note = _helpers.make_file_note(tmp_path, fake_chat_model, "main.py")
     file_note.context.config.chunk_lines = 8
     note_result = file_note.run()
 
@@ -477,7 +369,7 @@ def test_file_note_does_not_chunk_file_not_longer_than_chunk_lines(
     assert note_result.error_text == ""
     assert fake_chat_model.calls_count == 2
     assert "Plik jest długi" not in read_user_text(prompts_lst)
-    assert "kawałki (" not in read_log_text(file_note)
+    assert "kawałki (" not in _helpers.read_log_text(file_note.context.run_log)
 
 
 def test_file_note_returns_wrong_line_range_to_model_and_saves_corrected_note(
@@ -488,7 +380,7 @@ def test_file_note_returns_wrong_line_range_to_model_and_saves_corrected_note(
     wrong_note_text = CODE_NOTE_TEXT.replace("- `Robot` (3-5)", "- `Robot` (6-7)")
     prompts_lst = []
     fake_chat_model = make_model(prompts_lst, analyst_replies_lst=[wrong_note_text, CODE_NOTE_TEXT])
-    file_note = make_file_note(tmp_path, fake_chat_model, "main.py")
+    file_note = _helpers.make_file_note(tmp_path, fake_chat_model, "main.py")
     note_result = file_note.run()
 
     # Dwa wywołania notatki i recenzja, usterka w prośbie o poprawkę i poprawna notatka w wyniku
@@ -496,7 +388,7 @@ def test_file_note_returns_wrong_line_range_to_model_and_saves_corrected_note(
     fix_request_text = prompts_lst[1][2]
     assert "[Funkcje] `Robot`: w kodzie ma linie 3-5, a w notatce 6-7." in fix_request_text
     assert note_result.problems_lst == []
-    assert "- `Robot` (3-5)" in read_output_file(file_note, "notatki/pliki/main.py.md")
+    assert "- `Robot` (3-5)" in _helpers.read_output_text(file_note.context, "notatki/pliki/main.py.md")
 
 
 def test_file_note_keeps_line_problems_in_result_when_model_does_not_fix_them(
@@ -506,7 +398,7 @@ def test_file_note_keeps_line_problems_in_result_when_model_does_not_fix_them(
     # Model za każdym razem odsyła czynność z linią spoza pliku (`main.py` ma 8 linii).
     wrong_note_text = CODE_NOTE_TEXT.replace("(`Robot`:3)", "(`Robot`:99)")
     fake_chat_model = make_model(analyst_replies_lst=[wrong_note_text])
-    file_note = make_file_note(tmp_path, fake_chat_model, "main.py")
+    file_note = _helpers.make_file_note(tmp_path, fake_chat_model, "main.py")
     note_result = file_note.run()
 
     # Wywołanie pierwsze, dwa ponowienia i recenzja, usterka w wyniku, notatka zapisana
@@ -522,7 +414,7 @@ def test_file_note_passes_editor_error_through_when_merging_chunks_fails(
     # Kawałki przechodzą, redaktor zgłasza awarię sieci przy każdej próbie.
     prompts_lst = []
     fake_chat_model = make_model(prompts_lst, failing_lst=["editor"])
-    file_note = make_file_note(tmp_path, fake_chat_model, "main.py")
+    file_note = _helpers.make_file_note(tmp_path, fake_chat_model, "main.py")
     file_note.context.config.chunk_lines = 3
     with pytest.raises(_llm.LlmError):
         file_note.run()
@@ -545,7 +437,7 @@ def test_file_note_reviewer_gets_full_code_note_context_knowledge_and_review_tem
     # Notatka pliku `main.py` bez uwag recenzji.
     prompts_lst = []
     fake_chat_model = make_model(prompts_lst)
-    file_note = make_file_note(tmp_path, fake_chat_model, "main.py")
+    file_note = _helpers.make_file_note(tmp_path, fake_chat_model, "main.py")
     file_note.run()
 
     # Drugie wywołanie to recenzja z systemem recenzenta i wszystkimi danymi analityka.
@@ -570,7 +462,7 @@ def test_file_note_does_not_fix_note_when_review_has_no_remarks(
     """Recenzja `Brak uwag.` albo `Brak.` kończy się bez poprawki: dwa wywołania, notatka analityka, pusta lista uwag."""
     # Notatka z recenzją bez uwag.
     fake_chat_model = make_model(review_reply=review_text)
-    file_note = make_file_note(tmp_path, fake_chat_model, "main.py")
+    file_note = _helpers.make_file_note(tmp_path, fake_chat_model, "main.py")
     note_result = file_note.run()
 
     # Bez poprawki i bez uwag w wyniku.
@@ -587,7 +479,7 @@ def test_file_note_analyst_fixes_note_of_short_file_with_code_and_remarks_withou
     # Recenzja z dwiema uwagami.
     prompts_lst = []
     fake_chat_model = make_model(prompts_lst, review_reply=REMARKS_REVIEW_TEXT)
-    file_note = make_file_note(tmp_path, fake_chat_model, "main.py")
+    file_note = _helpers.make_file_note(tmp_path, fake_chat_model, "main.py")
     note_result = file_note.run()
 
     # Trzy wywołania: notatka, recenzja, poprawka analityka (bez kolejnej recenzji).
@@ -599,13 +491,13 @@ def test_file_note_analyst_fixes_note_of_short_file_with_code_and_remarks_withou
     assert "- [Czynności] Brak obsługi `PermissionError` z linii 4: komunikat i zwrot 1.\n- [Cel] Opis niezgodny z kodem.\n" in fix_user_text
 
     # Zapisana notatka to poprawka, a wynik niesie uwagi i informację o naniesieniu poprawki.
-    saved_text = read_output_file(file_note, "notatki/pliki/main.py.md")
+    saved_text = _helpers.read_output_text(file_note.context, "notatki/pliki/main.py.md")
     assert "## Cel\nPo poprawce według uwag.\n" in saved_text
     assert "Startuje robota." not in saved_text
     assert note_result.note_text == saved_text
     assert note_result.remarks_text == REMARKS_TEXT
     assert note_result.remarks_applied is True
-    assert "main.py: recenzja - uwag: 2" in read_log_text(file_note)
+    assert "main.py: recenzja - uwag: 2" in _helpers.read_log_text(file_note.context.run_log)
 
 
 def test_file_note_editor_fixes_note_of_chunked_file_without_code(
@@ -615,7 +507,7 @@ def test_file_note_editor_fixes_note_of_chunked_file_without_code(
     # Plik w trzech kawałkach i recenzja z uwagami.
     prompts_lst = []
     fake_chat_model = make_model(prompts_lst, review_reply=REMARKS_REVIEW_TEXT)
-    file_note = make_file_note(tmp_path, fake_chat_model, "main.py")
+    file_note = _helpers.make_file_note(tmp_path, fake_chat_model, "main.py")
     file_note.context.config.chunk_lines = 3
     note_result = file_note.run()
 
@@ -640,15 +532,15 @@ def test_file_note_keeps_note_without_remarks_when_review_fails(
     """Awaria recenzji nie psuje pliku: notatka analityka jest zapisana, uwag nie ma, a log ma błąd i informację o nieudanej recenzji."""
     # Recenzent zgłasza awarię sieci przy każdej próbie.
     fake_chat_model = make_model(failing_lst=["reviewer"])
-    file_note = make_file_note(tmp_path, fake_chat_model, "main.py")
+    file_note = _helpers.make_file_note(tmp_path, fake_chat_model, "main.py")
     note_result = file_note.run()
 
     # Notatka analityka zapisana, bez uwag i bez poprawki, bez błędu w wyniku.
     assert note_result.error_text == ""
-    assert "## Cel\nStartuje robota.\n" in read_output_file(file_note, "notatki/pliki/main.py.md")
+    assert "## Cel\nStartuje robota.\n" in _helpers.read_output_text(file_note.context, "notatki/pliki/main.py.md")
     assert note_result.remarks_text == ""
     assert note_result.remarks_applied is False
-    log_text = read_log_text(file_note)
+    log_text = _helpers.read_log_text(file_note.context.run_log)
     assert "reviewer: BŁĄD: LlmError" in log_text
     assert "main.py: recenzja nieudana - notatka bez uwag" in log_text
 
@@ -659,15 +551,15 @@ def test_file_note_keeps_note_before_fix_and_remarks_when_fix_fails(
     """Awaria poprawki zostawia notatkę sprzed poprawki z uwagami, `remarks_applied` jest fałszem, a log mówi, że poprawka nie powiodła się."""
     # Recenzja z uwagami, poprawka analityka kończy się awarią sieci.
     fake_chat_model = make_model(review_reply=REMARKS_REVIEW_TEXT, failing_lst=["fix"])
-    file_note = make_file_note(tmp_path, fake_chat_model, "main.py")
+    file_note = _helpers.make_file_note(tmp_path, fake_chat_model, "main.py")
     note_result = file_note.run()
 
     # Notatka sprzed poprawki jest zapisana, uwagi zostały w wyniku jako nienaniesione.
     assert note_result.error_text == ""
-    assert "## Cel\nStartuje robota.\n" in read_output_file(file_note, "notatki/pliki/main.py.md")
+    assert "## Cel\nStartuje robota.\n" in _helpers.read_output_text(file_note.context, "notatki/pliki/main.py.md")
     assert note_result.remarks_text == REMARKS_TEXT
     assert note_result.remarks_applied is False
-    log_text = read_log_text(file_note)
+    log_text = _helpers.read_log_text(file_note.context.run_log)
     assert "analyst: BŁĄD: LlmError" in log_text
     assert "main.py: poprawka po recenzji nieudana - zostaje notatka sprzed poprawki" in log_text
 
@@ -682,7 +574,7 @@ def test_file_note_passes_model_error_through_and_writes_no_note(
 
     # Uruchomienie kończy się błędem modelu.
     fake_chat_model = _fakes.FakeChatModel(respond_function=fail_with_connection_error)
-    file_note = make_file_note(tmp_path, fake_chat_model, "main.py")
+    file_note = _helpers.make_file_note(tmp_path, fake_chat_model, "main.py")
     with pytest.raises(_llm.LlmError):
         file_note.run()
 
@@ -696,7 +588,7 @@ def test_file_note_passes_model_error_through_and_writes_no_note(
 def test_file_note_header_lines_match_repo_template() -> None:
     """Linie nagłówka notatki pisane przez kod są dokładnie takie jak w `formaty/notatka.md`."""
     # Surowy tekst szablonu z komentarzami `dev:`.
-    template_path = os.path.join(REPO_DIR, "formaty", "notatka.md")
+    template_path = os.path.join(_helpers.REPO_DIR, "formaty", "notatka.md")
     with open(template_path, encoding="utf-8") as template_file:
         template_lines_lst = template_file.read().split("\n")
 
@@ -710,9 +602,9 @@ def test_file_note_header_lines_match_repo_template() -> None:
 def test_gap_rule_in_analyst_prompt_and_template_limits_gaps_to_knowledge_the_file_needed() -> None:
     """Reguła „Braki wiedzy” w prompcie analityka i komentarz sekcji w szablonie mówią, że pusty plik wiedzy o systemie, którego plik nie dotyka, nie jest brakiem (szum w raporcie braków)."""
     # Prompt systemowy analityka i szablon notatki z repozytorium.
-    with open(os.path.join(REPO_DIR, "prompts", "analyst", "system.md"), encoding="utf-8") as prompt_file:
+    with open(os.path.join(_helpers.REPO_DIR, "prompts", "analyst", "system.md"), encoding="utf-8") as prompt_file:
         prompt_text = prompt_file.read()
-    template = _formats.Template(os.path.join(REPO_DIR, "formaty", "notatka.md"))
+    template = _formats.Template(os.path.join(_helpers.REPO_DIR, "formaty", "notatka.md"))
     template.load()
     template_text = template.for_prompt()
 

@@ -14,3 +14,6 @@
 | 34 | `general_coding_standards.md` w repozytorium i w `architecture/` jako ogólny standard zespołu; `AGENTS.md` tylko z zasadami projektu i odwołaniem do standardów; `architecture/standardy-programowania.md` zostaje bez zmian (treść wchłonięta przez nowy dokument) | zmiana albo usunięcie `standardy-programowania.md` bez decyzji użytkownika | zgoda (użytkownik) |
 | 34 | Plik danych wynikowych robota 02 (`dane/wyjscie/*.json`) z notatką jako konfiguracja - bez zmiany kodu ani configu, opisane w raporcie | dopisanie wzorca do `scan.ignore` (ustawienie zależne od robota) | tryb mieszany |
 | 34 | Testy ok. 1,4× pakietu: krok 34a (wspólny `tests/helpers.py`), cel „testy ≤ kod” orientacyjny | usuwanie testów | zgoda (użytkownik) |
+| 34a | Jeden moduł `tests/helpers.py` (zwykłe funkcje, import z aliasem `_helpers`) zamiast kopii pomocników i importów krzyżowych między plikami testów | `conftest.py` z fixture'ami (zasada: bez rozbudowanego `conftest.py`); kilka modułów pomocniczych | tryb mieszany |
+| 34a | Odczyt logu i wyników przyjmuje obiekt logu albo kontekst (`run_log`, `context`), a nie obiekt agenta | osobny pomocnik dla każdego agenta | tryb mieszany |
+| 34a | Szkielety UiPath i NICE zostają w docstringach klas (bez metod-zaślepek, logika bez zmian) | metody-zaślepki z podniesieniem celu do ok. 2170 | użytkownik („jedziemy dalej” bez zmiany) |

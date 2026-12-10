@@ -5,16 +5,7 @@ import os
 import pytest
 
 import decodagents.output as _output
-
-
-def write_file(
-    file_path: str,
-    file_text: str = "x",
-) -> None:
-    """Zapisuje mały plik tekstowy pod `file_path`, tworząc brakujące katalogi."""
-    os.makedirs(os.path.dirname(file_path), exist_ok=True)
-    with open(file_path, "w", encoding="utf-8") as written_file:
-        written_file.write(file_text)
+import tests.helpers as _helpers
 
 
 def read_file(
@@ -71,9 +62,9 @@ def test_prepare_adopts_empty_existing_directory(tmp_path):
 def test_prepare_again_clears_notes_but_keeps_marker_and_top_files(tmp_path):
     # Pierwsze przygotowanie i wyniki zapisane w katalogu notatek oraz na górze.
     output = make_prepared_output(tmp_path)
-    write_file(os.path.join(output.output_dir, "index.md"), "stary index")
-    write_file(os.path.join(output.notes_dir, "stary_plik.md"))
-    write_file(os.path.join(output.notes_dir, "pliki", "src", "a.py.md"))
+    _helpers.write_file(os.path.join(output.output_dir, "index.md"), "stary index")
+    _helpers.write_file(os.path.join(output.notes_dir, "stary_plik.md"))
+    _helpers.write_file(os.path.join(output.notes_dir, "pliki", "src", "a.py.md"))
 
     # Ponowne przygotowanie tego samego katalogu.
     output.prepare()
@@ -87,7 +78,7 @@ def test_prepare_refuses_foreign_directory_and_keeps_it(tmp_path):
     # Katalog `decodagents_notes` z cudzym plikiem, bez znacznika.
     project_root = os.path.join(str(tmp_path), "robot")
     foreign_file_path = os.path.join(project_root, "decodagents_notes", "wazne.txt")
-    write_file(foreign_file_path, "nie kasować")
+    _helpers.write_file(foreign_file_path, "nie kasować")
 
     # Obiekt do przygotowania katalogu wyników.
     output = _output.OutputDir(project_root)
@@ -106,8 +97,8 @@ def test_prepare_refuses_results_of_older_version_with_marker_on_top(tmp_path):
     # Katalog wyników w układzie starszej wersji: znacznik na górze i notatki bez własnego znacznika.
     project_root = os.path.join(str(tmp_path), "robot")
     old_output_dir = os.path.join(project_root, "decodagents_notes")
-    write_file(os.path.join(old_output_dir, ".decodagents_output"))
-    write_file(os.path.join(old_output_dir, "notatki", "src", "a.py.md"), "stara notatka")
+    _helpers.write_file(os.path.join(old_output_dir, ".decodagents_output"))
+    _helpers.write_file(os.path.join(old_output_dir, "notatki", "src", "a.py.md"), "stara notatka")
 
     # Obiekt do przygotowania katalogu wyników.
     output = _output.OutputDir(project_root)
@@ -124,7 +115,7 @@ def test_prepare_refuses_results_of_older_version_with_marker_on_top(tmp_path):
 def test_prepare_refuses_file_in_place_of_output_dir(tmp_path):
     # W miejscu katalogu wyników leży zwykły plik.
     project_root = os.path.join(str(tmp_path), "robot")
-    write_file(os.path.join(project_root, "decodagents_notes"))
+    _helpers.write_file(os.path.join(project_root, "decodagents_notes"))
 
     # Obiekt do przygotowania katalogu wyników.
     output = _output.OutputDir(project_root)
@@ -156,7 +147,7 @@ def test_prepare_refuses_missing_project_root_and_creates_nothing(tmp_path):
 def test_prepare_reports_clearing_failure(tmp_path, monkeypatch):
     # Katalog wyników z plikiem w katalogu notatek, którego system nie pozwoli usunąć.
     output = make_prepared_output(tmp_path)
-    write_file(os.path.join(output.notes_dir, "otwarty.md"))
+    _helpers.write_file(os.path.join(output.notes_dir, "otwarty.md"))
 
     # Funkcja zastępująca `os.remove`: zgłasza odmowę dostępu, jak przy pliku otwartym w innym programie.
     def refuse_removal(file_path):
@@ -218,7 +209,7 @@ def test_copy_starting_prompt_copies_template_unchanged(tmp_path):
     # Szablon z polskimi znakami i znacznikiem w klamrach, który ma zostać bez zmian.
     output = make_prepared_output(tmp_path)
     template_path = os.path.join(str(tmp_path), "formaty", "starting_prompt.md")
-    write_file(template_path, "# Zasady\nZacznij od `index.md` {nazwa_robota}\n")
+    _helpers.write_file(template_path, "# Zasady\nZacznij od `index.md` {nazwa_robota}\n")
 
     # Kopiowanie szablonu do katalogu wyników.
     copied_path = output.copy_starting_prompt(template_path)
@@ -233,7 +224,7 @@ def test_copy_starting_prompt_removes_dev_comments(tmp_path):
     output = make_prepared_output(tmp_path)
     template_path = os.path.join(str(tmp_path), "formaty", "starting_prompt.md")
     template_text = "<!-- dev: ZAKRES EDYCJI\nKto pisze: zespół.\n-->\n\n# Zasady\n<!-- dev: notka -->\nZacznij od `index.md`\n"
-    write_file(template_path, template_text)
+    _helpers.write_file(template_path, template_text)
 
     # Kopiowanie szablonu do katalogu wyników.
     copied_path = output.copy_starting_prompt(template_path)

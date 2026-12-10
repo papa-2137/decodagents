@@ -7,8 +7,7 @@ import pytest
 import decodagents.agents.examiner as _examiner
 import decodagents.formats as _formats
 import tests.fakes as _fakes
-from tests.unit.test_file_note import make_file_note
-from tests.unit.test_planner import REPO_DIR
+import tests.helpers as _helpers
 
 
 # Plik pomocniczy robota testowego ma cztery linie kodu; jego miejsca odpowiedzi muszą mieścić się w linii 1-4
@@ -18,20 +17,9 @@ HELPER_LINE_COUNT = 4
 
 # --- Pomocniki ---
 
-def make_questions_part(
-    places_lst: list[tuple[str, int]],
-) -> str:
-    """Zwraca część pytań w formie szablonu: po jednym pytaniu na miejsce (plik, linia) z linią `Gdzie w kodzie`."""
-    questions_text = "## Pytania\n"
-    for number, (place_path, place_line) in enumerate(places_lst, start=1):
-        questions_text += f"{number}. Pytanie {number}?\n   Gdzie w kodzie: `{place_path}`:{place_line}\n"
-
-    return questions_text
-
-
 def make_question_check() -> _examiner.QuestionCheck:
     """Tworzy `QuestionCheck` dla `src/helper.py` (4 linie) z szablonem części pytań z repozytorium."""
-    template = _formats.Template(os.path.join(REPO_DIR, "formaty", "pytania_kontrolne.md"))
+    template = _formats.Template(os.path.join(_helpers.REPO_DIR, "formaty", "pytania_kontrolne.md"))
     template.load()
     question_check = _examiner.QuestionCheck(template, HELPER_PATH, HELPER_LINE_COUNT)
 
@@ -44,7 +32,7 @@ def make_examiner(
 ) -> _examiner.Examiner:
     """Tworzy `Examiner` dla `src/helper.py` robota testowego; agent `examiner` ma w configu profil `small`, w którego miejsce wchodzi udawany model."""
     # Robot, kontekst i mapa projektu z pomocnika testów `FileNote`; model analityka nie jest tu używany
-    file_note = make_file_note(tmp_path, _fakes.FakeChatModel(responses_lst=[""]), HELPER_PATH)
+    file_note = _helpers.make_file_note(tmp_path, _fakes.FakeChatModel(responses_lst=[""]), HELPER_PATH)
     file_note.context.model_client.models_dic["small"] = _fakes.FakeChatModel(respond_function=respond_function)
     examiner = _examiner.Examiner(file_note.context, file_note.project_map, file_note.source_file)
 
@@ -71,7 +59,7 @@ def test_question_check_accepts_three_questions_with_places_inside_the_file(
     expected_fragment: str | None,
 ) -> None:
     """Kontrola przepuszcza dokładnie trzy pytania z miejscem w liniach badanego pliku i zgłasza resztę z opisem usterki."""
-    problems_lst = make_question_check().check(make_questions_part(places_lst))
+    problems_lst = make_question_check().check(_helpers.make_questions_part(places_lst))
 
     # Poprawne pytania bez usterek, błędne z jedną usterką o oczekiwanej treści
     if expected_fragment is None:
@@ -84,7 +72,7 @@ def test_question_check_accepts_three_questions_with_places_inside_the_file(
 def test_question_check_reports_question_without_place_line() -> None:
     """Pytanie bez linii `Gdzie w kodzie` daje usterkę z liczbą pytań i miejsc."""
     # Trzy pytania, tylko dwa miejsca odpowiedzi
-    questions_text = make_questions_part([(HELPER_PATH, 1), (HELPER_PATH, 2)]) + "3. Pytanie 3?\n"
+    questions_text = _helpers.make_questions_part([(HELPER_PATH, 1), (HELPER_PATH, 2)]) + "3. Pytanie 3?\n"
     problems_lst = make_question_check().check(questions_text)
 
     assert len(problems_lst) == 1
@@ -99,7 +87,7 @@ def test_run_sends_masked_numbered_code_without_notes_and_returns_questions(
     """Egzaminator dostaje kod pliku z numerami linii i zamaskowanym sekretem, bez notatek i wiedzy, a zwraca część pytań z modelu."""
     # Model zwraca poprawną część pytań i zapamiętuje obie wiadomości
     prompts_lst = []
-    questions_text = make_questions_part([(HELPER_PATH, 1), (HELPER_PATH, 3), (HELPER_PATH, 4)])
+    questions_text = _helpers.make_questions_part([(HELPER_PATH, 1), (HELPER_PATH, 3), (HELPER_PATH, 4)])
 
     def respond(messages: list) -> str:
         prompts_lst.append((messages[0].text, messages[1].text))
@@ -130,8 +118,8 @@ def test_run_asks_model_to_fix_place_outside_file_and_returns_corrected_question
 ) -> None:
     """Pytania z linią poza plikiem wracają do modelu jako usterka formy, a poprawiona odpowiedź jest wynikiem bez usterek na liście."""
     # Pierwsza odpowiedź ma linię 99, druga poprawną; model zapamiętuje, co dostał
-    bad_text = make_questions_part([(HELPER_PATH, 1), (HELPER_PATH, 2), (HELPER_PATH, 99)])
-    good_text = make_questions_part([(HELPER_PATH, 1), (HELPER_PATH, 2), (HELPER_PATH, 3)])
+    bad_text = _helpers.make_questions_part([(HELPER_PATH, 1), (HELPER_PATH, 2), (HELPER_PATH, 99)])
+    good_text = _helpers.make_questions_part([(HELPER_PATH, 1), (HELPER_PATH, 2), (HELPER_PATH, 3)])
     answers_lst = [bad_text, good_text]
     requests_lst = []
 
@@ -154,7 +142,7 @@ def test_run_returns_questions_with_remaining_problems_reported(
 ) -> None:
     """Gdy model do końca wskazuje inny plik, pytania są zwracane, a usterka trafia do `problems_lst` z prefiksem agenta i ścieżką pliku."""
     # Model za każdym razem wskazuje plik spoza badanego
-    wrong_text = make_questions_part([("main.py", 1), (HELPER_PATH, 2), (HELPER_PATH, 3)])
+    wrong_text = _helpers.make_questions_part([("main.py", 1), (HELPER_PATH, 2), (HELPER_PATH, 3)])
     examiner = make_examiner(tmp_path, lambda messages: wrong_text)
     result_text = examiner.run()
 

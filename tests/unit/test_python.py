@@ -6,29 +6,15 @@ import warnings
 import pytest
 
 import decodagents.technologies.python as _python
+import tests.helpers as _helpers
 
 
 # --- Pomocniki ---
 
-def write_project_file(
-    project_root: str,
-    relative_path: str,
-    file_text: str,
-) -> None:
-    """Zapisuje plik robota pod ścieżką względną z `/` (UTF-8, końce linii bez zmian), tworząc brakujące podkatalogi."""
-    # Pełna ścieżka pliku i brakujące podkatalogi.
-    file_path = os.path.join(project_root, *relative_path.split("/"))
-    os.makedirs(os.path.dirname(file_path), exist_ok=True)
-
-    # Zapis tekstu bez zamiany końców linii.
-    with open(file_path, "w", encoding="utf-8", newline="") as written_file:
-        written_file.write(file_text)
-
-
 def make_example_python() -> _python.Python:
     """Tworzy technologię dla projektu przykładowego `tests/przyklady/python/` z jego listą plików."""
     # Katalog projektu przykładowego i jego pliki (ścieżki względne z `/`).
-    repo_dir = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    repo_dir = _helpers.REPO_DIR
     example_root = os.path.join(repo_dir, "tests", "przyklady", "python")
     example_files_lst = ["main.py", "run.bat", "src/__init__.py", "src/pomocnik.py", "src/raport.py", "src/wspolne.py", "config.yml"]
 
@@ -91,7 +77,7 @@ def test_find_units_nested_class_async_function_and_inner_function(tmp_path) -> 
     # Plik z klasą zagnieżdżoną, funkcją asynchroniczną i funkcją wewnątrz funkcji.
     project_root = str(tmp_path)
     code_text = "class A:\n    class B:\n        def m(self):\n            pass\n\nasync def f():\n    def inner():\n        pass\n    return 1\n"
-    write_project_file(project_root, "a.py", code_text)
+    _helpers.write_project_file(project_root, "a.py", code_text)
 
     # Jednostki pliku.
     files_lst = ["a.py"]
@@ -106,7 +92,7 @@ def test_find_units_starts_at_def_line_not_at_decorator(tmp_path) -> None:
     """Zakres funkcji z dekoratorem zaczyna się w linii `def`, a nie w linii dekoratora."""
     # Funkcja z dekoratorem w linii 3.
     project_root = str(tmp_path)
-    write_project_file(project_root, "a.py", "import functools\n\n@functools.cache\ndef f():\n    return 1\n")
+    _helpers.write_project_file(project_root, "a.py", "import functools\n\n@functools.cache\ndef f():\n    return 1\n")
 
     # Jednostki pliku.
     files_lst = ["a.py"]
@@ -120,7 +106,7 @@ def test_find_units_silences_syntax_warning_of_windows_path(tmp_path) -> None:
     """Ścieżka Windows w zwykłym napisie (ostrzeżenie składni) nie przeszkadza w znalezieniu jednostek, także gdy ostrzeżenia są błędami."""
     # Plik z nieprawidłową sekwencją `\d` w zwykłym napisie.
     project_root = str(tmp_path)
-    write_project_file(project_root, "a.py", 'KATALOG = "C:\\dane\\wyjscie"\n\ndef zapisz():\n    return KATALOG\n')
+    _helpers.write_project_file(project_root, "a.py", 'KATALOG = "C:\\dane\\wyjscie"\n\ndef zapisz():\n    return KATALOG\n')
 
     # Jednostki pliku z ostrzeżeniami zamienionymi na błędy: bez wyciszenia w kodzie plik uznano by za błędny.
     files_lst = ["a.py"]
@@ -151,7 +137,7 @@ def test_find_units_of_broken_or_missing_file_gives_no_data(
     # Plik robota (poza przypadkiem braku pliku) i technologia dla niego.
     project_root = str(tmp_path)
     if file_text is not None:
-        write_project_file(project_root, relative_path, file_text)
+        _helpers.write_project_file(project_root, relative_path, file_text)
     files_lst = [relative_path]
     technology = _python.Python(project_root, files_lst)
 
@@ -179,9 +165,9 @@ def test_find_entrypoints_from_launch_scripts(tmp_path) -> None:
     # Skrypt w podkatalogu z trzema wywołaniami Pythona (końce linii Windows) i dwa pliki Pythona projektu.
     project_root = str(tmp_path)
     launcher_text = "@echo off\r\npython -u ..\\src\\narzedzie.py --dzien 1\r\npy -3.12 -m src.zadanie\r\npython C:\\inny\\obcy.py\r\n"
-    write_project_file(project_root, "skrypty/start.bat", launcher_text)
-    write_project_file(project_root, "src/narzedzie.py", "print(1)\n")
-    write_project_file(project_root, "src/zadanie.py", "print(2)\n")
+    _helpers.write_project_file(project_root, "skrypty/start.bat", launcher_text)
+    _helpers.write_project_file(project_root, "src/narzedzie.py", "print(1)\n")
+    _helpers.write_project_file(project_root, "src/zadanie.py", "print(2)\n")
     files_lst = ["skrypty/start.bat", "src/narzedzie.py", "src/zadanie.py"]
 
     # Punkty wejścia projektu.
@@ -216,7 +202,7 @@ def test_find_entrypoints_recognizes_only_module_level_main_check(
     """Punktem wejścia jest tylko blok `if __name__ == "__main__":` na poziomie modułu, z numerem jego linii."""
     # Plik robota z kodem z przypadku testowego.
     project_root = str(tmp_path)
-    write_project_file(project_root, "a.py", code_text)
+    _helpers.write_project_file(project_root, "a.py", code_text)
 
     # Punkty wejścia projektu.
     files_lst = ["a.py"]
@@ -231,7 +217,7 @@ def test_find_entrypoints_skips_broken_missing_and_unreadable_files(tmp_path) ->
     """Plik z błędem składni, brakujący plik Pythona i brakujący skrypt nie dają punktów wejścia ani wyjątku."""
     # Plik z błędem składni; brakujące są drugi plik Pythona i skrypt z listy plików.
     project_root = str(tmp_path)
-    write_project_file(project_root, "zly.py", 'if __name__ == "__main__":\n    def (:\n')
+    _helpers.write_project_file(project_root, "zly.py", 'if __name__ == "__main__":\n    def (:\n')
     files_lst = ["zly.py", "brak.py", "brak.bat"]
 
     # Punkty wejścia projektu.

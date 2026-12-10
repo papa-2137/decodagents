@@ -13,6 +13,7 @@ import decodagents.formats as _formats
 import decodagents.note_check as _note_check
 import decodagents.reports as _reports
 import decodagents.tools as _tools
+import tests.helpers as _helpers
 
 
 SAMPLE_TEMPLATE_TEXT = """# Szablon: notatka pliku
@@ -496,7 +497,7 @@ def test_check_headings_cut_section_and_fill_skip_dev_comments(tmp_path):
 
 def get_repo_formats_dir() -> str:
     """Zwraca ścieżkę katalogu `formaty/` z repozytorium, liczoną od katalogu testów."""
-    formats_dir = os.path.join(os.path.dirname(__file__), "..", "..", "formaty")
+    formats_dir = os.path.join(_helpers.REPO_DIR, "formaty")
 
     return formats_dir
 

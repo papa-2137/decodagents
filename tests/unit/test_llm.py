@@ -8,6 +8,7 @@ from langchain_core.messages import HumanMessage, SystemMessage
 import decodagents.llm as _llm
 import decodagents.progress as _progress
 import tests.fakes as _fakes
+import tests.helpers as _helpers
 
 
 # --- Pomocnicze ---
@@ -61,17 +62,6 @@ def make_model_client_with_fake(
     return model_client
 
 
-def make_fake_chat_model(
-    *replies: object,
-) -> _fakes.FakeChatModel:
-    """Tworzy udawany model, który zwraca podane odpowiedzi po kolei (napis albo para `(tekst, finish_reason)`)."""
-    # Odpowiedzi zebrane w listę i przekazane do modelu
-    responses_lst = list(replies)
-    fake_chat_model = _fakes.FakeChatModel(responses_lst=responses_lst)
-
-    return fake_chat_model
-
-
 def set_environment(
     monkeypatch,
 ) -> None:
@@ -117,17 +107,6 @@ def invoke_planner_expecting_error(
     error_message = str(raised_error.value)
 
     return error_message
-
-
-def read_log_lines(
-    model_client: _llm.ModelClient,
-) -> list:
-    """Zwraca linie pliku `run_log.txt` danego klienta modelu jako listę napisów bez końców linii."""
-    # Odczyt pliku logu klienta
-    with open(model_client.run_log.log_file_path, encoding="utf-8") as log_file:
-        log_lines_lst = log_file.read().splitlines()
-
-    return log_lines_lst
 
 
 # --- Klienci modeli ---
@@ -246,7 +225,7 @@ def test_invoke_returns_text_and_logs_call(
 ) -> None:
     """Poprawna odpowiedź wraca jako tekst, model dostaje wiadomości bez zmian, a log ma jedną linię z agentem, celem, próbą, tokenami i `finish_reason`."""
     # Udawany model z jedną poprawną odpowiedzią
-    fake_chat_model = make_fake_chat_model("# Notatka\nTreść.")
+    fake_chat_model = _helpers.make_fake_chat_model("# Notatka\nTreść.")
     model_client = make_model_client_with_fake(tmp_path, fake_chat_model)
 
     # Wywołanie modelu agenta planner
@@ -259,7 +238,7 @@ def test_invoke_returns_text_and_logs_call(
     assert sent_texts_lst == ["Jesteś analitykiem.", "Opisz plik."]
 
     # Jedna linia logu z nazwą agenta jako etapem i opisem wywołania
-    log_lines_lst = read_log_lines(model_client)
+    log_lines_lst = _helpers.read_log_lines(model_client.run_log)
     first_log_line = log_lines_lst[0]
     assert len(log_lines_lst) == 1
     assert "planner: raport.py: model - próba 1" in first_log_line
@@ -272,14 +251,14 @@ def test_invoke_retries_empty_response_once(
 ) -> None:
     """Pusta odpowiedź jest ponawiana raz, a druga, poprawna odpowiedź wraca jako wynik."""
     # Udawany model, który najpierw zwraca sam biały tekst, a potem poprawną odpowiedź
-    fake_chat_model = make_fake_chat_model("   ", "druga próba")
+    fake_chat_model = _helpers.make_fake_chat_model("   ", "druga próba")
     model_client = make_model_client_with_fake(tmp_path, fake_chat_model)
 
     # Wywołanie modelu agenta planner
     response_text = invoke_planner(model_client)
 
     # Wynik z drugiej próby i dwie linie logu
-    log_lines_lst = read_log_lines(model_client)
+    log_lines_lst = _helpers.read_log_lines(model_client.run_log)
     second_log_line = log_lines_lst[1]
     assert response_text == "druga próba"
     assert fake_chat_model.calls_count == 2
@@ -291,14 +270,14 @@ def test_invoke_reports_two_empty_responses(
 ) -> None:
     """Dwie puste odpowiedzi z rzędu kończą się błędem po dwóch wywołaniach modelu."""
     # Udawany model, który zawsze zwraca pustą odpowiedź
-    fake_chat_model = make_fake_chat_model("")
+    fake_chat_model = _helpers.make_fake_chat_model("")
     model_client = make_model_client_with_fake(tmp_path, fake_chat_model)
 
     # Wywołanie, które musi się nie udać
     error_message = invoke_planner_expecting_error(model_client)
 
     # Błąd mówi o pustej odpowiedzi, model był wołany dwa razy, a log ma dwie linie
-    log_lines_lst = read_log_lines(model_client)
+    log_lines_lst = _helpers.read_log_lines(model_client.run_log)
     assert "pustą odpowiedź" in error_message
     assert fake_chat_model.calls_count == 2
     assert len(log_lines_lst) == 2
@@ -312,14 +291,14 @@ def test_invoke_reports_truncated_response_with_tail(
     """Odpowiedź ucięta na limicie kończy się błędem bez ponowienia, z końcówką tekstu i podpowiedzią o `max_tokens`."""
     # Udawany model, który zwraca odpowiedź ucięta z podanym powodem zakończenia
     truncated_reply = ("początek ... KONIEC_UCIETY", finish_reason)
-    fake_chat_model = make_fake_chat_model(truncated_reply)
+    fake_chat_model = _helpers.make_fake_chat_model(truncated_reply)
     model_client = make_model_client_with_fake(tmp_path, fake_chat_model)
 
     # Wywołanie, które musi się nie udać
     error_message = invoke_planner_expecting_error(model_client)
 
     # Model wołany raz; błąd ma końcówkę odpowiedzi i podpowiedź, a log powód zakończenia
-    log_lines_lst = read_log_lines(model_client)
+    log_lines_lst = _helpers.read_log_lines(model_client.run_log)
     first_log_line = log_lines_lst[0]
     assert fake_chat_model.calls_count == 1
     assert "KONIEC_UCIETY" in error_message
@@ -347,7 +326,7 @@ def test_invoke_turns_library_error_into_llm_error(
     error_message = invoke_planner_expecting_error(model_client)
 
     # Błąd i log zawierają typ wyjątku i jego treść
-    log_lines_lst = read_log_lines(model_client)
+    log_lines_lst = _helpers.read_log_lines(model_client.run_log)
     first_log_line = log_lines_lst[0]
     assert "ConnectionError" in error_message
     assert "odmowa połączenia" in error_message
@@ -361,7 +340,7 @@ def test_invoke_adds_every_response_to_usage_sums(
 ) -> None:
     """Każda odpowiedź modelu, także pusta przed ponowieniem, jest doliczana do sum zużycia przebiegu."""
     # Udawany model, który najpierw zwraca pustą odpowiedź, a potem odpowiedź o 400 znakach, czyli 100 tokenach wyjścia
-    fake_chat_model = make_fake_chat_model("", "x" * 400)
+    fake_chat_model = _helpers.make_fake_chat_model("", "x" * 400)
     model_client = make_model_client_with_fake(tmp_path, fake_chat_model)
 
     # Wywołanie modelu agenta planner

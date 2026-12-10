@@ -25,7 +25,7 @@ Kod (klasy, metody, atrybuty, moduły) po angielsku. Dane, szablony, prompty, wy
 | `formaty/` | szablony Markdown wszystkich plików pisanych przez model i kod + `starting_prompt.md` |
 | `prompts/<agent>/` | `system.md` + `user.md`; `prompts/zasady_formy.md`, `prompts/poprawa_formy.md` |
 | `wiedza/` | baza wiedzy zespołu w dowolnej formie: `index.md`, `frameworki/`, `systemy/`, `technologie/` (ścieżka w configu) |
-| `tests/` | `fakes.py`, `probe_llm.py`, `unit/test_<moduł>.py`, `przyklady/` |
+| `tests/` | `fakes.py`, `helpers.py` (wspólne pomocniki testów), `probe_llm.py`, `logic_lines.py`, `unit/test_<moduł>.py`, `przyklady/` |
 | `dev_log/` | `plan.md`, `plan_kroki.md`, `raport_wykonania.md`, `raport_wykonania_decyzje.md` (tabela decyzji), `raport_wykonania_fazy_<litera>.md` i `raport_wykonania_decyzje_fazy_<litera>.md` (archiwa zamkniętych faz), `wiadomosc_startowa.md`, `v1/` (archiwum) |
 | `<robot>/decodagents_notes/` | wyniki uruchomienia |
 
@@ -85,7 +85,7 @@ Jeden `config.yaml`. Config trzyma wyłącznie *nazwy* zmiennych środowiskowych
 Ogólne zasady testów: `general_coding_standards.md`, sekcja 12. Dla decodagents:
 
 1. Model udaje `tests/fakes.py` (`FakeChatModel`); prawdziwy model tylko w `python -m tests.probe_llm` i ręcznych przebiegach na robotach testowych (`..\..\tests\`).
-2. Pliki testów agentów: `tests/unit/test_<nazwa_pliku_agenta>.py`. Projekty przykładowe w `tests/przyklady/<technologia>/` (test kontraktu technologii), notatka wzorcowa w `tests/przyklady/notatki/`.
+2. Wspólne pomocniki testów (ścieżki repozytorium, zapis plików, odczyt logu i wyników, przechwycenie ekranu, udawany model i jego odpowiedzi, kontekst przebiegu, robot testowy agentów) są w `tests/helpers.py`, importowanym jako `import tests.helpers as _helpers`. Pliki testów nie importują niczego z innych plików testów. Pliki testów agentów: `tests/unit/test_<nazwa_pliku_agenta>.py`. Projekty przykładowe w `tests/przyklady/<technologia>/` (test kontraktu technologii), notatka wzorcowa w `tests/przyklady/notatki/`.
 3. Po kamieniach milowych raport podaje liczbę linii pakietu i testów (cel orientacyjny: testy nie większe niż kod).
 
 ## Rozmiar kodu

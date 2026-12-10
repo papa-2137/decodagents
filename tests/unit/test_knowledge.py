@@ -7,24 +7,7 @@ import pytest
 
 import decodagents.config as _config
 import decodagents.knowledge as _knowledge
-
-
-REPO_CONFIG = os.path.join(os.path.dirname(__file__), "..", "..", "config.yaml")
-
-
-def write_knowledge_file(
-    knowledge_dir: str,
-    relative_path: str,
-    file_text: str = "",
-) -> None:
-    """Zapisuje plik wiedzy pod ścieżką względną w `knowledge_dir` (UTF-8), tworząc brakujące podkatalogi."""
-    # Pełna ścieżka pliku i brakujące podkatalogi.
-    file_path = os.path.join(knowledge_dir, relative_path)
-    os.makedirs(os.path.dirname(file_path), exist_ok=True)
-
-    # Zapis tekstu w UTF-8.
-    with open(file_path, "w", encoding="utf-8") as written_file:
-        written_file.write(file_text)
+import tests.helpers as _helpers
 
 
 def make_knowledge_base(
@@ -43,7 +26,7 @@ def make_knowledge_base(
 
     # Zapis wszystkich plików w katalogu wiedzy.
     for relative_path, file_text in files_dic.items():
-        write_knowledge_file(knowledge_dir, relative_path, file_text)
+        _helpers.write_project_file(knowledge_dir, relative_path, file_text)
 
     # Baza wiedzy dla utworzonego katalogu.
     knowledge = _knowledge.KnowledgeBase(knowledge_dir)
@@ -105,7 +88,7 @@ def test_read_index_returns_index_text(tmp_path):
 def test_read_index_of_blank_file_is_empty_text(tmp_path, blank_text):
     # Baza wiedzy, w której `index.md` nie ma treści.
     knowledge = make_knowledge_base(tmp_path)
-    write_knowledge_file(knowledge.knowledge_dir, "index.md", blank_text)
+    _helpers.write_project_file(knowledge.knowledge_dir, "index.md", blank_text)
 
     # Odczyt wiedzy ogólnej.
     index_text = knowledge.read_index()
@@ -117,7 +100,7 @@ def test_read_index_of_blank_file_is_empty_text(tmp_path, blank_text):
 def test_read_index_without_index_file_raises(tmp_path):
     # Katalog wiedzy z plikiem, ale bez `index.md`.
     knowledge_dir = os.path.join(str(tmp_path), "wiedza")
-    write_knowledge_file(knowledge_dir, "frameworki/roboforge.md", "x")
+    _helpers.write_project_file(knowledge_dir, "frameworki/roboforge.md", "x")
     knowledge = _knowledge.KnowledgeBase(knowledge_dir)
 
     # Odczyt wiedzy ogólnej kończy się błędem z nazwą brakującego pliku.
@@ -130,9 +113,9 @@ def test_read_index_without_index_file_raises(tmp_path):
 def test_list_file_paths_returns_sorted_relative_paths_without_top_index(tmp_path):
     # Baza wiedzy z dodatkowymi plikami: plik na górze, plik innego rodzaju i `index.md` w podkatalogu.
     knowledge = make_knowledge_base(tmp_path)
-    write_knowledge_file(knowledge.knowledge_dir, "ogolne.md", "x")
-    write_knowledge_file(knowledge.knowledge_dir, "notatki.txt", "x")
-    write_knowledge_file(knowledge.knowledge_dir, "frameworki/index.md", "x")
+    _helpers.write_project_file(knowledge.knowledge_dir, "ogolne.md", "x")
+    _helpers.write_project_file(knowledge.knowledge_dir, "notatki.txt", "x")
+    _helpers.write_project_file(knowledge.knowledge_dir, "frameworki/index.md", "x")
 
     # Odczyt listy plików.
     file_paths_lst = knowledge.list_file_paths()
@@ -152,7 +135,7 @@ def test_list_file_paths_returns_sorted_relative_paths_without_top_index(tmp_pat
 def test_list_file_paths_of_directory_with_only_index_is_empty(tmp_path):
     # Katalog wiedzy z samym `index.md`.
     knowledge_dir = os.path.join(str(tmp_path), "wiedza")
-    write_knowledge_file(knowledge_dir, "index.md", "# Wiedza\n")
+    _helpers.write_project_file(knowledge_dir, "index.md", "# Wiedza\n")
     knowledge = _knowledge.KnowledgeBase(knowledge_dir)
 
     # Odczyt listy plików.
@@ -184,7 +167,7 @@ def test_read_file_returns_file_text(tmp_path):
 def test_read_file_of_blank_file_is_empty_text(tmp_path, blank_text):
     # Baza wiedzy, w której opis systemu nie ma treści.
     knowledge = make_knowledge_base(tmp_path)
-    write_knowledge_file(knowledge.knowledge_dir, "systemy/omni.md", blank_text)
+    _helpers.write_project_file(knowledge.knowledge_dir, "systemy/omni.md", blank_text)
 
     # Odczyt pustego pliku.
     omni_text = knowledge.read_file("systemy/omni.md")
@@ -217,7 +200,7 @@ def test_read_file_decodes_bom_and_polish_characters_and_line_endings(tmp_path):
 def test_read_file_refuses_path_outside_knowledge_dir(tmp_path, outside_relative_path):
     # Baza wiedzy i plik leżący obok jej katalogu, do którego ścieżka próbuje wyjść.
     knowledge = make_knowledge_base(tmp_path)
-    write_knowledge_file(str(tmp_path), "tajne.md", "sekret")
+    _helpers.write_project_file(str(tmp_path), "tajne.md", "sekret")
 
     # Odczyt ścieżki wychodzącej poza katalog wiedzy kończy się błędem.
     with pytest.raises(_knowledge.KnowledgeError, match="poza katalog wiedzy"):
@@ -227,7 +210,7 @@ def test_read_file_refuses_path_outside_knowledge_dir(tmp_path, outside_relative
 def test_read_file_refuses_absolute_path(tmp_path):
     # Baza wiedzy i plik poza jej katalogiem, wskazany ścieżką bezwzględną.
     knowledge = make_knowledge_base(tmp_path)
-    write_knowledge_file(str(tmp_path), "tajne.md", "sekret")
+    _helpers.write_project_file(str(tmp_path), "tajne.md", "sekret")
     outside_file_path = os.path.join(str(tmp_path), "tajne.md")
 
     # Odczyt ścieżką bezwzględną kończy się błędem.
@@ -248,7 +231,7 @@ def test_read_file_of_missing_file_raises(tmp_path):
 
 def test_repo_knowledge_dir_is_valid():
     # Baza wiedzy dla katalogu wskazanego w prawdziwym config.yaml z repozytorium.
-    config = _config.Config(REPO_CONFIG)
+    config = _config.Config(_helpers.REPO_CONFIG)
     config.run()
     knowledge = _knowledge.KnowledgeBase(config.knowledge_dir)
 
@@ -265,7 +248,7 @@ def test_repo_knowledge_dir_is_valid():
 
 def test_repo_index_lists_exactly_the_knowledge_files():
     # Baza wiedzy dla katalogu z repozytorium, jej lista plików i ścieżki wymienione w indeksie w odwrotnych apostrofach.
-    config = _config.Config(REPO_CONFIG)
+    config = _config.Config(_helpers.REPO_CONFIG)
     config.run()
     knowledge = _knowledge.KnowledgeBase(config.knowledge_dir)
     index_text = knowledge.read_index()

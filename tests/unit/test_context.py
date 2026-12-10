@@ -12,9 +12,7 @@ import decodagents.llm as _llm
 import decodagents.output as _output
 import decodagents.progress as _progress
 import decodagents.prompts as _prompts
-
-
-REPO_CONFIG = os.path.join(os.path.dirname(__file__), "..", "..", "config.yaml")
+import tests.helpers as _helpers
 
 
 # --- Pomocniki ---
@@ -24,7 +22,7 @@ def make_context(
 ) -> _context.RunContext:
     """Tworzy `RunContext` z configiem repozytorium, logiem bez ekranu i katalogiem wyników w `tmp_path` (bez wywołania `run()`)."""
     # Config repozytorium, katalog wyników robota w katalogu tymczasowym i log, który nie pisze na ekran.
-    config = _config.Config(REPO_CONFIG)
+    config = _config.Config(_helpers.REPO_CONFIG)
     config.run()
     output = _output.OutputDir(str(tmp_path))
     run_log = _progress.RunLog(output.output_dir, show_on_screen=False)

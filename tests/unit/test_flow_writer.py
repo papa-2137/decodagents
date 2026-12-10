@@ -7,7 +7,7 @@ import decodagents.agents.flow_writer as _flow_writer
 import decodagents.model as _model
 import decodagents.technologies.base as _base
 import tests.fakes as _fakes
-from tests.unit.test_graph import make_flow_text, make_graph_context, read_log_text
+import tests.helpers as _helpers
 
 
 # Plan robota z frameworkiem (jego plik wiedzy jest w repozytorium i ma treść) i plan robota bez frameworka
@@ -46,7 +46,7 @@ def make_flow_writer(
     # Pusty katalog robota; agent `flow_writer` ma w configu profil `medium`
     project_root = os.path.join(str(tmp_path), "robot")
     os.makedirs(project_root)
-    flow_context = make_graph_context(project_root, _fakes.FakeChatModel(respond_function=respond_function))
+    flow_context = _helpers.make_graph_context(project_root, _fakes.FakeChatModel(respond_function=respond_function))
 
     # Mapa robota z kolejnością czytania i jednym punktem wejścia
     entrypoint = _base.EntryPoint("main.py", "blok __main__ (linia 3)")
@@ -69,7 +69,7 @@ def make_recording_respond_function(
     """Tworzy funkcję odpowiedzi udawanego modelu: zapisuje prompt użytkownika w `prompts_lst` i zwraca poprawny przebieg dla jego szablonu."""
     def respond(messages: list) -> str:
         prompts_lst.append(messages[1].text)
-        return make_flow_text(messages[1].text)
+        return _helpers.make_flow_text(messages[1].text)
 
     return respond
 
@@ -79,9 +79,7 @@ def read_flow(
     flow_name: str,
 ) -> str:
     """Zwraca treść pliku `notatki/<flow_name>.md` z katalogu wyników `flow_writer`."""
-    flow_path = os.path.join(flow_writer.context.output.output_dir, "notatki", f"{flow_name}.md")
-    with open(flow_path, encoding="utf-8") as flow_file:
-        flow_text = flow_file.read()
+    flow_text = _helpers.read_output_text(flow_writer.context, f"notatki/{flow_name}.md")
 
     return flow_text
 
@@ -192,7 +190,7 @@ def test_run_writes_nothing_when_no_note_has_text(
     assert not flow_exists(flow_writer, "przebieg_frameworku")
     assert not flow_exists(flow_writer, "przebieg_transakcji")
     assert flow_writer.problems_lst == []
-    assert "flow_writer: brak notatek - przebiegi nie są pisane" in read_log_text(flow_writer.context)
+    assert "flow_writer: brak notatek - przebiegi nie są pisane" in _helpers.read_log_text(flow_writer.context.run_log)
 
 
 # --- Błędy ---
@@ -205,7 +203,7 @@ def test_run_continues_with_second_flow_when_first_fails(
     def respond(messages: list) -> str:
         if "Opisz przebieg frameworka" in messages[1].text:
             raise RuntimeError("awaria sieci")
-        return make_flow_text(messages[1].text)
+        return _helpers.make_flow_text(messages[1].text)
 
     notes_lst = [_model.NoteResult("a.py", note_text=make_note_text("Cel A."))]
     flow_writer = make_flow_writer(tmp_path, respond, FRAMEWORK_PLAN, notes_lst, ["a.py"])
@@ -217,7 +215,7 @@ def test_run_continues_with_second_flow_when_first_fails(
     assert len(flow_writer.problems_lst) == 1
     assert flow_writer.problems_lst[0].startswith("[flow_writer] przebieg_frameworku: ")
     assert "awaria sieci" in flow_writer.problems_lst[0]
-    assert "awaria sieci" in read_log_text(flow_writer.context)
+    assert "awaria sieci" in _helpers.read_log_text(flow_writer.context.run_log)
 
 
 def test_run_saves_flow_with_form_problems_left_after_fixes(

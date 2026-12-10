@@ -8,6 +8,7 @@ import decodagents.config as _config
 import decodagents.llm as _llm
 import tests.fakes as _fakes
 import tests.probe_llm as _probe
+import tests.helpers as _helpers
 
 
 # --- Pomocnicze ---
@@ -15,7 +16,7 @@ import tests.probe_llm as _probe
 def make_probe() -> _probe.LlmProbe:
     """Tworzy `LlmProbe` na configu repozytorium i pierwszym profilu z tego configu."""
     # Config repozytorium i nazwa jego pierwszego profilu (nazwy profili może zmienić użytkownik)
-    repo_config_path = os.path.join(os.path.dirname(__file__), "..", "..", "config.yaml")
+    repo_config_path = _helpers.REPO_CONFIG
     config = _config.Config(repo_config_path)
     config.run()
     profile_names_lst = list(config.llm_profiles_dic)
@@ -224,7 +225,7 @@ def test_unknown_profile_is_reported_in_one_line(
     """Nieznany profil kończy diagnostykę kodem 1 i jedną linią na ekranie błędów, bez wyników sprawdzeń."""
     # Diagnostyka profilu, którego nie ma w configu, i podsłuch ekranu
     screen_lines_lst, error_lines_lst = capture_printed_lines(monkeypatch)
-    repo_config_path = os.path.join(os.path.dirname(__file__), "..", "..", "config.yaml")
+    repo_config_path = _helpers.REPO_CONFIG
     llm_probe = _probe.LlmProbe("nie_ma_takiego", repo_config_path)
     exit_code = llm_probe.run()
 
@@ -240,7 +241,7 @@ def test_unknown_profile_is_reported_in_one_line(
 def test_script_reports_unknown_profile_in_one_line() -> None:
     """`python -m tests.probe_llm --profile <nieznany>` kończy się kodem 1 i jedną linią błędu bez tracebacku."""
     # Katalog główny repozytorium, z którego uruchamia się moduły przez `-m`, i środowisko z wyjściem w UTF-8
-    repo_dir = os.path.join(os.path.dirname(__file__), "..", "..")
+    repo_dir = _helpers.REPO_DIR
     child_environment = dict(os.environ, PYTHONIOENCODING="utf-8")
 
     # Polecenie: ten sam interpreter, moduł diagnostyki i nieistniejący profil

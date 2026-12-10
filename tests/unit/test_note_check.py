@@ -7,9 +7,8 @@ import pytest
 import decodagents.formats as _formats
 import decodagents.note_check as _note_check
 import decodagents.technologies.base as _base
+import tests.helpers as _helpers
 
-
-REPO_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 # Jednostki i długość `raport.py` robota 02 (notatka wzorcowa z `tests/przyklady/notatki`)
 EXAMPLE_UNITS_LST = [_base.Unit("main", 13, 71)]
@@ -24,7 +23,7 @@ def make_check(
 ) -> _note_check.LineReferenceCheck:
     """Tworzy kontrolę z szablonem notatki z repozytorium, jednostkami `units_lst` i liczbą linii pliku `total_lines`."""
     # Szablon notatki z katalogu formatów repozytorium
-    template = _formats.Template(os.path.join(REPO_DIR, "formaty", "notatka.md"))
+    template = _formats.Template(os.path.join(_helpers.REPO_DIR, "formaty", "notatka.md"))
     template.load()
     line_check = _note_check.LineReferenceCheck(template, units_lst, total_lines)
 
@@ -34,7 +33,7 @@ def make_check(
 def read_example_note() -> str:
     """Zwraca notatkę wzorcową `raport.py`."""
     # Treść pliku notatki z przykładów testowych
-    with open(os.path.join(REPO_DIR, "tests", "przyklady", "notatki", "raport.py.md"), encoding="utf-8") as note_file:
+    with open(os.path.join(_helpers.REPO_DIR, "tests", "przyklady", "notatki", "raport.py.md"), encoding="utf-8") as note_file:
         note_text = note_file.read()
 
     return note_text

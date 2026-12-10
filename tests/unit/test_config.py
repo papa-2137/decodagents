@@ -7,9 +7,7 @@ import yaml
 
 import decodagents.config as _config
 import decodagents.tools as _tools
-
-
-REPO_CONFIG = os.path.join(os.path.dirname(__file__), "..", "..", "config.yaml")
+import tests.helpers as _helpers
 
 
 def make_valid_config_content() -> dict:
@@ -213,7 +211,7 @@ def test_wrong_value_raises_readable_error(tmp_path, break_config, expected_mess
 
 def test_repo_config_is_valid():
     # Wczytanie prawdziwego config.yaml z repozytorium.
-    config = _config.Config(REPO_CONFIG)
+    config = _config.Config(_helpers.REPO_CONFIG)
     config.run()
 
     # Zebranie nazw profili przypisanych agentom i nazw profili zapisanych w configu.
@@ -241,7 +239,7 @@ def test_repo_config_is_valid():
 )
 def test_repo_secret_patterns_mask_values(source_text, expected_masked_text):
     # Wczytanie wzorców sekretów z prawdziwego config.yaml.
-    config = _config.Config(REPO_CONFIG)
+    config = _config.Config(_helpers.REPO_CONFIG)
     config.run()
 
     # Zamaskowanie tekstu wzorcami z configu.

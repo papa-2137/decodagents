@@ -6,22 +6,10 @@ import pytest
 from langchain_core.messages import HumanMessage, SystemMessage
 
 import decodagents.prompts as _prompts
+import tests.helpers as _helpers
 
 
-REPO_PROMPTS_DIR = os.path.join(os.path.dirname(__file__), "..", "..", "prompts")
-
-
-def write_file(
-    file_path: str,
-    file_text: str,
-) -> None:
-    """Zapisuje plik tekstowy pod `file_path` jako UTF-8, tworząc brakujące katalogi."""
-    # Utworzenie katalogu pliku, jeśli jeszcze go nie ma.
-    os.makedirs(os.path.dirname(file_path), exist_ok=True)
-
-    # Zapis tekstu pliku.
-    with open(file_path, "w", encoding="utf-8") as written_file:
-        written_file.write(file_text)
+REPO_PROMPTS_DIR = os.path.join(_helpers.REPO_DIR, "prompts")
 
 
 def make_prompt_builder(
@@ -32,9 +20,9 @@ def make_prompt_builder(
     """Tworzy w `tmp_path` prompty agenta `analyst` i wspólne zasady formy, a zwraca `PromptBuilder` z podaną wiedzą ogólną."""
     # Pliki promptów w katalogu tymczasowym: agent `analyst` i wspólne zasady formy.
     prompts_dir = os.path.join(str(tmp_path), "prompts")
-    write_file(os.path.join(prompts_dir, "analyst", "system.md"), "Jesteś analitykiem.\n")
-    write_file(os.path.join(prompts_dir, "analyst", "user.md"), user_template_text)
-    write_file(os.path.join(prompts_dir, "zasady_formy.md"), "Pusta sekcja to Brak.\n")
+    _helpers.write_file(os.path.join(prompts_dir, "analyst", "system.md"), "Jesteś analitykiem.\n")
+    _helpers.write_file(os.path.join(prompts_dir, "analyst", "user.md"), user_template_text)
+    _helpers.write_file(os.path.join(prompts_dir, "zasady_formy.md"), "Pusta sekcja to Brak.\n")
 
     # Budowniczy promptów czytający te pliki.
     prompt_builder = _prompts.PromptBuilder(prompts_dir, knowledge_index_text)
@@ -165,7 +153,7 @@ def test_build_fix_message_lists_problems(tmp_path):
     # Katalog promptów z własnym, krótkim szablonem prośby o poprawę.
     prompts_dir = os.path.join(str(tmp_path), "prompts")
     fix_template_text = "Problemy:\n{% for problem in problemy -%}\n- {{ problem }}\n{% endfor %}Popraw.\n"
-    write_file(os.path.join(prompts_dir, "poprawa_formy.md"), fix_template_text)
+    _helpers.write_file(os.path.join(prompts_dir, "poprawa_formy.md"), fix_template_text)
 
     # Złożenie prośby z dwoma problemami.
     prompt_builder = _prompts.PromptBuilder(prompts_dir, "")

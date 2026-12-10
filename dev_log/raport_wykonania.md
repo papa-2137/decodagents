@@ -13,7 +13,7 @@
 | D - Skan i graf (15-18) | ✅ (archiwum) |
 | E - Notatki (19-26) | ✅ (archiwum) |
 | F - Przebiegi, pytania i index (27-31) | ✅ (archiwum) |
-| G - Rozszerzalność i porządek (32-34) | 🟡 (kroki 32-34 ✅, 34a do zrobienia) |
+| G - Rozszerzalność i porządek (32-34) | 🟡 (kroki 32-34a ✅, zamknięcie fazy po potwierdzeniu) |
 | H - Wdrożenie i zamknięcie (35-37) | ⬜ |
 
 Kamienie milowe: M1 szkielet (krok 6) ✅ · M2 model, szablony, prompty (11) ✅ · M3 formaty i wiedza (14) ✅ · M4 skan w grafie (18) ✅ · M5 notatki (26) ✅ · M6 komplet wyników i porównanie z v1 (31) ✅ · M7 rozszerzalność i rozmiar kodu (34) ⬜ · M8 wdrożenie, dokumentacja, zamknięcie (37) ⬜
@@ -76,6 +76,16 @@ Wpisy faz otwartych dopisujemy poniżej.
 - **Testy:** 448 passed, 2 skipped; nowe: `Punkty wejścia` w indeksie, podsumowanie z jednym plikiem bez notatki (oba sprawdzone mutacją).
 - **Test użytkownika:** przebiegi 01k, 02, 03 - wyniki poprawne (sprawdzone przez inżyniera na prośbę użytkownika).
 - Propozycja commita: „Krok 34: punkty wejścia w indeksie, linia podsumowania notatek, przebieg kontrolny, standardy kodowania i instrukcje dla autorów technologii”.
+
+### Krok 34a. Wspólne pomocniki testów - ✅
+- **Co zrobione:** nowy `tests/helpers.py` (importowany jako `_helpers`): `REPO_DIR`, `REPO_CONFIG`, `write_file`, `write_project_file`, `make_project_with_files`, `read_output_text`, `read_log_text`, `read_log_lines`, `capture_printed_lines` (pary linia-strumień), `make_fake_chat_model`, `PLAIN_NOTE_TEXT`, `make_plan_text`, `make_questions_part`, `make_questions_text`, `make_flow_text`, `make_respond_function`, `make_graph_context`, robot testowy agentów (`MAIN_TEXT`, `HELPER_TEXT`, `AGENT_ROBOT_FILES_DIC`, `make_plan`, `find_source_file`, `make_file_note`). Usunięte kopie z 20 plików testów: 4× zapis pliku, 2× zapis pliku robota, 3× odczyt logu po liniach, 6× odczyt logu jako tekst, 5× odczyt pliku wyników, 2× udawany model z listy, 2× przechwycenie ekranu, 8× stała ścieżki configu i repozytorium (plus 9 ścieżek liczonych ręcznie w testach). `make_file_note` i `make_planner` budują kontekst przez `make_graph_context` (bez powtórzonego tworzenia configu, logu i kontekstu); atrapa modelu w `test_run.py` używa `make_respond_function` zamiast własnej kopii tej samej logiki.
+- **Importy krzyżowe między plikami testów:** z 12 do 0 (wcześniej m.in. `test_graph` z `test_planner` i `test_file_note`, `test_index_writer` z `test_examiner` i `test_graph`).
+- **Zostawione lokalnie (inny kształt, nie kopia):** przechwycenie ekranu w `test_probe_llm.py` (dwie listy: ekran i ekran błędów), odczyt logu z katalogu robota w `test_run.py`, `copy_example_project` w `test_graph.py`.
+- **Rozmiar testów:** 8468 → 8268 linii (−200), logika testów 4468 → 4361 (−107); testy ok. 1,36× pakietu (6068). Mniej, niż szacowałem przed krokiem (−250 do −400): największe pliki testów (`test_formats.py`, `test_file_note.py`) to głównie przypadki i teksty szablonów, a nie powielone pomocniki. Cel „testy ≤ kod” zostaje orientacyjny (decyzja z kroku 34).
+- **Logika pakietu:** bez zmian (2149).
+- **Testy:** 448 passed, 2 skipped (te same testy, żadne sprawdzenie nie zostało usunięte); mutacja w `make_respond_function` (recenzent zwraca uwagi) wywala testy grafu i przebiegu, po przywróceniu przechodzą.
+- **Test użytkownika:** `python -m pytest tests/unit` - do potwierdzenia.
+- Propozycja commita: „Krok 34a: wspólne pomocniki testów (tests/helpers.py)”.
 
 ---
 

@@ -9,27 +9,10 @@ import decodagents.config as _config
 import decodagents.scanner as _scanner
 import decodagents.technologies.base as _base
 import decodagents.tools as _tools
-
-
-REPO_CONFIG = os.path.join(os.path.dirname(__file__), "..", "..", "config.yaml")
+import tests.helpers as _helpers
 
 
 # --- Pomocniki ---
-
-def write_project_file(
-    project_root: str,
-    relative_path: str,
-    file_text: str,
-) -> None:
-    """Zapisuje plik robota pod ścieżką względną z `/` (UTF-8), tworząc brakujące podkatalogi."""
-    # Pełna ścieżka pliku i brakujące podkatalogi.
-    file_path = os.path.join(project_root, *relative_path.split("/"))
-    os.makedirs(os.path.dirname(file_path), exist_ok=True)
-
-    # Zapis tekstu bez zamiany końców linii.
-    with open(file_path, "w", encoding="utf-8", newline="") as written_file:
-        written_file.write(file_text)
-
 
 def make_config() -> types.SimpleNamespace:
     """Tworzy config z samymi ustawieniami skanera i technologią Python, o małym, własnym zestawie wzorców."""
@@ -70,9 +53,9 @@ def make_scanner(
 def test_scan_example_project_with_repo_config() -> None:
     """Projekt przykładowy dostaje role z `config.yaml`, jednostki, puste pliki i punkty wejścia."""
     # Skanowanie projektu przykładowego z prawdziwym configiem repozytorium.
-    config = _config.Config(REPO_CONFIG)
+    config = _config.Config(_helpers.REPO_CONFIG)
     config.run()
-    repo_dir = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    repo_dir = _helpers.REPO_DIR
     example_root = os.path.join(repo_dir, "tests", "przyklady", "python")
     output_dir = os.path.join(example_root, "decodagents_notes")
     project_map = _scanner.ProjectScanner(config, example_root, output_dir).run()
@@ -113,9 +96,9 @@ def test_run_twice_gives_equal_maps(
     """Drugie wywołanie `run()` tego samego skanera daje taką samą mapę, bez dublowania wyników."""
     # Robot z kodem, sekretem i pustym plikiem; dwa przebiegi tego samego skanera.
     project_root = str(tmp_path)
-    write_project_file(project_root, "main.py", "print(1)\n")
-    write_project_file(project_root, ".env", "A=1\n")
-    write_project_file(project_root, "pusty.py", "")
+    _helpers.write_project_file(project_root, "main.py", "print(1)\n")
+    _helpers.write_project_file(project_root, ".env", "A=1\n")
+    _helpers.write_project_file(project_root, "pusty.py", "")
     scanner = make_scanner(project_root)
     first_map = scanner.run()
     second_map = scanner.run()
@@ -133,13 +116,13 @@ def test_ignored_files_virtual_environments_and_output_dir_are_skipped(
     """Pliki i katalogi z `scan.ignore`, środowisko wirtualne o dowolnej nazwie i katalog wyników nie trafiają do mapy."""
     # Robot z jednym plikiem kodu i z rzeczami, które mają zostać pominięte.
     project_root = str(tmp_path)
-    write_project_file(project_root, "main.py", "print(1)\n")
-    write_project_file(project_root, "src/stary.pyc", "x")
-    write_project_file(project_root, "src/__pycache__/a.pyc", "x")
-    write_project_file(project_root, "venv/lib/biblioteka.py", "x = 1\n")
-    write_project_file(project_root, "moje-srodowisko/pyvenv.cfg", "home = /usr\n")
-    write_project_file(project_root, "moje-srodowisko/lib/biblioteka.py", "x = 1\n")
-    write_project_file(project_root, "wyniki/index.md", "# Wyniki\n")
+    _helpers.write_project_file(project_root, "main.py", "print(1)\n")
+    _helpers.write_project_file(project_root, "src/stary.pyc", "x")
+    _helpers.write_project_file(project_root, "src/__pycache__/a.pyc", "x")
+    _helpers.write_project_file(project_root, "venv/lib/biblioteka.py", "x = 1\n")
+    _helpers.write_project_file(project_root, "moje-srodowisko/pyvenv.cfg", "home = /usr\n")
+    _helpers.write_project_file(project_root, "moje-srodowisko/lib/biblioteka.py", "x = 1\n")
+    _helpers.write_project_file(project_root, "wyniki/index.md", "# Wyniki\n")
 
     # Katalog wyników `wyniki` nie jest na liście `scan.ignore`, więc skaner pomija go tylko dlatego, że dostał jego ścieżkę.
     config = make_config()
@@ -161,7 +144,7 @@ def test_roles_follow_secret_code_then_config_order(
     project_root = str(tmp_path)
     file_names_lst = [".env", "main.py", "requirements.txt", "run.bat", "settings.json", "uwagi.md", "dane.bin", "klucz.pem"]
     for file_name in file_names_lst:
-        write_project_file(project_root, file_name, "x = 1\n")
+        _helpers.write_project_file(project_root, file_name, "x = 1\n")
     project_map = make_scanner(project_root).run()
 
     # Role wszystkich plików.
@@ -191,8 +174,8 @@ def test_secret_file_is_never_read_nor_given_to_technology(
     """Treść pliku-sekretu nie jest czytana, a technologia nie dostaje go na liście plików; rozmiar zostaje jako metadana."""
     # Robot z plikiem-sekretem; odczyty tekstu przechodzą przez funkcję, która zapisuje, co czytano.
     project_root = str(tmp_path)
-    write_project_file(project_root, "main.py", "print(1)\n")
-    write_project_file(project_root, ".env", "HASLO=tajne\n")
+    _helpers.write_project_file(project_root, "main.py", "print(1)\n")
+    _helpers.write_project_file(project_root, ".env", "HASLO=tajne\n")
     read_paths_lst = []
     original_read = _tools.read_text_safe
 
@@ -226,10 +209,10 @@ def test_empty_and_blank_files_have_no_note(
     """Plik pusty albo z samymi białymi znakami trafia na listę pustych i nie dostaje notatki."""
     # Robot z plikami: kod, pusty `__init__.py`, plik z samymi białymi znakami i pusty skrypt.
     project_root = str(tmp_path)
-    write_project_file(project_root, "main.py", "print(1)\n")
-    write_project_file(project_root, "pakiet/__init__.py", "")
-    write_project_file(project_root, "biale.py", "\n   \n")
-    write_project_file(project_root, "pusty.bat", "")
+    _helpers.write_project_file(project_root, "main.py", "print(1)\n")
+    _helpers.write_project_file(project_root, "pakiet/__init__.py", "")
+    _helpers.write_project_file(project_root, "biale.py", "\n   \n")
+    _helpers.write_project_file(project_root, "pusty.bat", "")
     project_map = make_scanner(project_root).run()
 
     # Puste pliki są wymienione, a jednostki pustego pliku kodu nie są szukane.
@@ -244,9 +227,9 @@ def test_reading_order_puts_entrypoints_first_then_other_files_by_path(
     """Kolejność czytania zaczyna się od punktów wejścia, a reszta plików do notatek idzie po ścieżce."""
     # Robot z plikiem startowym (blok `if __name__`) i dwoma plikami pomocniczymi, z których jeden jest przed nim alfabetycznie.
     project_root = str(tmp_path)
-    write_project_file(project_root, "a_pomocniczy.py", "VALUE = 1\n")
-    write_project_file(project_root, "start.py", 'if __name__ == "__main__":\n    print(1)\n')
-    write_project_file(project_root, "z_pomocniczy.py", "VALUE = 2\n")
+    _helpers.write_project_file(project_root, "a_pomocniczy.py", "VALUE = 1\n")
+    _helpers.write_project_file(project_root, "start.py", 'if __name__ == "__main__":\n    print(1)\n')
+    _helpers.write_project_file(project_root, "z_pomocniczy.py", "VALUE = 2\n")
     project_map = make_scanner(project_root).run()
 
     # Punkt wejścia jest pierwszy, potem pozostałe pliki w kolejności ścieżek.
@@ -260,8 +243,8 @@ def test_unreadable_file_stays_in_notes_with_zero_lines(
     """Plik, którego nie da się odczytać, zostaje na liście notatek z 0 linii (błąd zgłosi autor notatki), a nie na liście pustych."""
     # Robot z dwoma plikami kodu; odczyt jednego z nich kończy się błędem dostępu.
     project_root = str(tmp_path)
-    write_project_file(project_root, "dobry.py", "print(1)\n")
-    write_project_file(project_root, "zly.py", "print(2)\n")
+    _helpers.write_project_file(project_root, "dobry.py", "print(1)\n")
+    _helpers.write_project_file(project_root, "zly.py", "print(2)\n")
     original_read = _tools.read_text_safe
 
     def failing_read(
@@ -292,7 +275,7 @@ def test_project_without_recognized_technology_raises_technology_error(
     """Projekt bez pliku kodu żadnej włączonej technologii kończy się `TechnologyError`."""
     # Robot z samą dokumentacją.
     project_root = str(tmp_path)
-    write_project_file(project_root, "uwagi.md", "# Uwagi\n")
+    _helpers.write_project_file(project_root, "uwagi.md", "# Uwagi\n")
     scanner = make_scanner(project_root)
 
     # Skanowanie musi zgłosić błąd rozpoznania technologii.

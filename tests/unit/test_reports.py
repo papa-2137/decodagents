@@ -5,7 +5,7 @@ import os
 import decodagents.model as _model
 import decodagents.reports as _reports
 import tests.fakes as _fakes
-from tests.unit.test_graph import make_graph_context, read_log_text
+import tests.helpers as _helpers
 
 
 # Notatka z brakiem wiedzy (dwie pozycje, sekcja jest ostatnią w notatce) i notatka bez braków
@@ -26,21 +26,10 @@ def make_reports(
     # Pusty katalog robota; model nie jest wołany, więc udawany nie ma odpowiedzi
     project_root = os.path.join(str(tmp_path), "robot")
     os.makedirs(project_root)
-    reports_context = make_graph_context(project_root, _fakes.FakeChatModel(responses_lst=[]))
+    reports_context = _helpers.make_graph_context(project_root, _fakes.FakeChatModel(responses_lst=[]))
     note_reports = _reports.NoteReports(reports_context, notes_lst)
 
     return note_reports
-
-
-def read_report(
-    note_reports: _reports.NoteReports,
-    report_path: str,
-) -> str:
-    """Zwraca treść raportu z katalogu wyników `note_reports`."""
-    with open(os.path.join(note_reports.context.output.output_dir, report_path), encoding="utf-8") as report_file:
-        report_text = report_file.read()
-
-    return report_text
 
 
 # --- Braki wiedzy ---
@@ -60,7 +49,7 @@ def test_reports_list_files_with_knowledge_gaps_sorted_by_path_with_note_links(
     note_reports.run()
 
     # Dwa bloki w kolejności ścieżek, z obiema pozycjami i odsyłaczem względem `notatki/`
-    gaps_text = read_report(note_reports, "notatki/braki_wiedzy.md")
+    gaps_text = _helpers.read_output_text(note_reports.context, "notatki/braki_wiedzy.md")
     assert gaps_text.index("## `src/a.py`") < gaps_text.index("## `src/a2.py`") < gaps_text.index("## `src/b.py`")
     assert "## `src/c.py`" not in gaps_text
     assert gaps_text.count("- opis systemu OMNI (szukane w: wiedza/omni.md)") == 3
@@ -78,7 +67,7 @@ def test_reports_say_no_gaps_when_no_note_reports_any(
     note_reports.run()
 
     # Raport bez bloków plików, ze zdaniem o braku pozycji
-    gaps_text = read_report(note_reports, "notatki/braki_wiedzy.md")
+    gaps_text = _helpers.read_output_text(note_reports.context, "notatki/braki_wiedzy.md")
     assert "Autorzy notatek nie zgłosili braków wiedzy." in gaps_text
     assert "## `a.py`" not in gaps_text
 
@@ -93,8 +82,8 @@ def test_reports_skip_files_without_note_text(
     note_reports.run()
 
     # Oba raporty bez pozycji
-    assert "## `a.py`" not in read_report(note_reports, "notatki/braki_wiedzy.md")
-    assert "## `a.py`" not in read_report(note_reports, "notatki/uwagi_recenzji.md")
+    assert "## `a.py`" not in _helpers.read_output_text(note_reports.context, "notatki/braki_wiedzy.md")
+    assert "## `a.py`" not in _helpers.read_output_text(note_reports.context, "notatki/uwagi_recenzji.md")
 
 
 # --- Uwagi recenzji ---
@@ -113,7 +102,7 @@ def test_reports_mark_whether_review_fix_was_applied(
     note_reports.run()
 
     # Blok a.py z `naniesiona`, blok b.py z `nie naniesiona`, c.py bez bloku
-    remarks_text = read_report(note_reports, "notatki/uwagi_recenzji.md")
+    remarks_text = _helpers.read_output_text(note_reports.context, "notatki/uwagi_recenzji.md")
     a_block, b_block = remarks_text.split("## `b.py`")
     assert "Poprawka: naniesiona." in a_block
     assert "- brak kroku logowania" in a_block
@@ -129,7 +118,7 @@ def test_reports_say_no_remarks_when_reviewer_had_none(
     note_reports = make_reports(tmp_path, [_model.NoteResult("a.py", note_text=NO_GAPS_NOTE_TEXT)])
     note_reports.run()
 
-    assert "Recenzent nie miał uwag do żadnej notatki." in read_report(note_reports, "notatki/uwagi_recenzji.md")
+    assert "Recenzent nie miał uwag do żadnej notatki." in _helpers.read_output_text(note_reports.context, "notatki/uwagi_recenzji.md")
 
 
 def test_reports_write_summary_line_to_log(
@@ -143,4 +132,4 @@ def test_reports_write_summary_line_to_log(
     note_reports = make_reports(tmp_path, notes_lst)
     note_reports.run()
 
-    assert "reports: braki wiedzy: 1 plików, uwagi recenzji: 1 plików (z 2 notatek)" in read_log_text(note_reports.context)
+    assert "reports: braki wiedzy: 1 plików, uwagi recenzji: 1 plików (z 2 notatek)" in _helpers.read_log_text(note_reports.context.run_log)
