@@ -1,16 +1,16 @@
-# decodagents v2 - wdrożenie na komputerze na mieście (krok 35)
+# decodagents v2 - wdrożenie na komputerze docelowym (krok 35)
 
 > Lista do wykonania przez użytkownika na docelowym komputerze. Wynik (linie podsumowania, uwagi z porównania) wraca do inżyniera; poprawki tylko konfiguracyjne, zmiany kodu jako kroki 35a, 35b… Instalacja od zera jest też opisana w `README.md`.
 
-## 1. Przed wyjazdem (dom)
+## 1. Przygotowanie
 
 1. Wszystkie commity wypchnięte (`git status -u` → `nothing to commit, working tree clean`, gałąź `v2`).
-2. Na GitHubie: gałąź `v2` → **Code → Download ZIP**. Zabierz ZIP.
-3. Zabierz też (albo upewnij się, że są na mieście): `tests\wzorce_v1\` do porównania i prawdziwe pliki wiedzy zespołu, jeśli są poza repozytorium.
+2. Pobierz kod z repozytorium (gałąź `v2`) albo przygotuj jego archiwum.
+3. Upewnij się, że na komputerze docelowym są też `tests\wzorce_v1\` do porównania i prawdziwe pliki wiedzy zespołu, jeśli są poza repozytorium.
 
-## 2. Instalacja (miasto)
+## 2. Instalacja
 
-1. Rozpakuj ZIP do nowego katalogu, np. `...\decodagents_v2`. **Nie nadpisuj katalogu v1** - zostaje do porównania.
+1. Umieść kod w nowym katalogu, np. `...\decodagents_v2`. **Nie nadpisuj katalogu v1** - zostaje do porównania.
 2. W PowerShellu, w katalogu głównym rozpakowanego repozytorium:
 
    ```powershell
@@ -30,7 +30,7 @@
 
 ## 3. Konfiguracja (`config.yaml`)
 
-1. **Przełącz profile na miasto:** w profilach `small` i `medium` zakomentuj linie `model`, `api_key_env`, `base_url_env` i odkomentuj linie pod nimi (razem 6 par linii). Po zmianie profil wygląda tak:
+1. **Przełącz profile na serwer modeli tego komputera:** w profilach `small` i `medium` zakomentuj linie `model`, `api_key_env`, `base_url_env` i odkomentuj linie pod nimi (razem 6 par linii). Po zmianie profil wygląda tak:
 
    ```yaml
    small:

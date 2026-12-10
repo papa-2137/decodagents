@@ -1,6 +1,6 @@
 # decodagents - jedyny plik konfiguracyjny.
-# Wartość, która na mieście jest inna, ma pod spodem zakomentowaną linię z wartością na miasto.
-# Przejście dom -> miasto: zakomentuj linię z wartością i odkomentuj linię pod nią.
+# Pod liniami model, api_key_env i base_url_env profili stoją zakomentowane wartości drugiego serwera modeli.
+# Zmiana serwera: zakomentuj linię z wartością i odkomentuj linię pod nią.
 # Config trzyma wyłącznie nazwy zmiennych środowiskowych, nigdy wartości kluczy.
 
 llm:

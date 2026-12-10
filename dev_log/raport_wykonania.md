@@ -59,6 +59,15 @@ Wpisy faz otwartych dopisujemy poniżej.
 - **Test użytkownika:** otwarcie pliku w przeglądarce - do potwierdzenia.
 - Propozycja commita: „Krok 36: dokumentacja HTML v2”.
 
+### Krok 36a. Dokumentacja HTML w pełnym układzie v1 - ✅
+- **Uwagi użytkownika:** animacja z czerwoną kropką i pokazanie równoległych agentów jak w poprzednich dokumentacjach, podpowiedzi po najechaniu na węzły grafu i na elementy struktury, kliknięcie węzła przenosi do opisu kroku, pełne opisowe zdania, bez sekcji „dom → miasto” i bez wskazywania, gdzie leży repozytorium.
+- **Co zrobione:** `docs/decodagents-dokumentacja.html` napisany od nowa (ok. 108 KB): styl w całości z dokumentacji v1; graf przepływu rysowany skryptem jak w v1 (czerwona kropka przechodzi przez sześć węzłów, `file_note` i `examiner` jako wachlarze trzech gałęzi z podpisem `Send`, układ pionowy na telefonie), podpowiedź przy każdym węźle (co robi, lista kroków, wynik), kliknięcie albo Enter przewija do kroku; „Krok po kroku” w układzie v1 (czyta / co się dzieje z wołanymi metodami / zapisuje) dla startu, sześciu węzłów i podsumowania; struktura jako drzewa z podpowiedziami „Czym jest” i „Rola w projekcie” dla każdego pliku i katalogu (także `formaty/`, `prompts/`, `wiedza/`, `tests/`, `dev_log/`, katalog wyników), przypinanie kliknięciem, Esc zamyka; dłuższe, pełne opisy w Przeglądzie, Konfiguracji, Rozszerzeniach i Przewodniku.
+- **Bez „miasta” i GitHuba:** sekcja „Dom → miasto” usunięta; w Przeglądzie nowa część „Uruchomienie na nowym komputerze albo z innym serwerem modeli” (pobranie kodu z repozytorium bez wskazania miejsca, środowisko, zmienne, profile, wiedza, sprawdzenie, pierwszy przebieg). To samo w `config.yaml` (komentarz o „drugim serwerze modeli”), `README.md` i `dev_log/wdrozenie_v2.md` (komputer docelowy, pobranie kodu z repozytorium).
+- **Sprawdzone w przeglądarce:** brak błędów konsoli, 10 węzłów-przycisków i kropka w grafie, podpowiedź węzła i elementu struktury, kliknięcie węzła `examiner` przewija do jego kroku, układ na telefonie; wszystkie odsyłacze i cele kliknięć istnieją, HTML bez niezamkniętych znaczników.
+- **Bez zmian kodu:** logika 2149, testy 448 passed, 2 skipped.
+- **Test użytkownika:** przejrzenie dokumentacji w przeglądarce - do potwierdzenia.
+- Propozycja commita: „Krok 36a: dokumentacja HTML z animowanym grafem i podpowiedziami jak w v1”.
+
 ---
 
 ## Decyzje

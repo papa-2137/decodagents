@@ -30,7 +30,7 @@ $env:LLM_API_KEY = "..."
 $env:LLM_BASE_URL = "https://adres-serwera/v1"
 ```
 
-W `config.yaml` pod liniami `model`, `api_key_env` i `base_url_env` profili są zakomentowane wartości na komputer na mieście: przejście polega na zakomentowaniu jednej linii i odkomentowaniu drugiej (lista kroków wdrożenia: `dev_log/wdrozenie_v2.md`).
+W `config.yaml` pod liniami `model`, `api_key_env` i `base_url_env` profili są zakomentowane wartości drugiego serwera modeli: zmiana serwera polega na zakomentowaniu jednej linii i odkomentowaniu drugiej. Instalację na nowym komputerze krok po kroku opisuje `dev_log/wdrozenie_v2.md`.
 
 Najpierw sprawdź, czy model odpowiada i trzyma formę Markdown (to pierwsza rzecz po instalacji na nowym komputerze):
 

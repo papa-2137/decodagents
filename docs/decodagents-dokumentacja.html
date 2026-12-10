@@ -5,8 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>decodagents v2 - dokumentacja</title>
 <style>
-/* Ten sam system co dokumentacja v1: biały papier, czarne linie, czerwień tylko dla pętli i ostrzeżeń.
-   Układ: na laptopie boczne menu z zakładkami, treść do 1120px; na telefonie zakładki w górnym pasku. */
+/* System wizualny przejęty z dokumentacji v1 (doc-agents, dev-agents, decodagents v1): biały papier, czarne linie, czerwień tylko dla tokenu przepływu i ostrzeżeń. */
 :root{color-scheme:light;--bg:#fff;--ink:#111;--mute:#6f6f6f;--hair:#d6d6d6;--red:#e4002b;--mono:Consolas,"Cascadia Mono","Courier New",monospace}
 *{box-sizing:border-box;min-width:0}
 html{scroll-padding-top:24px}
@@ -22,42 +21,48 @@ nav a[aria-current=page] i{border-color:var(--bg);background:var(--bg)}
 nav .subnav{margin:2px 0 8px 32px;border-left:1.5px solid var(--hair)}
 nav .subnav a{min-height:34px;font-weight:400;font-size:14px;padding:4px 12px;color:var(--mute)}
 nav .subnav a:hover{color:var(--ink)}
-nav a:focus-visible,.cp:focus-visible{outline:3px solid var(--red);outline-offset:2px}
 aside .meta{margin-top:28px;font-size:13px;color:var(--mute)}
 main{padding:clamp(24px,4vw,56px) max(4vw,16px) 80px}
 .tab{max-width:1120px}
 h1,h2,h3{font-weight:800;line-height:1.08;letter-spacing:-.02em;margin:0;text-wrap:balance}
-h1{font-size:clamp(32px,4vw,48px);max-width:24ch}
-h2{font-size:clamp(24px,2.6vw,32px);margin:56px 0 14px;max-width:32ch}
-h3{font-size:18px;margin:22px 0 6px;letter-spacing:-.01em}
+h1{font-size:clamp(32px,4vw,48px);max-width:22ch}
+h2{font-size:clamp(24px,2.6vw,32px);margin:56px 0 14px;max-width:30ch}
+h3{font-size:18px;margin:0 0 6px;letter-spacing:-.01em}
 p{margin:0 0 12px;max-width:72ch}
-ul,ol{max-width:72ch;padding-left:22px}
-li{margin:3px 0}
 .lead{font-size:clamp(17px,1.6vw,20px);color:var(--mute);margin:12px 0 28px;max-width:62ch}
 .note{font-size:14px;color:var(--mute)}
 code,.mono{font-family:var(--mono);font-size:.92em;overflow-wrap:anywhere}
 a{color:var(--ink)}
-.warn{color:var(--red);font-weight:600}
+.legend{display:flex;flex-wrap:wrap;gap:8px 22px;font-size:14px;color:var(--mute);margin:14px 0}
+.legend span{display:inline-flex;align-items:center;gap:8px}
+.mk{flex:none;display:inline-block;width:12px;height:12px;border:1.5px solid var(--ink);border-radius:2px;background:var(--bg)}
+.mk.ai{background:var(--ink)}
+.mk.cfg{transform:rotate(45deg);width:10px;height:10px;border-radius:0}
+.mk.gen{border-style:dashed;border-color:var(--mute)}
 .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:20px}
 .box{border:1.5px solid var(--ink);padding:18px 20px}
-.box p:last-child,.box ul:last-child{margin-bottom:0}
-.box.red{border-color:var(--red)}
-table{border-collapse:collapse;width:100%;font-size:15px;margin:6px 0 10px}
+.box p:last-child{margin:0}
+table{border-collapse:collapse;width:100%;font-size:15px}
 th{text-align:left;font-size:14px;color:var(--mute);font-weight:600;padding:8px 10px;border-bottom:1.5px solid var(--ink);vertical-align:bottom}
 td{padding:10px;border-bottom:1px solid var(--hair);vertical-align:top}
 td:first-child,th:first-child{padding-left:0}
 .scroll{overflow-x:auto}
+.yes{font-weight:600}
+.warn{color:var(--red);font-weight:600}
+/* code blocks */
 .cb{position:relative;margin:10px 0 14px}
 pre{margin:0;border:1.5px solid var(--ink);padding:14px 16px;font:13.5px/1.5 var(--mono);overflow-x:auto;background:var(--bg)}
 .cp{position:absolute;top:6px;right:6px;font:600 13px Archivo,Arial,sans-serif;min-height:32px;padding:0 10px;border:1.5px solid var(--ink);background:var(--bg);border-radius:3px;cursor:pointer}
 .cp:hover{background:var(--ink);color:var(--bg)}
-.io{display:grid;grid-template-columns:minmax(0,1fr) 56px minmax(0,1.3fr) 56px minmax(0,1fr);align-items:center;margin:8px 0}
+.cp:focus-visible,.it:focus-visible,nav a:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+/* overview io */
+.io{display:grid;grid-template-columns:minmax(0,1fr) 56px minmax(0,1.3fr) 56px minmax(0,1fr);align-items:center;margin:8px 0 8px}
 .io .ar{border-top:1.5px solid var(--ink);position:relative}
 .io .ar::after{content:"";position:absolute;right:-1px;top:-6px;border:5px solid transparent;border-left:8px solid var(--ink)}
 .io .core{background:var(--ink);color:var(--bg);padding:20px;border-radius:3px}
 .io .core b{font-size:20px;display:block}
 .io .core span{font-size:14px;opacity:.85}
-.gl{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:0 24px;font-size:15px;margin:0}
+.gl{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:0 24px;font-size:15px}
 .gl dt{font-weight:600;padding:9px 0;border-bottom:1px solid var(--hair)}
 .gl dd{margin:0;padding:9px 0;border-bottom:1px solid var(--hair)}
 .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:14px}
@@ -65,34 +70,104 @@ pre{margin:0;border:1.5px solid var(--ink);padding:14px 16px;font:13.5px/1.5 var
 .cards a:hover{background:var(--ink);color:var(--bg)}
 .cards a b{display:block;font-size:17px;margin-bottom:4px}
 .cards a span{font-size:14px}
-.tree{font:14px/1.6 var(--mono);border:1.5px solid var(--ink);padding:14px 16px;overflow-x:auto;white-space:pre;margin:10px 0}
-.tree span{font-family:Archivo,Arial,sans-serif;color:var(--mute);font-size:13px}
-.fig{margin:10px 0 6px;overflow-x:auto}
-.fig svg{display:block;width:100%;min-width:760px;height:auto}
+/* structure */
+.map{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:20px;align-items:start}
+.grp{border:1.5px solid var(--ink);padding:14px 16px 10px}
+.grp.gen{border-style:dashed;border-color:var(--mute)}
+.tr{list-style:none;margin:6px 0 0 6px;padding:0 0 0 0;border-left:1.5px solid var(--ink)}
+.tr li{position:relative;padding:3px 0 3px 18px}
+.tr li::before{content:"";position:absolute;left:0;top:19px;width:12px;border-top:1.5px solid var(--ink)}
+.tr .tr{margin-left:10px}
+.tr>li:last-child::after{content:"";position:absolute;left:-2px;top:20px;bottom:0;border-left:3px solid var(--bg)}
+.it{display:inline-flex;align-items:center;gap:8px;font:14px/1.3 var(--mono);color:var(--ink);background:var(--bg);border:1.5px solid transparent;border-radius:3px;padding:6px 8px;cursor:help;text-align:left;min-height:32px}
+.it:hover,.it.on{border-color:var(--ink)}
+.it.dir{font-weight:700}
+.it small{font:13px Archivo,Arial,sans-serif;color:var(--mute)}
+#tip{position:fixed;z-index:20;max-width:min(380px,calc(100vw - 24px));background:var(--bg);border:1.5px solid var(--ink);padding:14px 16px;font-size:14px;line-height:1.45;pointer-events:none}
+#tip b{display:block;font:700 15px var(--mono);margin-bottom:8px;overflow-wrap:anywhere}
+#tip p{margin:0 0 8px}
+#tip p:last-child{margin:0}
+#tip p span{display:block;font-size:13px;color:var(--mute)}
+#tip ul{margin:0 0 8px;padding-left:18px}
+#tip li{margin:2px 0}
+#tip .tk{font-size:13px;color:var(--mute);margin-top:-4px}
+#tip .th{font-size:13px;color:var(--mute)}
+#tip code{font-size:13px}
+g[data-go]:focus{outline:none}
+g[data-go]:focus-visible rect,g[data-go]:focus-visible circle{stroke:var(--red);stroke-width:3}
+#tip.pin{pointer-events:auto;outline:3px solid var(--red);outline-offset:-1px}
+/* overview graph */
+.fig{position:relative;height:290px;margin:10px 0}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
 svg text{font-family:Archivo,Arial,sans-serif;dominant-baseline:central;text-anchor:middle}
 .nai{fill:var(--ink);stroke:var(--ink);stroke-width:1.5}
 .ncode{fill:var(--bg);stroke:var(--ink);stroke-width:1.5}
-.tai{fill:var(--bg);font-weight:600;font-size:15px}
-.tcode{fill:var(--ink);font-weight:600;font-size:15px}
+.tai{fill:var(--bg);font-weight:600}
+.tcode{fill:var(--ink);font-weight:600}
 .edge{fill:none;stroke:var(--ink);stroke-width:1.5}
-.lbl{fill:var(--mute);font-size:12.5px}
-.legend{display:flex;flex-wrap:wrap;gap:8px 22px;font-size:14px;color:var(--mute);margin:8px 0 14px}
-.legend span{display:inline-flex;align-items:center;gap:8px}
-.mk{flex:none;display:inline-block;width:12px;height:12px;border:1.5px solid var(--ink);border-radius:2px;background:var(--bg)}
-.mk.ai{background:var(--ink)}
-.step{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr) minmax(0,1fr);gap:16px;border-top:1px solid var(--hair);padding:16px 0}
-.step .lab{font-size:13px;color:var(--mute);display:block;margin-bottom:4px}
-.step .node{border:1.5px solid var(--ink);padding:12px 14px}
-.step .node.ai{border-width:3px}
-.step .node b{font-size:17px}
-.step .node code{color:var(--mute);font-size:13px}
-.step ul{margin:6px 0 0;font-size:14px}
-.num{display:inline-grid;place-items:center;width:26px;height:26px;border:1.5px solid var(--ink);border-radius:50%;font:700 13px Archivo,Arial,sans-serif;margin-right:8px}
-.ai .num{background:var(--ink);color:var(--bg)}
-.road{counter-reset:r;list-style:none;padding:0;max-width:none}
-.road>li{counter-increment:r;position:relative;padding:0 0 14px 44px;margin:0;border-left:1.5px solid var(--ink);margin-left:13px}
-.road>li:last-child{border-left-color:transparent}
-.road>li::before{content:counter(r);position:absolute;left:-14px;top:0;width:26px;height:26px;display:grid;place-items:center;background:var(--bg);border:1.5px solid var(--ink);border-radius:50%;font:700 13px Archivo,Arial,sans-serif}
+.lp{fill:none;stroke:var(--red);stroke-width:1.5;stroke-dasharray:5 4}
+.lbl{fill:var(--mute);font-size:13px;paint-order:stroke;stroke:var(--bg);stroke-width:4px}
+.lblr{fill:var(--red);font-size:13px;font-weight:600;paint-order:stroke;stroke:var(--bg);stroke-width:4px}
+.tok{fill:var(--red)}
+g[data-go]{cursor:pointer}
+g[data-go]:hover rect{stroke-width:3}
+/* flow */
+.fhead{display:grid;grid-template-columns:minmax(0,1fr) 40px minmax(0,1.7fr) 40px minmax(0,1fr);font-size:13px;color:var(--mute);border-bottom:1.5px solid var(--ink);padding-bottom:6px;margin-top:28px;position:sticky;top:0;background:var(--bg);z-index:5}
+.fhead span:nth-child(2){grid-column:3}
+.fhead span:nth-child(3){grid-column:5}
+.row{display:grid;grid-template-columns:minmax(0,1fr) 40px minmax(0,1.7fr) 40px minmax(0,1fr);align-items:center;padding-top:6px}
+.ins,.outs{display:flex;flex-direction:column;gap:6px}
+.ar{height:0;border-top:1.5px solid var(--ink);position:relative;margin:0 4px}
+.ar::after{content:"";position:absolute;right:-2px;top:-6px;border:5px solid transparent;border-left:8px solid var(--ink)}
+.ar.none{border:0}.ar.none::after{display:none}
+.c{font:13px/1.35 var(--mono);border:1.5px solid var(--ink);padding:5px 9px;border-radius:2px;background:var(--bg);overflow-wrap:anywhere}
+.c small{display:block;font:12.5px/1.3 Archivo,Arial,sans-serif;color:var(--mute);margin-top:2px}
+.c.f{background:linear-gradient(225deg,var(--ink) 0 6px,var(--bg) 6px)}
+.c.env{border-style:dashed}
+.c.llm{background:var(--ink);color:var(--bg)}
+.c.llm small{color:#cfcfcf}
+.c.st{border-radius:16px;border-color:var(--mute)}
+.c.con{border-color:var(--mute);color:var(--mute)}
+.node{border:1.5px solid var(--ink);padding:14px 16px 12px;background:var(--bg)}
+.node.ai{border-width:3px}
+.nh{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:6px}
+.num{flex:none;display:inline-grid;place-items:center;width:28px;height:28px;border:1.5px solid var(--ink);border-radius:50%;font:700 13px Archivo,Arial,sans-serif;align-self:center}
+.node.ai .num{background:var(--ink);color:var(--bg)}
+.nh b{font-size:17px}
+.nh code{font-size:13px;color:var(--mute)}
+.node p{font-size:15px;margin:0 0 6px}
+.calls{margin:6px 0 0;padding-left:20px;font:13px/1.5 var(--mono)}
+.calls li{margin:2px 0}
+.calls li span{font-family:Archivo,Arial,sans-serif;color:var(--mute)}
+.tagr{display:inline-block;font:600 12.5px Archivo,Arial,sans-serif;color:var(--red);border:1.5px solid var(--red);border-radius:2px;padding:0 6px}
+.down{display:grid;grid-template-columns:minmax(0,1fr) 40px minmax(0,1.7fr) 40px minmax(0,1fr)}
+.v{grid-column:3;position:relative;min-height:46px;padding:8px 0 8px calc(50% + 14px);font:13px/1.35 var(--mono);color:var(--mute)}
+.v::before{content:"";position:absolute;left:50%;top:0;bottom:8px;border-left:1.5px solid var(--ink)}
+.v::after{content:"";position:absolute;left:calc(50% - 5px);bottom:0;border:5px solid transparent;border-top:8px solid var(--ink);border-bottom:0}
+.v.loop{color:var(--red)}
+.v.loop::before{border-left:1.5px dashed var(--red)}
+.v.loop::after{border-top-color:var(--red)}
+.grouphead{margin:18px 0 0;font-size:14px;font-weight:600;border-top:1px solid var(--hair);padding-top:10px}
+.dec{grid-column:3;border:1.5px solid var(--red);padding:12px 16px}
+.dec b{color:var(--red)}
+/* recipes */
+.files{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 18px}
+.files .c.new{border-color:var(--red)}
+.road{list-style:none;margin:10px 0 0;padding:0;counter-reset:s}
+.road>li{position:relative;padding:0 0 22px 52px;counter-increment:s}
+.road>li::before{content:counter(s);position:absolute;left:0;top:-2px;width:34px;height:34px;border:1.5px solid var(--ink);border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:14px;background:var(--bg)}
+.road>li::after{content:"";position:absolute;left:17px;top:32px;bottom:0;border-left:1.5px solid var(--ink)}
+.road>li:last-child::after{display:none}
+.road>li>b{display:block;font-size:16px;margin-bottom:4px}
+.recipe{border-top:1.5px solid var(--ink);margin-top:56px;padding-top:4px}
+.recipe h2{margin-top:18px}
+.when{font-size:15px;color:var(--mute);margin-bottom:6px}
+.layers{display:grid;gap:0}
+.ly{display:grid;grid-template-columns:200px minmax(0,1fr);gap:16px;align-items:center;padding:10px 0;border-bottom:1px solid var(--hair)}
+.ly>b{font-size:15px}
+.ly div{display:flex;flex-wrap:wrap;gap:6px}
+.ul{margin:0 0 12px;padding-left:20px}
+.ul li{margin:4px 0}
 @media(max-width:860px){
  body{display:block}
  aside{position:sticky;top:0;z-index:10;height:auto;background:var(--bg);border-right:0;border-bottom:1px solid var(--hair);padding:8px 12px}
@@ -100,18 +175,41 @@ svg text{font-family:Archivo,Arial,sans-serif;dominant-baseline:central;text-anc
  nav{display:flex;gap:6px;overflow-x:auto}
  nav a{flex:none;white-space:nowrap}
  html{scroll-padding-top:72px}
+ .fhead{display:none}
+ .row,.down{grid-template-columns:minmax(0,1fr)}
+ .ins::before{content:"czyta";font-size:13px;color:var(--mute)}
+ .outs::before{content:"zapisuje / zwraca";font-size:13px;color:var(--mute)}
+ .ar{width:0;height:18px;border-top:0;border-left:1.5px solid var(--ink);margin:4px auto}
+ .ar::after{right:auto;left:-6px;top:auto;bottom:-2px;border:5px solid transparent;border-top:8px solid var(--ink);border-bottom:0}
+ .ar.none{display:none}
+ .v,.dec{grid-column:1}
+ .ins:empty,.outs:empty{display:none}
  .io{grid-template-columns:minmax(0,1fr)}
  .io .ar{width:0;height:24px;border-top:0;border-left:1.5px solid var(--ink);justify-self:center}
  .io .ar::after{right:auto;left:-6px;top:auto;bottom:-1px;border:5px solid transparent;border-top:8px solid var(--ink)}
- .step{grid-template-columns:minmax(0,1fr)}
+ .ly{grid-template-columns:minmax(0,1fr);gap:6px}
 }
 @media(max-width:600px){
  table{font-size:13px}
  th,td{padding:6px 4px}
+ .stack thead{display:none}
+ .stack tr{display:grid;padding:10px 0;border-bottom:1px solid var(--hair)}
+ .stack td{border:0;padding:2px 0}
+ .stack td::before{content:attr(data-l);display:block;font-size:12.5px;color:var(--mute)}
  .gl{grid-template-columns:minmax(0,1fr)}
  .gl dt{border:0;padding-bottom:0}
 }
-@media print{aside{display:none}body{display:block}.tab{display:block!important}.cp{display:none}}
+#konfiguracja .stack td:first-child{white-space:nowrap}
+@media(max-width:600px){#konfiguracja .stack td:first-child{white-space:normal}}
+.tree-note{font-size:14px;color:var(--mute);margin:-4px 0 14px}
+.road{counter-reset:r;list-style:none;padding:0;max-width:none}
+.road>li{counter-increment:r;position:relative;padding:0 0 16px 44px;margin:0 0 0 13px;border-left:1.5px solid var(--ink)}
+.road>li:last-child{border-left-color:transparent}
+.road>li::before{content:counter(r);position:absolute;left:-14px;top:0;width:26px;height:26px;display:grid;place-items:center;background:var(--bg);border:1.5px solid var(--ink);border-radius:50%;font:700 13px Archivo,Arial,sans-serif}
+.box.red{border-color:var(--red)}
+ul.plain,ol.plain{max-width:72ch;padding-left:22px}
+ul.plain li,ol.plain li{margin:4px 0}
+@media print{aside{display:none}body{display:block}.tab{display:block!important}.cp,#tip{display:none}}
 </style>
 </head>
 <body>
@@ -120,6 +218,12 @@ svg text{font-family:Archivo,Arial,sans-serif;dominant-baseline:central;text-anc
  <div class="sub">Dokumentacja projektu, wersja 2</div>
  <nav id="nav">
   <a href="#przeglad"><i></i>Przegląd</a>
+  <div class="subnav">
+   <a href="#uruchomienie">Uruchomienie</a>
+   <a href="#nowy-komputer">Nowy komputer i serwer modeli</a>
+   <a href="#wyniki">Co powstaje</a>
+   <a href="#kilocode">Wyniki w kilocode</a>
+  </div>
   <a href="#struktura"><i></i>Struktura projektu</a>
   <a href="#przeplyw"><i></i>Przepływ działania</a>
   <a href="#konfiguracja"><i></i>Konfiguracja</a>
@@ -131,7 +235,6 @@ svg text{font-family:Archivo,Arial,sans-serif;dominant-baseline:central;text-anc
    <a href="#cfg-formaty">Szablony: formaty/</a>
    <a href="#cfg-prompty">Prompty: prompts/</a>
    <a href="#cfg-wiedza">Baza wiedzy: wiedza/</a>
-   <a href="#cfg-miasto">Dom → miasto</a>
   </div>
   <a href="#rozszerzenia"><i></i>Rozszerzenia</a>
   <div class="subnav">
@@ -150,446 +253,749 @@ svg text{font-family:Archivo,Arial,sans-serif;dominant-baseline:central;text-anc
 
 <!-- ============================== PRZEGLĄD ============================== -->
 <section class="tab" id="przeglad">
-<h1>decodagents: zespół agentów, który z kodu robota RPA robi notatki dla przyszłego modelu</h1>
-<p class="lead">Program czyta katalog robota, opisuje każdy jego plik w Markdown i składa z tych notatek zestaw, z którego model w kilocode odpowiada na pytania o robota - bez dostępu do kodu.</p>
+ <h1>decodagents: zespół agentów, który z kodu robota RPA robi notatki dla przyszłego modelu</h1>
+ <p class="lead">Program czyta katalog robota RPA, opisuje każdy jego plik w Markdown, dokłada opis przebiegu uruchomienia i składa z tego zestaw notatek. Z tego zestawu model w kilocode odpowiada potem na pytania o robota, nie mając dostępu do samego kodu.</p>
 
-<div class="io">
- <div class="box"><h3 style="margin-top:0">Wejście</h3><p>Katalog robota (dziś Python, także na frameworku roboforge) i baza wiedzy zespołu w <code>wiedza/</code>.</p></div>
- <div class="ar"></div>
- <div class="core"><b>python main.py &lt;robot&gt;</b><span>graf LangGraph z 6 węzłami: 4 wołają model, 2 to sam kod</span></div>
- <div class="ar"></div>
- <div class="box"><h3 style="margin-top:0">Wyjście</h3><p><code>&lt;robot&gt;/decodagents_notes/</code>: <code>index.md</code>, <code>starting_prompt.md</code>, <code>notatki/</code>.</p></div>
-</div>
+ <div class="io">
+  <div class="box"><h3>Wejście</h3><p>Katalog robota RPA (dziś w Pythonie, także na frameworku roboforge) oraz baza wiedzy zespołu w katalogu <code>wiedza/</code>, czyli opisy frameworków, systemów i technologii, których model nie zna z samego kodu.</p></div>
+  <div class="ar"></div>
+  <div class="core"><b>python main.py &lt;robot&gt;</b><span>Graf LangGraph z sześcioma węzłami: cztery z nich wołają model (plan, notatki, przebiegi, pytania), dwa są samym kodem (skan i indeks).</span></div>
+  <div class="ar"></div>
+  <div class="box"><h3>Wyjście</h3><p>Katalog <code>&lt;robot&gt;/decodagents_notes/</code> z plikiem <code>index.md</code> (punkt startu), <code>starting_prompt.md</code> (instrukcja dla modelu) i katalogiem <code>notatki/</code> (notatki plików, przebiegi, pytania kontrolne, braki wiedzy i uwagi recenzji).</p></div>
+ </div>
 
-<h2>Uruchomienie w 5 krokach</h2>
-<ol class="road">
- <li>Instalacja: <code>python -m venv venv</code>, <code>.\venv\Scripts\Activate.ps1</code>, <code>pip install -r requirements.txt</code> (Python 3.14).</li>
- <li>Zmienne środowiskowe z kluczem i adresem modelu (domyślnie <code>LLM_API_KEY</code>, <code>LLM_BASE_URL</code>; w configu są tylko ich nazwy).</li>
- <li>Sprawdzenie modelu: <code>python -m tests.probe_llm --profile small</code> i <code>--profile medium</code> - wynik OK albo BŁĄD z podpowiedzią.</li>
- <li>Przebieg: <code>python main.py C:\sciezka\do\robota</code>. Jedyny argument to katalog robota; ustawienia są w <code>config.yaml</code>.</li>
- <li>Wyniki: otwórz <code>decodagents_notes</code> w kilocode i wklej <code>starting_prompt.md</code> jako pierwszą wiadomość.</li>
-</ol>
-<p class="note">Kody wyjścia: 0 sukces, 1 błąd (na starcie jedna linia komunikatu, w trakcie także traceback w logu), 2 zła liczba argumentów, 130 przerwanie Ctrl+C. Orientacyjnie robot z kilkoma modułami to ok. 20-32 wywołań modelu i 3-4 minuty na profilu <code>medium</code>.</p>
+ <p>Teza projektu brzmi: <b>notatki są produktem, a agregację robi przyszły model w chwili pytania</b>. Dlatego program nie liczy przekrojów, tabel błędów ani słowników - opisuje dokładnie każdy plik, a model w kilocode sam zestawia informacje z wielu notatek, gdy ktoś zada pytanie. Kod pilnuje tylko formy (nagłówki sekcji, zgodność nazw funkcji i numerów linii z kodem) i układa pliki w katalogu wyników.</p>
 
-<h2>Co powstaje w katalogu wyników</h2>
-<div class="tree">&lt;robot&gt;/decodagents_notes/
-├─ index.md                  <span>start: o projekcie, punkty wejścia, kolejność czytania, spis notatek, drzewo plików, pokrycie</span>
-├─ starting_prompt.md        <span>instrukcja dla modelu, który odpowiada z notatek</span>
-└─ notatki/
-   ├─ .decodagents_output    <span>znacznik: katalog należy do programu (tylko taki jest czyszczony)</span>
-   ├─ pliki/                 <span>notatka każdego pliku robota: ścieżka robota + .md</span>
-   ├─ przebieg_frameworku.md <span>robot z frameworkiem</span>
-   ├─ przebieg_transakcji.md <span>robot z frameworkiem</span>
-   ├─ przebieg.md            <span>robot bez frameworka (zamiast dwóch powyżej)</span>
-   ├─ pytania_kontrolne.md   <span>pytania z kodu z miejscem odpowiedzi, dla człowieka sprawdzającego notatki</span>
-   ├─ braki_wiedzy.md        <span>czego agenci nie znaleźli w bazie wiedzy</span>
-   ├─ uwagi_recenzji.md      <span>uwagi recenzenta do notatek i czy zostały naniesione</span>
-   └─ _robocze/              <span>plan.md i run_log.txt (diagnostyka)</span></div>
+ <h2 id="uruchomienie">Uruchomienie w pięciu krokach</h2>
+ <ol class="road">
+  <li><b>Instalacja.</b> W katalogu głównym repozytorium utwórz środowisko wirtualne i zainstaluj zależności: <code>python -m venv venv</code>, potem <code>.\venv\Scripts\Activate.ps1</code>, potem <code>pip install -r requirements.txt</code>. Program był sprawdzany na Pythonie 3.14 w PowerShellu na Windows.</li>
+  <li><b>Dostęp do modelu.</b> Ustaw zmienne środowiskowe z kluczem i adresem serwera modeli. W <code>config.yaml</code> są wyłącznie ich nazwy (domyślnie <code>LLM_API_KEY</code> i <code>LLM_BASE_URL</code>), nigdy wartości, więc klucz nie trafia do repozytorium.</li>
+  <li><b>Sprawdzenie modelu.</b> Uruchom <code>python -m tests.probe_llm --profile small</code> i <code>python -m tests.probe_llm --profile medium</code>. Narzędzie wysyła trzy krótkie zapytania, pokazuje tokeny, czas i <code>finish_reason</code>, a na końcu pisze OK albo BŁĄD z podpowiedzią, co poprawić.</li>
+  <li><b>Przebieg.</b> Uruchom <code>python main.py C:\sciezka\do\robota</code>. Jedynym argumentem jest katalog robota (ścieżkę ze spacjami ujmij w cudzysłów); wszystkie ustawienia są w <code>config.yaml</code>. Na ekranie widać etapy, a na końcu kilkuliniowe podsumowanie.</li>
+  <li><b>Wyniki.</b> Otwórz katalog <code>decodagents_notes</code> robota w kilocode i wklej treść <code>starting_prompt.md</code> jako pierwszą wiadomość. Od tej chwili model odpowiada na pytania o robota na podstawie notatek.</li>
+ </ol>
+ <div class="cb"><pre>python -m venv venv
+.\venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+python -m tests.probe_llm --profile medium
+python main.py C:\sciezka\do\robota</pre></div>
+ <p class="note">Kody wyjścia programu: <b>0</b> - sukces; <b>1</b> - błąd (błąd na starcie, np. zły katalog robota albo błąd w configu, to jedna linia komunikatu bez tracebacku; błąd w trakcie przebiegu ma pełny traceback w logu); <b>2</b> - zła liczba argumentów (program pokazuje instrukcję użycia); <b>130</b> - przerwanie klawiszami Ctrl+C. Robot z kilkoma modułami to orientacyjnie 20-32 wywołania modelu i 3-4 minuty na profilu <code>medium</code>.</p>
 
-<h2>Jak użyć wyników w kilocode</h2>
-<ol>
- <li>Otwórz w kilocode <b>tylko</b> katalog <code>decodagents_notes</code> robota.</li>
- <li>Wklej treść <code>starting_prompt.md</code> jako pierwszą wiadomość.</li>
- <li>Pytaj o robota. Model odpowiada z notatek, podaje <code>plik:linia</code> i mówi wprost, czego w notatkach nie ma. Sprawdzian: pytania z <code>notatki/pytania_kontrolne.md</code> - odpowiedź powinna wskazać miejsce podane przy pytaniu.</li>
-</ol>
+ <h2 id="nowy-komputer">Uruchomienie na nowym komputerze albo z innym serwerem modeli</h2>
+ <p>Program nie wymaga instalacji pakietu ani uprawnień administratora. Żeby uruchomić go na innym komputerze, wystarczy kod na dysku, Python i dostęp do serwera modeli zgodnego z protokołem OpenAI. Zmiana serwera albo modelu to wyłącznie zmiana wartości w <code>config.yaml</code> i zmiennych środowiskowych - kod zostaje bez zmian.</p>
+ <ol class="road">
+  <li><b>Kod.</b> Pobierz kod z repozytorium (albo rozpakuj otrzymane archiwum) do dowolnego katalogu i otwórz PowerShell w jego katalogu głównym.</li>
+  <li><b>Środowisko.</b> Utwórz <code>venv</code> i zainstaluj <code>requirements.txt</code> jak w punkcie „Uruchomienie”. Jeśli sieć wymaga pośrednika dla <code>pip</code>, użyj ustawień <code>pip</code> obowiązujących na tym komputerze.</li>
+  <li><b>Zmienne środowiskowe.</b> Ustaw zmienne z kluczem i adresem serwera. Ich nazwy wpisujesz w profilach modeli w <code>config.yaml</code> (klucze <code>api_key_env</code> i <code>base_url_env</code>), więc możesz użyć nazw, które już istnieją na tym komputerze.</li>
+  <li><b>Profile modeli.</b> W <code>config.yaml</code> ustaw w profilach <code>small</code> i <code>medium</code> nazwę modelu (<code>model</code>) i nazwy zmiennych. Pod tymi liniami mogą stać zakomentowane wartości drugiego serwera - przełączenie polega na zakomentowaniu jednej linii i odkomentowaniu drugiej, bez przepisywania.</li>
+  <li><b>Baza wiedzy.</b> Jeśli wiedza zespołu leży poza repozytorium, wpisz jej ścieżkę bezwzględną w <code>paths.wiedza</code>. Uzupełnij puste pliki wiedzy tym, co zespół wie o systemach i frameworkach robota.</li>
+  <li><b>Sprawdzenie.</b> Uruchom <code>python -m tests.probe_llm</code> dla obu profili (oczekiwane OK) i <code>python -m pytest tests/unit</code> (oczekiwane: 448 testów przechodzi, 2 są pominięte; testy nie łączą się z siecią). Gdy narzędzie diagnostyczne zgłasza błąd parametru, popraw <code>params</code> profilu - program przekazuje je do serwera bez zmian.</li>
+  <li><b>Pierwszy przebieg.</b> Uruchom program na robocie. Jeśli katalog robota jest tylko do odczytu, skopiuj robota w miejsce z prawem zapisu, bo wyniki powstają w katalogu robota.</li>
+ </ol>
 
-<h2>Pojęcia, które warto znać</h2>
-<dl class="gl">
- <dt>Notatka pliku</dt><dd>Podstawowy produkt: opis jednego pliku robota według szablonu <code>formaty/notatka.md</code> (cel, funkcje z liniami, czynności, dane, błędy, systemy, braki wiedzy...).</dd>
- <dt>Plan</dt><dd>Jedno wywołanie modelu na robota: podsumowanie, framework (albo „brak”) i pliki wiedzy potrzebne robotowi.</dd>
- <dt>Technologia</dt><dd>Klasa w <code>decodagents/technologies/</code>, która wie, które pliki są kodem, od czego robot startuje i gdzie są jednostki kodu. Rdzeń nie zna żadnego języka.</dd>
- <dt>Baza wiedzy</dt><dd>Katalog <code>wiedza/</code> w dowolnej formie; <code>wiedza/index.md</code> dostaje każdy agent, resztę wskazuje plan.</dd>
- <dt>Kontrola formy</dt><dd>Kod sprawdza nagłówki odpowiedzi (i kontrole dodatkowe, np. linie w notatce); przy problemach prosi model o poprawkę, najwyżej <code>llm.form_fix_attempts</code> razy.</dd>
- <dt>Recenzja</dt><dd>Jedna runda na plik: recenzent wskazuje braki notatki względem kodu, notatka jest raz poprawiana.</dd>
- <dt>Kawałki</dt><dd>Plik dłuższy niż <code>analysis.chunk_lines</code> jest opisywany częściami po granicach jednostek, a redaktor scala notatki części.</dd>
-</dl>
+ <h2 id="wyniki">Co powstaje w katalogu wyników</h2>
+ <p>Wszystkie wyniki trafiają do katalogu <code>decodagents_notes</code> wewnątrz katalogu robota. Program niczego innego w robocie nie zmienia. Przy każdym uruchomieniu katalog wyników jest czyszczony i tworzony od nowa, ale tylko wtedy, gdy ma znacznik programu - katalog o tej nazwie bez znacznika program zostawia nietknięty i zgłasza błąd.</p>
+ <div class="scroll"><table>
+  <tr><th>Plik</th><th>Kto pisze</th><th>Do czego służy</th></tr>
+  <tr><td><code>index.md</code></td><td>kod</td><td>Punkt startu: nagłówek z technologią i frameworkiem, opis robota z planu, punkty wejścia, kolejność czytania, spis notatek z pierwszym zdaniem celu każdego pliku, opis plików wyników, drzewo plików z rolami i sekcja „Pokrycie” z tym, czego brakuje.</td></tr>
+  <tr><td><code>starting_prompt.md</code></td><td>kopia szablonu</td><td>Instrukcja dla przyszłego modelu: zacznij od indeksu, odpowiadaj tylko z notatek, cytuj <code>plik:linia</code>, mów wprost, czego nie wiesz.</td></tr>
+  <tr><td><code>notatki/pliki/&lt;ścieżka&gt;.md</code></td><td>model + kod</td><td>Notatka jednego pliku robota (kod, konfiguracja, skrypt uruchamiający): cel, rola, funkcje z zakresami linii, czynności, dane, ustawienia, błędy, systemy, braki wiedzy.</td></tr>
+  <tr><td><code>notatki/przebieg_frameworku.md</code>, <code>przebieg_transakcji.md</code></td><td>model</td><td>Dla robota z frameworkiem: etapy frameworka z kodem robota i przebieg jednej transakcji z decyzjami, błędami i stanami końcowymi.</td></tr>
+  <tr><td><code>notatki/przebieg.md</code></td><td>model</td><td>Dla robota bez frameworka (zamiast dwóch powyższych): skąd robot startuje, kroki, pętle i drogi zakończenia.</td></tr>
+  <tr><td><code>notatki/pytania_kontrolne.md</code></td><td>model + kod</td><td>Po trzy pytania z kodu każdego pliku z miejscem odpowiedzi <code>plik:linia</code> - człowiek sprawdza nimi, czy notatki wystarczają.</td></tr>
+  <tr><td><code>notatki/braki_wiedzy.md</code></td><td>kod</td><td>Zebrane sekcje „Braki wiedzy” wszystkich notatek z odsyłaczami: lista tego, co zespół powinien dopisać do <code>wiedza/</code>.</td></tr>
+  <tr><td><code>notatki/uwagi_recenzji.md</code></td><td>kod</td><td>Uwagi recenzenta do każdej notatki i informacja, czy poprawka według nich została naniesiona.</td></tr>
+  <tr><td><code>notatki/_robocze/</code></td><td>kod</td><td><code>plan.md</code> (plan robota od modelu) i <code>run_log.txt</code> (pełny log przebiegu z każdym wywołaniem modelu) - diagnostyka, nie część zestawu dla modelu.</td></tr>
+ </table></div>
 
-<h2>Czym różni się od wersji 1</h2>
-<div class="scroll"><table>
- <tr><th>Obszar</th><th>v1</th><th>v2</th></tr>
- <tr><td>Logika pakietu (linie, które coś robią)</td><td>3334</td><td>2149 (−36%)</td></tr>
- <tr><td>Węzły grafu / klasy danych / szablony</td><td>16 / 27 / 17</td><td>6 / 6 / 9</td></tr>
- <tr><td>Kto agreguje</td><td>kod: dane, błędy, ustawienia, słowniczek, przekroje</td><td>przyszły model w chwili pytania; kod składa tylko indeks, pytania i raporty zbiorcze</td></tr>
- <tr><td>Składnia notatek</td><td>sztywne linie i mini-język szablonów</td><td>wolny tekst; sztywne tylko „Funkcje” i odwołania <code>funkcja:linia</code></td></tr>
- <tr><td>Plan</td><td>wskazówka i wiedza na każdy plik</td><td>jeden plan na robota; kolejność czytania liczy skaner</td></tr>
- <tr><td>Tryby programu</td><td><code>--tylko-skan</code>, <code>--od-notatek</code>, <code>--wyniki</code></td><td>brak: jeden argument</td></tr>
- <tr><td>Styl kodu</td><td>funkcje</td><td>klasy-feature z <code>run()</code> jako spisem treści</td></tr>
- <tr><td>Robot 03, profil medium</td><td>32 wywołania, 330 s</td><td>32 wywołania, 231 s, ok. 20% mniej tokenów wyjścia</td></tr>
-</table></div>
+ <h2 id="kilocode">Jak użyć wyników w kilocode</h2>
+ <ol class="plain">
+  <li>Otwórz w kilocode <b>tylko</b> katalog <code>decodagents_notes</code> robota - bez kodu robota, żeby model odpowiadał z notatek, a nie z kodu.</li>
+  <li>Wklej treść <code>starting_prompt.md</code> jako pierwszą wiadomość.</li>
+  <li>Zadawaj pytania o robota. Model powinien podawać źródło (notatkę i <code>plik:linia</code> z notatki) i mówić wprost, czego w notatkach nie ma.</li>
+  <li>Sprawdź jakość zestawu pytaniami z <code>notatki/pytania_kontrolne.md</code>: dobra odpowiedź wskazuje miejsce podane przy pytaniu. Zadaj też kilka pytań przekrojowych, np. „jakie systemy i z jakimi dostępami”, „co się dzieje przy błędzie biznesowym”.</li>
+ </ol>
 
-<h2>Jak czytać tę dokumentację</h2>
-<div class="cards">
- <a href="#struktura"><b>Struktura</b><span>co leży w którym katalogu i pliku</span></a>
- <a href="#przeplyw"><b>Przepływ</b><span>sześć węzłów: co czytają, co robią, co zapisują</span></a>
- <a href="#konfiguracja"><b>Konfiguracja</b><span>wszystko, co zmienisz bez programowania</span></a>
- <a href="#rozszerzenia"><b>Rozszerzenia</b><span>co zmienić, w którym pliku</span></a>
- <a href="#przewodnik"><b>Przewodnik</b><span>zasady, warstwy, testy, diagnoza</span></a>
-</div>
+ <h2>Pojęcia, które warto znać</h2>
+ <dl class="gl">
+  <dt>Notatka pliku</dt><dd>Podstawowy produkt programu: opis jednego pliku robota według szablonu <code>formaty/notatka.md</code>. Sekcje wymagane to cel, rola w przepływie, a dla kodu także funkcje i czynności; pozostałe sekcje (dane, ustawienia, błędy, systemy, wymagania środowiska, terminy, uwagi utrzymaniowe, niepewne) są opcjonalne i puste dostają słowo „Brak.”.</dd>
+  <dt>Plan</dt><dd>Jedno wywołanie modelu na całego robota: podsumowanie, framework (nazwa i plik wiedzy albo „brak”) i lista plików wiedzy potrzebnych robotowi. Plan nie ustala kolejności czytania - tę liczy skaner.</dd>
+  <dt>Technologia</dt><dd>Klasa w <code>decodagents/technologies/</code>, która wie, które pliki robota są kodem, od czego robot startuje i gdzie w pliku zaczynają się i kończą funkcje. Rdzeń programu nie zna żadnego języka; dziś zaimplementowany jest Python.</dd>
+  <dt>Baza wiedzy</dt><dd>Katalog <code>wiedza/</code> w dowolnej formie. Plik <code>wiedza/index.md</code> (spis plików i zasady ogólne zespołu) dostaje każdy agent; pozostałe pliki wybiera plan.</dd>
+  <dt>Kontrola formy</dt><dd>Kod sprawdza, czy odpowiedź modelu ma wszystkie wymagane sekcje szablonu, oraz kontrole dodatkowe danego agenta (np. czy funkcje i numery linii w notatce istnieją w kodzie). Przy problemach prosi model o poprawkę, najwyżej <code>llm.form_fix_attempts</code> razy.</dd>
+  <dt>Recenzja</dt><dd>Jedna runda na plik: recenzent porównuje notatkę z całym kodem i wypisuje braki oraz błędy merytoryczne, a notatka jest raz poprawiana. Kolejnej recenzji nie ma.</dd>
+  <dt>Kawałki</dt><dd>Plik dłuższy niż <code>analysis.chunk_lines</code> jest opisywany częściami cięty po granicach funkcji; każda część widzi cel, czynności i błędy części poprzednich, a redaktor scala je w jedną notatkę.</dd>
+  <dt>Send</dt><dd>Mechanizm LangGraph, który uruchamia ten sam węzeł wiele razy równolegle - u nas po jednym obiekcie na plik robota, najwyżej <code>llm.max_concurrency</code> naraz.</dd>
+ </dl>
+
+ <h2>Czym różni się od wersji 1</h2>
+ <div class="scroll"><table>
+  <tr><th>Obszar</th><th>v1</th><th>v2</th></tr>
+  <tr><td>Logika pakietu (linie, które coś robią)</td><td>3334</td><td>2149, o 36% mniej</td></tr>
+  <tr><td>Węzły grafu, klasy danych, szablony</td><td>16, 27, 17</td><td>6, 6, 9</td></tr>
+  <tr><td>Kto agreguje</td><td>kod: dane, błędy, ustawienia, słowniczek, przekroje, przegląd od modelu</td><td>przyszły model w chwili pytania; kod składa tylko indeks, pytania kontrolne i dwa raporty zbiorcze</td></tr>
+  <tr><td>Składnia notatek</td><td>sztywne linie i mini-język szablonów</td><td>wolny tekst; sztywna jest tylko lista „Funkcje” i odwołania <code>funkcja:linia</code></td></tr>
+  <tr><td>Plan</td><td>wskazówka, wiedza i kolejność na każdy plik</td><td>jeden plan na robota; kolejność czytania liczy skaner</td></tr>
+  <tr><td>Recenzja</td><td>kilka rund z pętlą w grafie</td><td>jedna runda wewnątrz notatki pliku</td></tr>
+  <tr><td>Tryby programu</td><td><code>--tylko-skan</code>, <code>--od-notatek</code>, <code>--wyniki</code></td><td>brak: jeden argument</td></tr>
+  <tr><td>Styl kodu</td><td>funkcje</td><td>klasy-feature z metodą <code>run()</code> jako spisem treści</td></tr>
+  <tr><td>Robot 03, profil medium</td><td>32 wywołania, 330 s, 120 tys. tokenów wyjścia</td><td>32 wywołania, 231 s, 95 tys. tokenów wyjścia</td></tr>
+ </table></div>
+
+ <h2>Jak czytać tę dokumentację</h2>
+ <div class="cards">
+  <a href="#struktura"><b>Struktura projektu</b><span>Co leży w którym katalogu i pliku; najedź na element, aby zobaczyć opis.</span></a>
+  <a href="#przeplyw"><b>Przepływ działania</b><span>Graf sześciu węzłów i opis każdego kroku: co czyta, co robi, co zapisuje.</span></a>
+  <a href="#konfiguracja"><b>Konfiguracja</b><span>Wszystko, co zmienisz bez programowania: config, szablony, prompty, wiedza.</span></a>
+  <a href="#rozszerzenia"><b>Rozszerzenia</b><span>Co zmienić i w którym pliku, gdy dochodzi system, format, model albo technologia.</span></a>
+  <a href="#przewodnik"><b>Przewodnik dewelopera</b><span>Zasady, warstwy, kolejność czytania kodu, testy, diagnoza błędów.</span></a>
+ </div>
 </section>
 
 <!-- ============================== STRUKTURA ============================== -->
-<section class="tab" id="struktura">
-<h1>Struktura projektu</h1>
-<p class="lead">Rdzeń w <code>decodagents/</code>, wszystko, co zmienia zespół bez programowania, w <code>config.yaml</code>, <code>formaty/</code>, <code>prompts/</code> i <code>wiedza/</code>.</p>
-<div class="tree">decodagents/                     <span>repozytorium, gałąź v2</span>
-├─ main.py                       <span>jeden argument → DecodagentsRun(path).run()</span>
-├─ config.yaml                   <span>jedyny plik konfiguracyjny</span>
-├─ requirements.txt              <span>pyyaml, pytest, langchain-core, langchain-openai, jinja2, langgraph</span>
-├─ README.md                     <span>instalacja i użycie</span>
-├─ AGENTS.md                     <span>zasady pracy w tym repozytorium</span>
-├─ general_coding_standards.md   <span>ogólne standardy kodowania zespołu</span>
-├─ decodagents/
-│  ├─ run.py          DecodagentsRun      <span>cały przebieg: config, katalog wyników, log, graf, podsumowanie</span>
-│  ├─ graph.py        RunGraph            <span>graf 6 węzłów; węzły to cienkie opakowania klas</span>
-│  ├─ state.py        RunState            <span>stan grafu i reducery list wyników</span>
-│  ├─ context.py      RunContext          <span>wspólne obiekty: config, log, wiedza, katalog wyników, model, prompty</span>
-│  ├─ config.py       Config              <span>wczytanie i sprawdzenie config.yaml</span>
-│  ├─ model.py        SourceFile · ProjectMap · Plan · NoteResult   <span>klasy wymiany</span>
-│  ├─ tools.py        funkcje bezstanowe  <span>odczyt obcych plików, numery linii, maskowanie sekretów, sekcje Markdown</span>
-│  ├─ llm.py          ModelClient         <span>jedyne miejsce z ChatOpenAI; tokeny i czas do logu</span>
-│  ├─ generate.py     Generation          <span>wywołanie → kontrola formy → poprawka</span>
-│  ├─ formats.py      Template            <span>sekcje i wymagalność z szablonu, wycinanie sekcji</span>
-│  ├─ prompts.py      PromptBuilder       <span>system + zasady formy + user (Jinja2) + wiedza ogólna</span>
-│  ├─ knowledge.py    KnowledgeBase       <span>wiedza/index.md, lista plików, treść pliku</span>
-│  ├─ output.py       OutputDir           <span>znacznik, czyszczenie, bezpieczny zapis</span>
-│  ├─ progress.py     RunLog              <span>linie postępu, run_log.txt, suma tokenów i czasu</span>
-│  ├─ scanner.py      ProjectScanner      <span>mapa projektu bez modelu</span>
-│  ├─ chunks.py       CodeChunks          <span>podział długiego pliku</span>
-│  ├─ note_check.py   LineReferenceCheck  <span>czy funkcje i linie w notatce zgadzają się z kodem</span>
-│  ├─ reports.py      NoteReports         <span>braki_wiedzy.md, uwagi_recenzji.md</span>
-│  ├─ agents/
-│  │  ├─ planner.py      Planner          <span>plan robota (model)</span>
-│  │  ├─ file_note.py    FileNote         <span>notatka pliku: analiza, kawałki, recenzja, poprawka, kontrola linii (model)</span>
-│  │  ├─ flow_writer.py  FlowWriter       <span>przebiegi (model)</span>
-│  │  ├─ examiner.py     Examiner         <span>pytania kontrolne z kodu (model)</span>
-│  │  └─ index_writer.py IndexWriter      <span>index.md i pytania_kontrolne.md (bez modelu)</span>
-│  └─ technologies/
-│     ├─ base.py      Technology · TechnologyLoader · EntryPoint · Unit  <span>kontrakt i ładowanie</span>
-│     ├─ python.py    Python              <span>pełna implementacja</span>
-│     ├─ uipath.py    UiPath              <span>pusta klasa: kroki i szkielet metod w docstringach</span>
-│     ├─ nice.py      Nice                <span>pusta klasa: kroki i szkielet metod w docstringach</span>
-│     └─ README.md                        <span>przepis dla autora technologii</span>
-├─ formaty/       <span>szablony wszystkich plików wyników + README (co wolno zmienić bez kodu)</span>
-├─ prompts/       <span>planner, analyst, editor, reviewer, flow_writer, examiner + zasady_formy.md, poprawa_formy.md</span>
-├─ wiedza/        <span>index.md, frameworki/, systemy/, technologie/</span>
-├─ tests/         <span>fakes.py, helpers.py, probe_llm.py, logic_lines.py, unit/, przyklady/</span>
-├─ docs/          <span>ta dokumentacja</span>
-└─ dev_log/       <span>plan, kroki, raporty wykonania, wdrozenie_v2.md, porownanie_v1_v2.md</span></div>
+<section class="tab" id="struktura" hidden>
+ <h1>Struktura projektu</h1>
+ <p class="lead">Najedź myszką na element (albo dotknij go na telefonie), aby zobaczyć, czym jest i jaką rolę pełni w projekcie. Kliknięcie przypina opis, klawisz Esc go zamyka.</p>
+ <div class="legend">
+  <span><i class="mk ai"></i>woła model AI</span>
+  <span><i class="mk"></i>kod bez modelu</span>
+  <span><i class="mk cfg"></i>treść i konfiguracja: zmiana bez programowania</span>
+  <span><i class="mk gen"></i>generowane przez program, poza repozytorium</span>
+ </div>
 
-<h2>Warstwy</h2>
-<div class="scroll"><table>
- <tr><th>Warstwa</th><th>Moduły</th><th>Zna</th></tr>
- <tr><td>Program</td><td><code>main.py</code>, <code>run.py</code></td><td>config, katalog wyników, log, graf</td></tr>
- <tr><td>Orkiestracja</td><td><code>graph.py</code>, <code>state.py</code></td><td>klasy-feature i klasy wymiany</td></tr>
- <tr><td>Feature'y</td><td><code>scanner.py</code>, <code>agents/*</code>, <code>reports.py</code></td><td>klasy usługowe, klasy wymiany, <code>tools.py</code>, kontrakt technologii</td></tr>
- <tr><td>Usługi</td><td><code>context.py</code>, <code>config.py</code>, <code>llm.py</code>, <code>generate.py</code>, <code>formats.py</code>, <code>prompts.py</code>, <code>knowledge.py</code>, <code>output.py</code>, <code>progress.py</code>, <code>chunks.py</code>, <code>note_check.py</code></td><td>siebie nawzajem i <code>tools.py</code></td></tr>
- <tr><td>Wymienne</td><td><code>technologies/*</code></td><td>tylko <code>base.py</code></td></tr>
- <tr><td>Podstawy</td><td><code>model.py</code>, <code>tools.py</code></td><td>nic z projektu (poza <code>base.py</code> w <code>model.py</code>)</td></tr>
-</table></div>
+ <div class="map">
+  <div class="grp">
+   <button class="it dir" data-w="Katalog główny repozytorium. Wszystkie polecenia (program, testy, diagnostyka) uruchamiamy z tego katalogu." data-r="Moduły uruchamia się przez python -m z tego katalogu, dzięki czemu importy decodagents.* działają bez instalowania pakietu.">decodagents/ (repo)</button>
+   <ul class="tr">
+    <li><button class="it" data-w="Punkt wejścia programu uruchamiany z PowerShella: python main.py &lt;katalog robota&gt;." data-r="Odczytuje dokładnie jeden argument i przekazuje go klasie DecodagentsRun. Brak argumentu albo ich nadmiar kończy się krótką instrukcją użycia i kodem wyjścia 2. Nie ma opcji - wszystkie ustawienia są w config.yaml."><i class="mk"></i>main.py</button></li>
+    <li><button class="it" data-w="Jedyny plik konfiguracyjny: profile modeli i przypisanie agentów, ścieżka bazy wiedzy, lista technologii, reguły skanera i analizy." data-r="Trzyma tylko nazwy zmiennych środowiskowych z kluczem i adresem modelu, nigdy wartości. Pod liniami profili mogą stać zakomentowane wartości drugiego serwera modeli. Przy starcie Config sprawdza to, co psułoby przebieg: profile agentów, wymagane klucze, istnienie katalogu wiedzy, niepustą listę technologii."><i class="mk cfg"></i>config.yaml</button></li>
+    <li><button class="it" data-w="Bezpośrednie zależności: pyyaml, pytest, langchain-core, langchain-openai, jinja2, langgraph." data-r="Bez numerów wersji i bez zależności pośrednich. Nowa biblioteka wymaga zgody zespołu (zasada w AGENTS.md)."><i class="mk cfg"></i>requirements.txt</button></li>
+    <li><button class="it" data-w="Instrukcja dla nowej osoby: instalacja, dostęp do modelu, uruchomienie, wyniki, kilocode, baza wiedzy, ustawienia, testy." data-r="Pozwala uruchomić narzędzie i rozwijać bazę wiedzy bez czytania kodu. Odsyła do formaty/README.md, technologies/README.md i tej dokumentacji."><i class="mk cfg"></i>README.md</button></li>
+    <li><button class="it" data-w="Zasady pracy w tym repozytorium dla ludzi i modeli AI piszących kod." data-r="Struktura katalogów, sposób pracy (krok, test, commit; zgoda przy zmianie planu), środowisko, zasady architektury, uszczegółowienia standardów dla decodagents, budżety rozmiaru kodu i lista rzeczy, których nie proponujemy bez prośby."><i class="mk cfg"></i>AGENTS.md</button></li>
+    <li><button class="it" data-w="Ogólne standardy kodowania zespołu, wspólne dla wszystkich projektów." data-r="Zasady nadrzędne (prostota, liniowość, jedna odpowiedzialność, niezależność modułów, oddzielenie stanu od pomocników), kod obiektowy z run() jako spisem treści, styl, komentarze, docstringi, błędy, testy, rozmiar, dokumentacja i zasada dopisywania nowych reguł za zgodą dewelopera."><i class="mk cfg"></i>general_coding_standards.md</button></li>
+   </ul>
+  </div>
+
+  <div class="grp">
+   <button class="it dir" data-w="Rdzeń programu: moduły, które nie znają żadnego języka, frameworka ani systemu." data-r="Warstwy od dołu: klasy wymiany i funkcje bezstanowe, usługi (config, model, szablony, prompty, log, katalog wyników), feature'y (skaner, agenci, raporty), orkiestracja (graf), program (run.py).">decodagents/</button>
+   <ul class="tr">
+    <li><button class="it" data-w="DecodagentsRun: cały przebieg programu jako jedna klasa." data-r="run() po kolei: wczytanie configu, przygotowanie katalogu wyników z kopią starting_prompt.md (błąd na tym etapie to jedna linia komunikatu i kod 1), otwarcie logu, utworzenie kontekstu i uruchomienie grafu, podsumowanie w logu: technologia i pliki, notatki, framework, zużycie modeli, miejsce wyników. Ctrl+C daje kod 130, inny błąd - traceback w logu i kod 1."><i class="mk"></i>run.py</button></li>
+    <li><button class="it" data-w="RunGraph: graf LangGraph z sześcioma węzłami." data-r="scan → planner → file_note (Send, po jednym na plik) → flows → examiner (Send, po jednym na plik z notatką) → index. Każdy węzeł to cienkie opakowanie: tworzy obiekt klasy, woła run() i zwraca zmianę stanu. Robot bez plików do notatek kończy graf po plannerze."><i class="mk"></i>graph.py</button></li>
+    <li><button class="it" data-w="RunState: stan grafu przekazywany między węzłami." data-r="Pola: project_root, project_map, plan oraz listy notes_lst, questions_lst, problems_lst. Listy mają regułę łączenia operator.add, więc równoległe węzły dopisują do nich wyniki bez nadpisywania."><i class="mk"></i>state.py</button></li>
+    <li><button class="it" data-w="RunContext: obiekty wspólne dla wszystkich węzłów." data-r="Config, log, katalog wyników, baza wiedzy (z treścią wiedza/index.md), klient modeli, budowniczy promptów i Generation. Tworzony raz na przebieg; w testach jego klient modeli dostaje udawany model."><i class="mk"></i>context.py</button></li>
+    <li><button class="it" data-w="Config: wczytanie i sprawdzenie config.yaml." data-r="Sprawdza tylko to, co psuje przebieg: czy każdy agent ma istniejący profil, czy profile mają wymagane klucze, czy katalog wiedzy istnieje i czy lista technologii nie jest pusta. Błąd to ConfigError z nazwą klucza, zanim padnie pierwsze wywołanie modelu. Wynik udostępnia w atrybutach, bo czytają go wszyscy."><i class="mk"></i>config.py</button></li>
+    <li><button class="it" data-w="Klasy wymiany danych: SourceFile, ProjectMap, Plan, NoteResult." data-r="Jedyne, co jedna klasa-feature wie o drugiej. ProjectMap to wynik skanu (pliki z rolami, technologia, punkty wejścia, kolejność czytania, sekrety, puste pliki), Plan - wynik plannera, NoteResult - wynik notatki jednego pliku (tekst, problemy, uwagi recenzji, błąd)."><i class="mk"></i>model.py</button></li>
+    <li><button class="it" data-w="Funkcje bezstanowe, jedyne miejsce na funkcje w projekcie." data-r="read_text_safe (odczyt obcego pliku: BOM, UTF-8, cp1250, końce linii), number_lines, count_lines, mask_secrets (maskuje grupę wartosc wzorców sekretów), find_sections, remove_dev_comments, safe_join (ścieżka nie wychodzi poza katalog), matches_any_pattern. Bez wiedzy o projekcie."><i class="mk"></i>tools.py</button></li>
+    <li><button class="it" data-w="ModelClient: jedyne miejsce, które tworzy klienta modelu (ChatOpenAI) i woła model." data-r="Klucz i adres bierze ze zmiennych środowiskowych z profilu, params przekazuje bez zmian. Pusta odpowiedź - jedno ponowienie; odpowiedź ucięta na limicie - błąd z końcówką i podpowiedzią o max_tokens. Każde wywołanie zapisuje w logu linię z tokenami, finish_reason i czasem."><i class="mk ai"></i>llm.py</button></li>
+    <li><button class="it" data-w="Generation: wspólna droga każdej odpowiedzi modelu." data-r="Wywołanie, kontrola nagłówków szablonu i kontrole dodatkowe agenta (np. zgodność linii z kodem), przy problemach prośba o poprawkę z listą problemów (prompts/poprawa_formy.md), najwyżej form_fix_attempts razy; wynik to lepsza wersja i problemy, które zostały."><i class="mk ai"></i>generate.py</button></li>
+    <li><button class="it" data-w="Template: szablon Markdown z katalogu formaty/." data-r="Czyta nagłówki sekcji, ich wymagalność (wymagane, opcjonalne, wymagane dla roli) i instrukcje; sprawdza brak wymaganych sekcji, wycina sekcję po nazwie, uzupełnia puste sekcje opcjonalne słowem Brak., czyta linię źródła z notatek i daje tekst szablonu do promptu bez komentarzy dev."><i class="mk"></i>formats.py</button></li>
+    <li><button class="it" data-w="PromptBuilder: wiadomości dla modelu z plików prompts/." data-r="system.md z dołączonymi zasady_formy.md oraz user.md przez Jinja2 (StrictUndefined: brak zmiennej to błąd, nie pusty tekst) z blokiem wiedza_ogolna zawierającym wiedza/index.md. Buduje też prośbę o poprawkę formy."><i class="mk"></i>prompts.py</button></li>
+    <li><button class="it" data-w="KnowledgeBase: dostęp do bazy wiedzy zespołu." data-r="Daje treść wiedza/index.md, listę ścieżek pozostałych plików (dla plannera) i treść wskazanego pliku, tylko z katalogu wiedzy. Pusty plik to pusty tekst, nie błąd. Niczego w plikach nie parsuje."><i class="mk"></i>knowledge.py</button></li>
+    <li><button class="it" data-w="OutputDir: bezpieczny katalog wyników w katalogu robota." data-r="Tworzy decodagents_notes ze znacznikiem notatki/.decodagents_output, czyści tylko katalog ze znacznikiem (obcy katalog zostaje i program zgłasza błąd), zapisuje pliki tylko wewnątrz katalogu wyników, kopiuje starting_prompt.md bez komentarzy dev."><i class="mk"></i>output.py</button></li>
+    <li><button class="it" data-w="RunLog: log przebiegu na ekranie i w pliku _robocze/run_log.txt." data-r="Linie w postaci [godzina] etap: tekst, czas etapów (start i koniec z czasem albo przerwany po), traceback błędu tylko w pliku, sumy tokenów i czasu modeli do podsumowania. Bezpieczny przy równoległych zapisach."><i class="mk"></i>progress.py</button></li>
+    <li><button class="it" data-w="ProjectScanner: mapa projektu bez modelu." data-r="Lista plików bez scan.ignore, katalogów z pyvenv.cfg i decodagents_notes; sekrety; technologia z configu; role (kod, uruchamianie, konfiguracja, zależności, dokumentacja, inne); liczba linii; jednostki kodu; punkty wejścia; kolejność czytania: najpierw punkty wejścia, potem pozostałe pliki z notatką według ścieżki."><i class="mk"></i>scanner.py</button></li>
+    <li><button class="it" data-w="CodeChunks: podział długiego pliku na kawałki." data-r="Tnie po granicach jednostek (funkcji, metod); gdy w zasięgu nie ma granicy, tnie w środku z zakładką 5 linii. Mechanizm przeniesiony z v1 bez zmian zachowania."><i class="mk"></i>chunks.py</button></li>
+    <li><button class="it" data-w="LineReferenceCheck: zgodność notatki z kodem." data-r="Sprawdza, czy pozycje sekcji Funkcje istnieją w jednostkach kodu (tolerancja 2 linii zakresu) i czy odwołania funkcja:linia mieszczą się w zakresie funkcji i w pliku. Problemy wracają do modelu jako błędy formy."><i class="mk"></i>note_check.py</button></li>
+    <li><button class="it" data-w="NoteReports: raporty zbiorcze braki_wiedzy.md i uwagi_recenzji.md." data-r="Zbiera sekcje Braki wiedzy ze wszystkich notatek (pomija Brak.) i uwagi recenzji z informacją, czy poprawka została naniesiona. Wołany przez IndexWriter."><i class="mk"></i>reports.py</button></li>
+    <li><button class="it dir" data-w="Agenci: klasy-feature, z których cztery wołają model, a jedna składa wyniki kodem." data-r="Każdy agent ma run(), dostaje kontekst i klasy wymiany, zwraca wynik; węzeł grafu tylko go tworzy i woła.">agents/</button>
+     <ul class="tr">
+      <li><button class="it" data-w="Planner: plan całego robota w jednym wywołaniu modelu." data-r="Dostaje mapę bez kodu, pliki zależności, wiedza/index.md i listę plików wiedzy. PlanCheck sprawdza linie Framework i Wiedza (wskazane pliki muszą istnieć). Zapisuje _robocze/plan.md. Brak planu zatrzymuje przebieg."><i class="mk ai"></i>planner.py</button></li>
+      <li><button class="it" data-w="FileNote: notatka jednego pliku robota." data-r="Odczyt kodu przez technologię (sekrety zamaskowane), wiedza robota, analityk (albo kawałki i redaktor), recenzja i jedna poprawka, kontrola linii, nagłówek od kodu, zapis notatki/pliki/&lt;plik&gt;.md. Wyjątek pliku daje NoteResult z błędem - reszta przebiegu idzie dalej."><i class="mk ai"></i>file_note.py</button></li>
+      <li><button class="it" data-w="FlowWriter: przebiegi uruchomienia robota." data-r="Z frameworkiem w planie pisze przebieg frameworka i przebieg transakcji, bez frameworka - jeden przebieg. Wejście to wycinki notatek według linii źródła z notatek w szablonie, w kolejności czytania. Błąd jednego przebiegu nie blokuje drugiego."><i class="mk ai"></i>flow_writer.py</button></li>
+      <li><button class="it" data-w="Examiner: trzy pytania kontrolne z kodu jednego pliku." data-r="Model dostaje kod pliku bez notatki. QuestionCheck pilnuje dokładnie trzech pytań i miejsca odpowiedzi Gdzie w kodzie: plik:linia w badanym pliku i w jego liniach. Błąd daje pustą część i wpis w logu."><i class="mk ai"></i>examiner.py</button></li>
+      <li><button class="it" data-w="IndexWriter: index.md i pytania_kontrolne.md bez modelu." data-r="Składa pytania w kolejności czytania, woła NoteReports, a index.md buduje po sekcjach szablonu: sześć sekcji składa kod (O projekcie, Punkty wejścia, Kolejność czytania, Spis notatek, Drzewo plików, Pokrycie), pozostałe kopiuje z szablonu."><i class="mk"></i>index_writer.py</button></li>
+     </ul>
+    </li>
+    <li><button class="it dir" data-w="Technologie: jedyne miejsce wiedzy o językach i narzędziach RPA." data-r="Nowa technologia to jedna klasa, wpis w config.yaml i pliki wiedzy - bez zmian w grafie, agentach i formatach.">technologies/</button>
+     <ul class="tr">
+      <li><button class="it" data-w="Kontrakt technologii i jej ładowanie: Technology, TechnologyLoader, EntryPoint, Unit." data-r="Metody wymagane (detect, is_source, find_entrypoints) bez implementacji rzucają NotImplementedError; opcjonalne (find_units, prepare_code) mają zachowanie domyślne. TechnologyLoader importuje technologies/&lt;nazwa&gt;.py z listy w configu i bierze pierwszą, która rozpozna projekt; czyta też kod pliku z maskowaniem sekretów."><i class="mk"></i>base.py</button></li>
+      <li><button class="it" data-w="Technologia Python: pełna implementacja kontraktu." data-r="Kod to pliki .py; jednostki przez ast (funkcje, metody Klasa.metoda, klasy) z zakresami linii; punkty wejścia z bloku if __name__ == __main__ i z wywołań w skryptach .bat, .cmd, .ps1. Plik z błędem składni daje brak danych, nie błąd."><i class="mk"></i>python.py</button></li>
+      <li><button class="it" data-w="Technologia UiPath: pusta klasa czekająca na implementację." data-r="Opis modułu ma osiem kroków dla autora, a opis klasy gotowy szkielet pięciu metod z akapitami Jak zaimplementować do skopiowania. Dopóki klasa jest pusta, włączenie uipath w configu kończy się komunikatem brak metody detect."><i class="mk"></i>uipath.py</button></li>
+      <li><button class="it" data-w="Technologia NICE: pusta klasa czekająca na implementację." data-r="Jak UiPath: kroki w opisie modułu, pytania do rozstrzygnięcia przez autora i szkielet metod z miejscami do uzupełnienia."><i class="mk"></i>nice.py</button></li>
+      <li><button class="it" data-w="Przepis dla autora technologii." data-r="Tabela kontraktu, wymagania wobec kodu klasy, kroki od pliku do sprawdzenia na robocie i działający przykład technologii Toy, który test uruchamia przez cały graf."><i class="mk cfg"></i>README.md</button></li>
+     </ul>
+    </li>
+   </ul>
+  </div>
+
+  <div class="grp">
+   <button class="it dir" data-w="Szablony wszystkich plików wyników." data-r="Zwykły Markdown: nagłówki sekcji i komentarze z wymagalnością oraz instrukcją dla modelu. Ten sam szablon trafia do promptu i służy kodowi do kontroli formy. Blok dev: ZAKRES EDYCJI na górze mówi, co wolno zmienić bez kodu.">formaty/</button>
+   <ul class="tr">
+    <li><button class="it" data-w="Szablon notatki pliku robota." data-r="Sekcje: Cel, Rola w przepływie, Funkcje, Czynności, Dane, Ustawienia, Błędy i wyjątki, Systemy i dostępy, Wymagania środowiska, Terminy, Braki wiedzy, Uwagi utrzymaniowe, Niepewne. Kod czyta nazwy Cel, Funkcje, Czynności, Błędy i wyjątki, Braki wiedzy."><i class="mk cfg"></i>notatka.md</button></li>
+    <li><button class="it" data-w="Szablon planu robota." data-r="Podsumowanie (trafia do index.md jako O projekcie), Framework (jedna linia: nazwa - wiedza: plik albo brak), Wiedza (ścieżki plików wiedzy albo brak)."><i class="mk cfg"></i>plan.md</button></li>
+    <li><button class="it" data-w="Szablon recenzji notatki." data-r="Jedna sekcja Uwagi: lista - [sekcja notatki] opis albo Brak uwag."><i class="mk cfg"></i>recenzja.md</button></li>
+    <li><button class="it" data-w="Szablony przebiegów: frameworka, transakcji i robota bez frameworka." data-r="Linia źródła z notatek wybiera sekcje notatek, które dostaje model (domyślnie Cel, Czynności, Błędy i wyjątki, Systemy i dostępy). Nazw sekcji przebiegu kod nie czyta, więc wolno je zmieniać."><i class="mk cfg"></i>przebieg*.md</button></li>
+    <li><button class="it" data-w="Szablon części pytań kontrolnych." data-r="Sekcja Pytania z trzema pytaniami, pod każdym linia Gdzie w kodzie: plik:linia sprawdzana przez QuestionCheck."><i class="mk cfg"></i>pytania_kontrolne.md</button></li>
+    <li><button class="it" data-w="Szablon indeksu, który w całości składa kod." data-r="Nagłówek ze znacznikami robot, technologia, framework, data; sześć sekcji składanych przez kod; sekcje Jak czytać ten zestaw i Pliki wyników to stały tekst kopiowany bez zmian - można dopisać kolejne takie sekcje."><i class="mk cfg"></i>index.md</button></li>
+    <li><button class="it" data-w="Instrukcja dla modelu, który odpowiada z notatek." data-r="Kopiowana na górę katalogu wyników bez podstawień. Treść zmienia zespół, o ile nazwy plików wyników w niej zgadzają się z układem katalogu."><i class="mk cfg"></i>starting_prompt.md</button></li>
+    <li><button class="it" data-w="Opis konwencji szablonów i tabela co wymaga zmiany kodu." data-r="Dla każdego szablonu: kto go pisze, które nazwy czyta kod (i w której klasie), a co wolno zmieniać swobodnie."><i class="mk cfg"></i>README.md</button></li>
+   </ul>
+  </div>
+
+  <div class="grp">
+   <button class="it dir" data-w="Prompty agentów: system.md (stałe instrukcje) i user.md (dane, Jinja2) w katalogu każdego agenta." data-r="Dane z kodu robota są zawsze w user, w znacznikach, co chroni przed instrukcjami ukrytymi w kodzie.">prompts/</button>
+   <ul class="tr">
+    <li><button class="it" data-w="Planista: plan robota." data-r="Dostaje mapę bez kodu, pliki zależności, listę plików wiedzy i szablon planu."><i class="mk cfg"></i>planner/</button></li>
+    <li><button class="it" data-w="Analityk: notatka pliku albo kawałka pliku." data-r="Dostaje kod z numerami linii, jednostki z zakresami, rolę pliku, plan, wiedzę robota i szablon notatki; zasada: tylko fakty z kodu i wiedzy, opisuj tylko to, czego dotyka ten plik."><i class="mk cfg"></i>analyst/</button></li>
+    <li><button class="it" data-w="Redaktor: scalenie notatek kawałków i poprawka według uwag bez kodu." data-r="Wie o zakładce między kawałkami; używany tylko dla plików dłuższych niż chunk_lines."><i class="mk cfg"></i>editor/</button></li>
+    <li><button class="it" data-w="Recenzent: braki i błędy merytoryczne notatki." data-r="Dostaje cały kod, notatkę, kontekst projektu i tę samą wiedzę; odpowiada w formacie recenzja.md."><i class="mk cfg"></i>reviewer/</button></li>
+    <li><button class="it" data-w="Autor przebiegów." data-r="Jeden prompt dla trzech rodzajów przebiegu (frameworku, transakcji, bez frameworka); dostaje wycinki notatek, punkty wejścia, plan i wiedzę frameworka."><i class="mk cfg"></i>flow_writer/</button></li>
+    <li><button class="it" data-w="Egzaminator: pytania kontrolne z kodu." data-r="Dostaje kod jednego pliku bez notatki i szablon pytań."><i class="mk cfg"></i>examiner/</button></li>
+    <li><button class="it" data-w="Zasady formy i prośba o poprawkę." data-r="zasady_formy.md jest doklejany do każdego system.md; poprawa_formy.md to wiadomość z listą problemów, gdy odpowiedź nie przeszła kontroli."><i class="mk cfg"></i>zasady_formy.md, poprawa_formy.md</button></li>
+   </ul>
+  </div>
+
+  <div class="grp">
+   <button class="it dir" data-w="Baza wiedzy zespołu w dowolnej formie." data-r="Kod niczego tu nie parsuje. Pusty plik oznacza wiedzę jeszcze nie spisaną - gdy notatka jej potrzebuje, trafia do braki_wiedzy.md.">wiedza/</button>
+   <ul class="tr">
+    <li><button class="it" data-w="Spis plików wiedzy i zasady ogólne zespołu." data-r="Dostaje go każdy agent. Jedno zdanie przy każdym pliku mówi, czego dotyczy - po nim planner wybiera pliki dla robota."><i class="mk cfg"></i>index.md</button></li>
+    <li><button class="it" data-w="Frameworki: roboforge (opisany), pythomation_v1, rpy, reframework (do uzupełnienia)." data-r="Plik frameworka wskazany w planie dostaje autor przebiegów i wszyscy agenci notatek."><i class="mk cfg"></i>frameworki/</button></li>
+    <li><button class="it" data-w="Systemy: omni, crm_fix, crm_mobile (do uzupełnienia)." data-r="Logowanie, dostępy, ograniczenia systemów, z którymi pracują roboty."><i class="mk cfg"></i>systemy/</button></li>
+    <li><button class="it" data-w="Technologie: python." data-r="Jak czytać robota w danej technologii; przy nowej technologii dochodzi tu jej plik."><i class="mk cfg"></i>technologie/</button></li>
+   </ul>
+  </div>
+
+  <div class="grp">
+   <button class="it dir" data-w="Testy i narzędzia diagnostyczne." data-r="python -m pytest tests/unit uruchamia testy jednostkowe bez sieci i kluczy.">tests/</button>
+   <ul class="tr">
+    <li><button class="it" data-w="Testy jednostkowe: jeden plik test_&lt;moduł&gt;.py na moduł." data-r="448 testów, kilkanaście sekund. Testują wynik run() klas-feature i metody publiczne klas usługowych; każda zmiana logiki przychodzi z testami."><i class="mk"></i>unit/</button></li>
+    <li><button class="it" data-w="Wspólne pomocniki testów." data-r="Ścieżki repozytorium, zapis plików, odczyt logu i wyników, przechwycenie ekranu, udawany model i jego odpowiedzi, kontekst przebiegu, robot testowy agentów. Pliki testów nie importują się nawzajem."><i class="mk"></i>helpers.py</button></li>
+    <li><button class="it" data-w="Udawany model czatu (FakeChatModel)." data-r="Prawdziwy model LangChain bez sieci: zwraca przygotowane odpowiedzi albo wynik funkcji, umie zasymulować ucięcie i błąd połączenia."><i class="mk"></i>fakes.py</button></li>
+    <li><button class="it" data-w="Diagnostyka serwera modeli: python -m tests.probe_llm --profile &lt;nazwa&gt;." data-r="Trzy sprawdzenia (proste wywołanie, instrukcja systemowa, długa odpowiedź Markdown), tokeny, czas, wynik OK albo BŁĄD z podpowiedzią. Pierwsza rzecz po instalacji na nowym komputerze."><i class="mk ai"></i>probe_llm.py</button></li>
+    <li><button class="it" data-w="Miara logiki kodu: python -m tests.logic_lines." data-r="Liczy linie, które coś robią (bez pustych, komentarzy, docstringów i dalszych linii sygnatur) na moduł i razem; cel całości to ok. 2150."><i class="mk"></i>logic_lines.py</button></li>
+    <li><button class="it" data-w="Projekty przykładowe i notatka wzorcowa." data-r="przyklady/python/ to mały robot do testów grafu i kontraktu technologii; przyklady/notatki/raport.py.md - wzorcowa notatka zgodna z szablonem."><i class="mk cfg"></i>przyklady/</button></li>
+   </ul>
+  </div>
+
+  <div class="grp">
+   <button class="it dir" data-w="Dokumentacja i dziennik projektu." data-r="docs/ zawiera ten plik; dev_log/ - plan, kroki, raporty wykonania z decyzjami, lista wdrożenia i porównanie z v1.">docs/, dev_log/</button>
+   <ul class="tr">
+    <li><button class="it" data-w="Ta dokumentacja." data-r="Jeden plik HTML bez zależności zewnętrznych; działa po otwarciu w przeglądarce."><i class="mk cfg"></i>docs/decodagents-dokumentacja.html</button></li>
+    <li><button class="it" data-w="Plan i kroki wersji 2." data-r="plan.md: wymagania, ustalenia, formaty, kontrakt technologii, budżety rozmiaru; plan_kroki.md: kroki faz A-H."><i class="mk cfg"></i>dev_log/plan.md, plan_kroki.md</button></li>
+    <li><button class="it" data-w="Raporty wykonania i tabele decyzji." data-r="Bieżący raport z fazami otwartymi i archiwa zamkniętych faz (wpisy kroków, decyzje z odrzuconymi wariantami)."><i class="mk cfg"></i>dev_log/raport_wykonania*.md</button></li>
+    <li><button class="it" data-w="Lista wdrożenia na komputer docelowy." data-r="Instalacja, konfiguracja, sprawdzenie modelu i testów, przebieg na robocie docelowym i punkty porównania z wynikami v1."><i class="mk cfg"></i>dev_log/wdrozenie_v2.md</button></li>
+   </ul>
+  </div>
+
+  <div class="grp gen">
+   <button class="it dir" data-w="Katalog wyników jednego przebiegu, tworzony w katalogu robota." data-r="Czyszczony przy każdym uruchomieniu tylko wtedy, gdy ma znacznik programu. Skaner zawsze go pomija.">&lt;robot&gt;/decodagents_notes/</button>
+   <ul class="tr">
+    <li><button class="it" data-w="Punkt startu zestawu." data-r="Składany kodem: opis robota, punkty wejścia, kolejność czytania, spis notatek, pliki wyników, drzewo plików i pokrycie."><i class="mk gen"></i>index.md</button></li>
+    <li><button class="it" data-w="Instrukcja dla przyszłego modelu." data-r="Kopia formaty/starting_prompt.md."><i class="mk gen"></i>starting_prompt.md</button></li>
+    <li><button class="it" data-w="Notatki plików, przebiegi, pytania kontrolne, braki wiedzy, uwagi recenzji." data-r="notatki/pliki/ ma strukturę katalogów robota: notatka pliku src/a.py to notatki/pliki/src/a.py.md."><i class="mk gen"></i>notatki/</button></li>
+    <li><button class="it" data-w="Pliki robocze: plan.md i run_log.txt." data-r="Diagnostyka przebiegu; przyszły model ich nie potrzebuje."><i class="mk gen"></i>notatki/_robocze/</button></li>
+   </ul>
+  </div>
+ </div>
 </section>
 
 <!-- ============================== PRZEPŁYW ============================== -->
-<section class="tab" id="przeplyw">
-<h1>Przepływ działania: od katalogu robota do zestawu notatek</h1>
-<p class="lead">Graf jest liniowy, bez pętli. Dwa węzły uruchamiają się równolegle, po jednym obiekcie na plik (<code>Send</code>, najwyżej <code>llm.max_concurrency</code> naraz).</p>
-<div class="legend"><span><i class="mk ai"></i>węzeł z modelem</span><span><i class="mk"></i>węzeł bez modelu</span></div>
-<div class="fig">
-<svg viewBox="0 0 1000 200" role="img" aria-label="Graf: scan, planner, file_note razy N, flows, examiner razy N, index">
- <defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#111"/></marker></defs>
- <path class="edge" d="M118,100 H148" marker-end="url(#ah)"/>
- <path class="edge" d="M268,100 H298" marker-end="url(#ah)"/>
- <path class="edge" d="M428,100 H458" marker-end="url(#ah)"/>
- <path class="edge" d="M568,100 H598" marker-end="url(#ah)"/>
- <path class="edge" d="M728,100 H758" marker-end="url(#ah)"/>
- <path class="edge" d="M868,100 H898" marker-end="url(#ah)"/>
- <rect class="ncode" x="18" y="74" width="100" height="52" rx="3"/><text class="tcode" x="68" y="100">scan</text>
- <rect class="nai" x="150" y="74" width="118" height="52" rx="3"/><text class="tai" x="209" y="100">planner</text>
- <rect class="nai" x="306" y="64" width="122" height="52" rx="3" opacity=".35"/>
- <rect class="nai" x="300" y="74" width="128" height="52" rx="3"/><text class="tai" x="364" y="100">file_note × N</text>
- <rect class="nai" x="460" y="74" width="108" height="52" rx="3"/><text class="tai" x="514" y="100">flows</text>
- <rect class="nai" x="606" y="64" width="122" height="52" rx="3" opacity=".35"/>
- <rect class="nai" x="600" y="74" width="128" height="52" rx="3"/><text class="tai" x="664" y="100">examiner × N</text>
- <rect class="ncode" x="760" y="74" width="108" height="52" rx="3"/><text class="tcode" x="814" y="100">index</text>
- <text class="tcode" x="950" y="100">END</text>
- <text class="lbl" x="68" y="150">mapa projektu</text>
- <text class="lbl" x="209" y="150">plan robota</text>
- <text class="lbl" x="364" y="150">notatka na plik</text>
- <text class="lbl" x="514" y="150">1-2 przebiegi</text>
- <text class="lbl" x="664" y="150">3 pytania na plik</text>
- <text class="lbl" x="814" y="150">index, pytania, raporty</text>
- <text class="lbl" x="364" y="40">analyst → reviewer → poprawka</text>
-</svg>
-</div>
-<p class="note">Robot bez plików do notatek kończy graf po <code>planner</code>. Gdy żaden plik nie dostał notatki z tekstem, egzaminatorzy są pomijani, a <code>index</code> i tak powstaje (z powodami w sekcji Pokrycie). Brak planu (błąd modelu) zatrzymuje przebieg.</p>
+<section class="tab" id="przeplyw" hidden>
+ <h1>Przepływ działania: od katalogu robota do zestawu notatek</h1>
+ <p class="lead">Graf jest liniowy i nie ma pętli. Czerwona kropka pokazuje drogę jednego przebiegu. Dwa węzły rozchodzą się w wachlarz: LangGraph uruchamia je równolegle, po jednym obiekcie na plik robota. Najedź na węzeł, aby zobaczyć, co robi; kliknij, aby przejść do jego opisu poniżej.</p>
+ <div class="fig" id="gfig"><svg id="graph" role="img" aria-label="Graf: scan, planner, file_note równolegle, flows, examiner równolegle, index"></svg></div>
+ <div class="legend">
+  <span><i class="mk ai"></i>węzeł z wywołaniem modelu</span><span><i class="mk"></i>węzeł bez modelu</span>
+  <span><span class="c f" style="padding:1px 8px">plik</span></span>
+  <span><span class="c env" style="padding:1px 8px">zmienna środowiskowa</span></span>
+  <span><span class="c llm" style="padding:1px 8px">model</span></span>
+  <span><span class="c st" style="padding:1px 8px">pole stanu grafu</span></span>
+ </div>
+ <p>Równoległość ma limit: najwyżej <code>llm.max_concurrency</code> wywołań modelu naraz (domyślnie 4). Każdy plik robota dostaje własny obiekt <code>FileNote</code> i własny obiekt <code>Examiner</code>, więc gałęzie nie współdzielą stanu, a wyniki trafiają do list w stanie grafu, które tylko się wydłużają. Awaria jednej gałęzi (np. błąd sieci przy jednym pliku) nie przerywa pozostałych - plik dostaje wynik z błędem, który widać potem w sekcji „Pokrycie” indeksu.</p>
 
-<h2>Krok po kroku</h2>
-<div class="step"><div><span class="lab">czyta</span>katalog robota, <code>config.yaml</code> (<code>scan</code>, <code>technologies</code>)</div><div class="node"><span class="num">1</span><b>scan</b> <code>ProjectScanner</code><ul><li>lista plików bez <code>scan.ignore</code>, katalogów z <code>pyvenv.cfg</code> i <code>decodagents_notes/</code></li><li>technologia: pierwsza z configu, której <code>detect()</code> zwraca prawdę</li><li>role: kod (technologia), sekret, zależności, uruchamianie, konfiguracja, dokumentacja, inne</li><li>jednostki z zakresami linii, punkty wejścia, kolejność czytania (punkty wejścia, potem ścieżki)</li></ul></div><div><span class="lab">zwraca</span><code>ProjectMap</code></div></div>
-<div class="step"><div><span class="lab">czyta</span>mapa bez kodu, pliki zależności, <code>wiedza/index.md</code>, lista plików wiedzy</div><div class="node ai"><span class="num">2</span><b>planner</b> <code>Planner</code><ul><li>jedno wywołanie: podsumowanie, linia <code>Framework</code>, linia <code>Wiedza</code></li><li><code>PlanCheck</code>: wskazane pliki wiedzy muszą istnieć (poprawka przez <code>Generation</code>)</li></ul></div><div><span class="lab">zapisuje</span><code>Plan</code>, <code>_robocze/plan.md</code></div></div>
-<div class="step"><div><span class="lab">czyta</span>kod pliku (zamaskowany, z numerami linii), plan, wiedza robota</div><div class="node ai"><span class="num">3</span><b>file_note × N</b> <code>FileNote</code><ul><li>analityk pisze notatkę; plik &gt; <code>chunk_lines</code>: kawałki + redaktor</li><li>recenzent (cały kod, notatka) → jedna poprawka</li><li><code>LineReferenceCheck</code>: funkcje i linie zgodne z kodem</li><li>nagłówek od kodu, puste sekcje opcjonalne → „Brak.”</li><li>błąd pliku → wynik z błędem, przebieg idzie dalej</li></ul></div><div><span class="lab">zapisuje</span><code>notatki/pliki/&lt;plik&gt;.md</code>, <code>NoteResult</code></div></div>
-<div class="step"><div><span class="lab">czyta</span>wycinki notatek (sekcje z linii <code>źródła z notatek</code> szablonu), wiedza frameworka</div><div class="node ai"><span class="num">4</span><b>flows</b> <code>FlowWriter</code><ul><li>z frameworkiem: przebieg frameworka i przebieg transakcji</li><li>bez frameworka: jeden przebieg całego robota</li><li>błąd jednego przebiegu nie blokuje drugiego</li></ul></div><div><span class="lab">zapisuje</span><code>notatki/przebieg*.md</code></div></div>
-<div class="step"><div><span class="lab">czyta</span>kod pliku (bez notatki)</div><div class="node ai"><span class="num">5</span><b>examiner × N</b> <code>Examiner</code><ul><li>trzy pytania z kodu, każde z <code>Gdzie w kodzie: plik:linia</code></li><li><code>QuestionCheck</code>: miejsce w badanym pliku i w jego liniach</li></ul></div><div><span class="lab">zwraca</span>pary (plik, pytania)</div></div>
-<div class="step"><div><span class="lab">czyta</span>mapa, plan, notatki, pytania, szablony</div><div class="node"><span class="num">6</span><b>index</b> <code>IndexWriter</code> + <code>NoteReports</code><ul><li>pytania w kolejności czytania → <code>pytania_kontrolne.md</code></li><li>sekcje „Braki wiedzy” → <code>braki_wiedzy.md</code>; uwagi recenzji → <code>uwagi_recenzji.md</code></li><li><code>index.md</code> po sekcjach szablonu: sześć składa kod, resztę kopiuje z szablonu</li></ul></div><div><span class="lab">zapisuje</span><code>index.md</code>, 3 pliki w <code>notatki/</code></div></div>
+ <h2>Krok po kroku</h2>
+ <div class="fhead"><span>czyta</span><span>co się dzieje</span><span>zapisuje / zwraca</span></div>
 
-<h2>Co z czym rozmawia: skrót</h2>
-<ul>
- <li>Każdy agent woła model przez <code>Generation</code>, który bierze prompt z <code>PromptBuilder</code>, odpowiedź z <code>ModelClient</code> i sprawdza ją szablonem <code>Template</code>.</li>
- <li>Kod robota czyta się tylko przez technologię (<code>TechnologyLoader.read_code</code>: odczyt, maskowanie sekretów, <code>prepare_code</code>).</li>
- <li>Między węzłami płyną wyłącznie klasy wymiany (<code>ProjectMap</code>, <code>Plan</code>, <code>NoteResult</code>) i listy wyników w stanie grafu.</li>
- <li>Podsumowanie na końcu (<code>run.py</code>): technologia i pliki, notatki (z ilu plików), framework, wywołania i tokeny, miejsce wyników.</li>
-</ul>
+ <div class="row" id="step-start">
+  <div class="ins"><div class="c">argument<small>katalog robota</small></div><div class="c f">config.yaml</div><div class="c f">formaty/starting_prompt.md</div><div class="c env">LLM_API_KEY, LLM_BASE_URL<small>nazwy z profili</small></div></div>
+  <div class="ar"></div>
+  <div class="node"><div class="nh"><span class="num">S</span><b>Start i kontekst</b><code>main.py, run.py, config.py, output.py, context.py</code></div>
+   <p><code>main.py</code> przyjmuje dokładnie jeden argument i tworzy <code>DecodagentsRun</code>. Ten wczytuje i sprawdza config, a potem przygotowuje katalog wyników: tworzy <code>decodagents_notes</code> ze znacznikiem, czyści go (tylko gdy znacznik już był) i kopiuje <code>starting_prompt.md</code>. Błąd na tym etapie - nieistniejący katalog robota, błąd w configu, obcy katalog wyników, brak szablonu - kończy program jedną linią komunikatu i kodem 1, zanim powstanie log. Potem otwiera log, zapisuje parametry przebiegu i tworzy <code>RunContext</code>: bazę wiedzy, klienta modeli, budowniczego promptów i <code>Generation</code>. Samo utworzenie kontekstu nie wysyła zapytań do modelu.</p>
+   <ol class="calls"><li>_load_config() <span>Config.run(): profile agentów, wymagane klucze, katalog wiedzy, technologie</span></li><li>_prepare_output() <span>OutputDir.prepare(), copy_starting_prompt()</span></li><li>_open_log() <span>RunLog: ekran i _robocze/run_log.txt</span></li><li>_execute() <span>parametry, RunContext.run(), RunGraph.run()</span></li></ol></div>
+  <div class="ar"></div>
+  <div class="outs"><div class="c">RunContext</div><div class="c f">decodagents_notes/<small>znacznik, starting_prompt.md</small></div><div class="c f">_robocze/run_log.txt</div></div>
+ </div>
+ <div class="down"><div class="v">START → scan</div></div>
+
+ <div class="row" id="step-scan">
+  <div class="ins"><div class="c f">katalog robota</div><div class="c">config.scan<small>ignore, roles, secret_files</small></div><div class="c">config.technologies</div></div>
+  <div class="ar"></div>
+  <div class="node"><div class="nh"><span class="num">1</span><b>scan</b><code>scanner.py, technologies/base.py, technologies/python.py</code></div>
+   <p>Mapa projektu bez modelu. Skaner listuje pliki robota, pomijając wzorce z <code>scan.ignore</code>, katalogi środowisk wirtualnych (z plikiem <code>pyvenv.cfg</code>) i własny katalog wyników. Pliki pasujące do <code>scan.secret_files</code> zapisuje tylko jako sekrety (nazwa i rozmiar). Technologię wybiera <code>TechnologyLoader</code>: pierwsza z listy w configu, której <code>detect()</code> zwraca prawdę. Technologia mówi, które pliki są kodem; pozostałe dostają role z <code>scan.roles</code> (zależności, uruchamianie, konfiguracja, dokumentacja) albo „inne”. Dla plików kodu technologia podaje jednostki z zakresami linii, a dla robota - punkty wejścia z powodem. Kolejność czytania to najpierw punkty wejścia, potem pozostałe pliki z notatką według ścieżki.</p>
+   <ol class="calls"><li>_list_files(), _find_secrets()</li><li>_detect_technology() <span>TechnologyLoader.run()</span></li><li>_assign_roles(), _read_files() <span>rola, rozmiar, liczba linii, puste pliki</span></li><li>_read_units() <span>Technology.find_units() dla plików kodu</span></li><li>_find_entrypoints(), _build_map() <span>kolejność czytania</span></li></ol></div>
+  <div class="ar"></div>
+  <div class="outs"><div class="c st">project_map<small>ProjectMap</small></div></div>
+ </div>
+ <div class="down"><div class="v">scan → planner</div></div>
+
+ <div class="row" id="step-plan">
+  <div class="ins"><div class="c st">project_map<small>bez kodu</small></div><div class="c f">pliki zależności<small>np. requirements.txt</small></div><div class="c f">wiedza/index.md</div><div class="c">lista plików wiedzy</div></div>
+  <div class="ar"></div>
+  <div class="node ai"><div class="nh"><span class="num">2</span><b>planner</b><code>agents/planner.py · llm.agents.planner</code></div>
+   <p>Jedno wywołanie modelu dla całego robota. Model pisze podsumowanie robota (trafi do <code>index.md</code> jako „O projekcie”), linię <code>Framework</code> (nazwa frameworka i jego plik wiedzy albo „brak”) i linię <code>Wiedza</code> (pliki wiedzy potrzebne robotowi, np. systemy, z którymi robot pracuje). <code>PlanCheck</code> sprawdza, czy wskazane pliki istnieją w <code>wiedza/</code>; błędne ścieżki wracają do modelu do poprawki, a po poprawkach nieznane ścieżki są pomijane z wpisem w logu. Gdy model w ogóle nie zwróci planu, przebieg się zatrzymuje, bo bez planu notatki nie miałyby wiedzy.</p>
+   <ol class="calls"><li>_load_template(), _build_prompt_data()</li><li>_generate_plan() <span>Generation + PlanCheck</span></li><li>_save_plan() <span>_robocze/plan.md</span></li></ol></div>
+  <div class="ar"></div>
+  <div class="outs"><div class="c st">plan<small>Plan</small></div><div class="c f">_robocze/plan.md</div></div>
+ </div>
+ <div class="down"><div class="v">Send: po jednym zadaniu na plik z rolą kod, konfiguracja albo uruchamianie (bez sekretów i pustych plików)</div></div>
+
+ <div class="row" id="step-note">
+  <div class="ins"><div class="c f">kod pliku<small>sekrety zamaskowane, numery linii</small></div><div class="c">jednostki z zakresami</div><div class="c st">plan<small>podsumowanie, framework</small></div><div class="c f">wiedza robota<small>index.md + pliki z planu</small></div></div>
+  <div class="ar"></div>
+  <div class="node ai"><div class="nh"><span class="num">3</span><b>file_note × N</b><code>agents/file_note.py · llm.agents: analyst, editor, reviewer</code></div>
+   <p>Notatka jednego pliku według <code>formaty/notatka.md</code>, równolegle dla wszystkich plików. Kod pliku jest czytany przez technologię, wartości sekretów są maskowane, a model dostaje kod z numerami linii. Plik dłuższy niż <code>analysis.chunk_lines</code> idzie po kawałkach (każdy widzi cel, czynności i błędy poprzednich), a redaktor scala je w jedną notatkę; plik większy niż <code>analysis.max_file_size_kb</code> nie trafia do modelu. Potem recenzent porównuje notatkę z całym kodem i wypisuje braki; przy uwagach notatka jest raz poprawiana (analityk pisze ją od nowa z uwagami albo, przy kawałkach, redaktor nanosi uwagi). Kontrola linii pilnuje, żeby funkcje i numery linii w notatce istniały w kodzie. Na końcu kod dokłada nagłówek, uzupełnia puste sekcje opcjonalne słowem „Brak.” i zapisuje plik.</p>
+   <ol class="calls"><li>_read_code(), _select_knowledge()</li><li>_write_note() <span>analityk albo kawałki + redaktor; Generation + LineReferenceCheck</span></li><li>_review_note(), _apply_remarks() <span>jedna runda, bez kolejnej recenzji</span></li><li>_save_note() <span>nagłówek od kodu, Brak. w pustych sekcjach</span></li></ol>
+   <span class="tagr">wewnątrz gałęzi: analityk → recenzent → poprawka</span></div>
+  <div class="ar"></div>
+  <div class="outs"><div class="c st">notes_lst<small>NoteResult na plik</small></div><div class="c f">notatki/pliki/&lt;plik&gt;.md</div></div>
+ </div>
+ <div class="down"><div class="v">wszystkie gałęzie file_note zakończone → flows</div></div>
+
+ <div class="row" id="step-flows">
+  <div class="ins"><div class="c f">wycinki notatek<small>sekcje z linii źródła z notatek</small></div><div class="c st">project_map<small>kolejność czytania, punkty wejścia</small></div><div class="c f">wiedza frameworka<small>z planu</small></div></div>
+  <div class="ar"></div>
+  <div class="node ai"><div class="nh"><span class="num">4</span><b>flows</b><code>agents/flow_writer.py · llm.agents.flow_writer</code></div>
+   <p>Opis przebiegu uruchomienia robota. Gdy plan wskazał framework, model pisze dwa pliki: przebieg frameworka (etapy frameworka z kodem robota podpiętym pod każdy etap) i przebieg jednej transakcji (kroki, decyzje, błędy biznesowe i techniczne, stany końcowe). Bez frameworka pisze jeden plik: skąd robot startuje, kroki, pętle i drogi zakończenia. Model nie dostaje kodu, tylko wycinki notatek - sekcje wymienione w linii <code>źródła z notatek</code> szablonu przebiegu (domyślnie Cel, Czynności, Błędy i wyjątki, Systemy i dostępy) - w kolejności czytania. Błąd jednego przebiegu trafia do logu i nie blokuje drugiego.</p>
+   <ol class="calls"><li>_load_note_template()</li><li>_write_flows() <span>dla każdego przebiegu: wycinki, Generation, zapis</span></li></ol></div>
+  <div class="ar"></div>
+  <div class="outs"><div class="c f">notatki/przebieg_frameworku.md<small>i przebieg_transakcji.md</small></div><div class="c f">notatki/przebieg.md<small>robot bez frameworka</small></div></div>
+ </div>
+ <div class="down"><div class="v">Send: po jednym zadaniu na plik z notatką z tekstem (bez notatek: od razu index)</div></div>
+
+ <div class="row" id="step-examiner">
+  <div class="ins"><div class="c f">kod pliku<small>bez notatki</small></div><div class="c f">formaty/pytania_kontrolne.md</div></div>
+  <div class="ar"></div>
+  <div class="node ai"><div class="nh"><span class="num">5</span><b>examiner × N</b><code>agents/examiner.py · llm.agents.examiner</code></div>
+   <p>Trzy pytania kontrolne z kodu jednego pliku, równolegle dla wszystkich plików z notatką. Model widzi kod, a nie notatkę - dzięki temu pytania sprawdzają, czy notatka zawiera to, co ważne w kodzie, a nie to, co sama o sobie mówi. Przy każdym pytaniu jest miejsce odpowiedzi <code>Gdzie w kodzie: plik:linia</code>; <code>QuestionCheck</code> pilnuje dokładnie trzech pytań i tego, że miejsce leży w badanym pliku i w jego liniach. Błąd modelu daje pustą część i wpis w logu, bez przerywania przebiegu.</p>
+   <ol class="calls"><li>_load_template(), _read_code()</li><li>_generate() <span>Generation + QuestionCheck</span></li></ol></div>
+  <div class="ar"></div>
+  <div class="outs"><div class="c st">questions_lst<small>pary: plik, pytania</small></div></div>
+ </div>
+ <div class="down"><div class="v">wszystkie gałęzie examiner zakończone → index</div></div>
+
+ <div class="row" id="step-index">
+  <div class="ins"><div class="c st">project_map, plan</div><div class="c st">notes_lst, questions_lst</div><div class="c f">formaty/index.md<small>i pytania_kontrolne.md, notatka.md</small></div></div>
+  <div class="ar"></div>
+  <div class="node"><div class="nh"><span class="num">6</span><b>index</b><code>agents/index_writer.py, reports.py</code></div>
+   <p>Zamknięcie zestawu bez modelu. Najpierw powstaje <code>pytania_kontrolne.md</code> z części egzaminatorów w kolejności czytania. Potem <code>NoteReports</code> zbiera sekcje „Braki wiedzy” wszystkich notatek i uwagi recenzji. Na końcu <code>index.md</code>: kod idzie po sekcjach szablonu i sześć z nich składa sam (O projekcie z planu, Punkty wejścia ze skanu, Kolejność czytania, Spis notatek z pierwszym zdaniem celu, Drzewo plików z rolami, Pokrycie z plikami bez notatki, problemami notatek, sekretami i pustymi plikami), a pozostałe kopiuje z szablonu bez zmian.</p>
+   <ol class="calls"><li>_load_templates(), _write_questions()</li><li>NoteReports.run() <span>braki_wiedzy.md, uwagi_recenzji.md</span></li><li>_write_index() <span>sekcje w kolejności szablonu</span></li></ol></div>
+  <div class="ar"></div>
+  <div class="outs"><div class="c f">index.md</div><div class="c f">notatki/pytania_kontrolne.md</div><div class="c f">notatki/braki_wiedzy.md</div><div class="c f">notatki/uwagi_recenzji.md</div></div>
+ </div>
+ <div class="down"><div class="v">index → END</div></div>
+
+ <div class="row" id="step-end">
+  <div class="ins"><div class="c st">stan końcowy grafu</div><div class="c">sumy z RunLog</div></div>
+  <div class="ar"></div>
+  <div class="node"><div class="nh"><span class="num">E</span><b>Podsumowanie</b><code>run.py</code></div>
+   <p>Na końcu <code>DecodagentsRun</code> zapisuje na ekranie i w logu kilka linii: technologia i liczba plików (do notatek, sekrety, puste), ile plików dostało notatkę i ile nie (powody w sekcji „Pokrycie” indeksu), framework z planu, liczba wywołań modelu z tokenami i czasem oraz - po sukcesie - miejsce wyników. Linie, których graf nie zdążył policzyć (np. po błędzie w skanie), są pomijane; linia zużycia jest zawsze.</p></div>
+  <div class="ar"></div>
+  <div class="outs"><div class="c">kod wyjścia<small>0, 1, 130</small></div></div>
+ </div>
+
+ <h2>Co z czym rozmawia: skrót</h2>
+ <ul class="plain">
+  <li>Każdy agent woła model przez <code>Generation</code>: prompt składa <code>PromptBuilder</code>, odpowiedź daje <code>ModelClient</code>, a formę sprawdza szablon <code>Template</code> i kontrole dodatkowe agenta (<code>PlanCheck</code>, <code>LineReferenceCheck</code>, <code>QuestionCheck</code>).</li>
+  <li>Kod robota czyta się tylko przez technologię (<code>TechnologyLoader.read_code</code>: odczyt, maskowanie sekretów, <code>prepare_code</code>), więc żaden agent nie zna języka robota.</li>
+  <li>Między węzłami płyną wyłącznie klasy wymiany (<code>ProjectMap</code>, <code>Plan</code>, <code>NoteResult</code>) i listy wyników w stanie grafu; obiekty agentów nie są przekazywane.</li>
+  <li>Każde wywołanie modelu zostawia w <code>run_log.txt</code> linię z agentem, plikiem, rozmiarem promptu, tokenami, <code>finish_reason</code> i czasem.</li>
+ </ul>
 </section>
 
 <!-- ============================== KONFIGURACJA ============================== -->
-<section class="tab" id="konfiguracja">
-<h1>Konfiguracja: wszystko, co zmienisz bez programowania</h1>
-<p class="lead">Jeden plik <code>config.yaml</code> obok <code>main.py</code>, szablony w <code>formaty/</code>, prompty w <code>prompts/</code> i baza wiedzy w <code>wiedza/</code>.</p>
+<section class="tab" id="konfiguracja" hidden>
+ <h1>Konfiguracja: wszystko, co zmienisz bez programowania</h1>
+ <p class="lead">Ustawienia programu są w jednym pliku <code>config.yaml</code> obok <code>main.py</code>. Kształt wyników opisują szablony w <code>formaty/</code>, sposób pisania agentów - prompty w <code>prompts/</code>, a wiedzę o systemach i frameworkach - pliki w <code>wiedza/</code>. Żadna z tych zmian nie wymaga programowania.</p>
+ <p>Config jest sprawdzany przy starcie, zanim padnie pierwsze wywołanie modelu. Sprawdzane jest tylko to, co psułoby przebieg: czy każdy agent ma istniejący profil, czy profile mają wymagane klucze, czy katalog wiedzy istnieje i czy lista technologii nie jest pusta. Błąd kończy program jedną linią z nazwą klucza.</p>
 
-<h2 id="cfg-llm">Modele: sekcja <code>llm</code></h2>
-<div class="scroll"><table>
- <tr><th>Klucz</th><th>Domyślnie</th><th>Znaczenie</th></tr>
- <tr><td><code>profiles.&lt;nazwa&gt;.provider</code></td><td><code>openai_compatible</code></td><td>serwer zgodny z protokołem OpenAI</td></tr>
- <tr><td><code>profiles.&lt;nazwa&gt;.model</code></td><td><code>claude-haiku-5-5</code> / <code>claude-sonnet-5-5</code></td><td>nazwa modelu na serwerze</td></tr>
- <tr><td><code>profiles.&lt;nazwa&gt;.api_key_env</code>, <code>base_url_env</code></td><td><code>LLM_API_KEY</code>, <code>LLM_BASE_URL</code></td><td>nazwy zmiennych środowiskowych (nigdy wartości)</td></tr>
- <tr><td><code>profiles.&lt;nazwa&gt;.params</code></td><td><code>max_tokens</code>: 16000 / 64000</td><td>parametry przekazywane do modelu bez zmian; limit obejmuje też rozumowanie modelu</td></tr>
- <tr><td><code>agents</code></td><td>planner, analyst, editor, reviewer, flow_writer: <code>medium</code>; examiner: <code>small</code></td><td>profil każdego agenta</td></tr>
- <tr><td><code>max_concurrency</code></td><td>4</td><td>najwięcej wywołań modelu naraz</td></tr>
- <tr><td><code>form_fix_attempts</code></td><td>2</td><td>ile razy model może poprawiać formę odpowiedzi</td></tr>
-</table></div>
-<p class="warn">Profil o limicie 16000 tokenów wyjścia potrafi uciąć notatkę dużego pliku (błąd trafia do sekcji Pokrycie). Agentów notatek trzymaj na profilu z większym limitem.</p>
+ <h2 id="cfg-llm">Modele: sekcja <code>llm</code></h2>
+ <p>Profil modelu to nazwany zestaw: serwer, model, zmienne z kluczem i adresem oraz parametry wywołania. Agenci nie znają modeli - każdy agent jest przypisany do profilu w <code>llm.agents</code>, więc zmiana modelu dla wszystkich agentów notatek to zmiana jednej linii.</p>
+ <div class="scroll"><table>
+  <tr><th>Klucz</th><th>Domyślnie</th><th>Znaczenie</th></tr>
+  <tr><td><code>profiles.&lt;nazwa&gt;.provider</code></td><td><code>openai_compatible</code></td><td>Rodzaj serwera. Program rozmawia z każdym serwerem zgodnym z protokołem OpenAI; różnią się tylko wartości w profilu.</td></tr>
+  <tr><td><code>profiles.&lt;nazwa&gt;.model</code></td><td><code>claude-haiku-5-5</code> (small), <code>claude-sonnet-5-5</code> (medium)</td><td>Nazwa modelu na serwerze.</td></tr>
+  <tr><td><code>profiles.&lt;nazwa&gt;.api_key_env</code></td><td><code>LLM_API_KEY</code></td><td>Nazwa zmiennej środowiskowej z kluczem. Brak zmiennej albo pusta wartość to błąd z nazwą zmiennej.</td></tr>
+  <tr><td><code>profiles.&lt;nazwa&gt;.base_url_env</code></td><td><code>LLM_BASE_URL</code></td><td>Nazwa zmiennej środowiskowej z adresem serwera.</td></tr>
+  <tr><td><code>profiles.&lt;nazwa&gt;.params</code></td><td><code>max_tokens</code>: 16000 (small), 64000 (medium)</td><td>Parametry przekazywane do modelu bez zmian, tylko te, które są wpisane. Limit wyjścia obejmuje też rozumowanie modelu, stąd duży zapas na profilu notatek.</td></tr>
+  <tr><td><code>agents</code></td><td>planner, analyst, editor, reviewer, flow_writer: <code>medium</code>; examiner: <code>small</code></td><td>Przypisanie każdego agenta do profilu. Nieznany profil to błąd na starcie.</td></tr>
+  <tr><td><code>max_concurrency</code></td><td>4</td><td>Najwięcej wywołań modelu naraz w węzłach równoległych (notatki, pytania).</td></tr>
+  <tr><td><code>form_fix_attempts</code></td><td>2</td><td>Ile razy model może poprawiać odpowiedź, która nie przeszła kontroli formy (brakująca sekcja, zła linia w notatce, zła ścieżka wiedzy w planie).</td></tr>
+ </table></div>
+ <p class="warn">Profil o limicie 16000 tokenów wyjścia potrafi uciąć notatkę dużego pliku - błąd trafia wtedy do sekcji „Pokrycie” indeksu z podpowiedzią o max_tokens. Agentów notatek trzymaj na profilu z większym limitem.</p>
+ <p class="note">Pod liniami <code>model</code>, <code>api_key_env</code> i <code>base_url_env</code> mogą stać zakomentowane wartości drugiego serwera modeli. Zmiana serwera polega wtedy na zakomentowaniu jednej linii i odkomentowaniu drugiej; potem warto uruchomić <code>python -m tests.probe_llm</code> dla obu profili.</p>
+ <div class="cb"><pre>llm:
+  profiles:
+    medium:
+      provider: openai_compatible
+      model: claude-sonnet-5-5
+      api_key_env: LLM_API_KEY
+      base_url_env: LLM_BASE_URL
+      params: { max_tokens: 64000 }
+  agents:
+    analyst: medium
+    examiner: small
+  max_concurrency: 4
+  form_fix_attempts: 2</pre></div>
 
-<h2 id="cfg-paths">Ścieżki i technologie: <code>paths</code>, <code>technologies</code></h2>
-<div class="scroll"><table>
- <tr><th>Klucz</th><th>Domyślnie</th><th>Znaczenie</th></tr>
- <tr><td><code>paths.wiedza</code></td><td><code>wiedza</code></td><td>katalog bazy wiedzy; względny od katalogu configu albo bezwzględny</td></tr>
- <tr><td><code>technologies</code></td><td><code>[python]</code></td><td>nazwa = plik <code>decodagents/technologies/&lt;nazwa&gt;.py</code>; kolejność = kolejność rozpoznawania (szersze, jak Python, na końcu)</td></tr>
-</table></div>
+ <h2 id="cfg-paths">Ścieżki i technologie: <code>paths</code>, <code>technologies</code></h2>
+ <div class="scroll"><table>
+  <tr><th>Klucz</th><th>Domyślnie</th><th>Znaczenie</th></tr>
+  <tr><td><code>paths.wiedza</code></td><td><code>wiedza</code></td><td>Katalog bazy wiedzy. Ścieżka względna jest liczona od katalogu <code>config.yaml</code>; może też być bezwzględna, gdy wiedza zespołu leży poza repozytorium.</td></tr>
+  <tr><td><code>technologies</code></td><td><code>[python]</code></td><td>Włączone technologie. Nazwa z listy to plik <code>decodagents/technologies/&lt;nazwa&gt;.py</code>. Program pyta technologie w kolejności z listy i bierze pierwszą, która rozpozna robota, dlatego technologia rozpoznająca szeroko (Python - każdy projekt z plikiem <code>.py</code>) musi stać na końcu.</td></tr>
+ </table></div>
 
-<h2 id="cfg-scan">Skaner: sekcja <code>scan</code></h2>
-<div class="scroll"><table>
- <tr><th>Klucz</th><th>Znaczenie</th></tr>
- <tr><td><code>ignore</code></td><td>nazwy katalogów i plików pomijanych (fnmatch, bez wielkości liter); katalog z <code>pyvenv.cfg</code> i <code>decodagents_notes</code> są pomijane zawsze</td></tr>
- <tr><td><code>roles</code></td><td>role plików niebędących kodem, sprawdzane w kolejności: <code>dependency</code>, <code>launch</code>, <code>config</code>, <code>doc</code>; wzorzec bez <code>/</code> dotyczy nazwy pliku, z <code>/</code> ścieżki</td></tr>
- <tr><td><code>secret_files</code></td><td>pliki, które model widzi tylko jako nazwę i rozmiar (certyfikaty, klucze, <code>.env*</code>)</td></tr>
- <tr><td><code>secret_values</code></td><td>wzorce wartości maskowanych (<code>***</code>) przed wysłaniem do modelu; maskowana jest grupa <code>(?P&lt;wartosc&gt;...)</code></td></tr>
-</table></div>
-<p class="note">Notatkę dostają pliki z rolą kod, konfiguracja i uruchamianie. Plik danych w formacie konfiguracji (np. wynikowy <code>*.json</code>) też ją dostanie - jeśli to szum, dopisz jego katalog do <code>ignore</code>.</p>
+ <h2 id="cfg-scan">Skaner: sekcja <code>scan</code></h2>
+ <div class="scroll"><table>
+  <tr><th>Klucz</th><th>Znaczenie</th></tr>
+  <tr><td><code>ignore</code></td><td>Nazwy katalogów i plików pomijanych przy skanowaniu (wzorce fnmatch, bez rozróżniania wielkości liter), np. <code>venv</code>, <code>.git</code>, <code>__pycache__</code>. Katalogi z plikiem <code>pyvenv.cfg</code> i katalog <code>decodagents_notes</code> są pomijane zawsze.</td></tr>
+  <tr><td><code>roles</code></td><td>Role plików, które nie są kodem, sprawdzane w kolejności <code>dependency</code> (zależności), <code>launch</code> (uruchamianie), <code>config</code> (konfiguracja), <code>doc</code> (dokumentacja). Wzorzec bez <code>/</code> porównujemy z nazwą pliku, wzorzec z <code>/</code> - ze ścieżką względną. Notatkę dostają pliki z rolą kod, konfiguracja i uruchamianie.</td></tr>
+  <tr><td><code>secret_files</code></td><td>Pliki, które model widzi tylko jako nazwę i rozmiar (certyfikaty, klucze, <code>.env*</code>). W indeksie są w sekcji „Pokrycie” jako pominięte sekrety.</td></tr>
+  <tr><td><code>secret_values</code></td><td>Wzorce wartości maskowanych (<code>***</code>) w kodzie, zanim trafi do modelu. Każdy wzorzec ma grupę <code>(?P&lt;wartosc&gt;...)</code> - maskowana jest tylko ona, nazwa klucza zostaje, a numeracja linii się nie zmienia.</td></tr>
+ </table></div>
+ <p class="note">Plik danych w formacie konfiguracji (np. wynikowy <code>*.json</code> zapisywany przez robota) też dostanie notatkę jako konfiguracja. Jeśli to szum, dopisz jego katalog do <code>ignore</code>.</p>
 
-<h2 id="cfg-analysis">Analiza: sekcja <code>analysis</code></h2>
-<div class="scroll"><table>
- <tr><th>Klucz</th><th>Domyślnie</th><th>Znaczenie</th></tr>
- <tr><td><code>chunk_lines</code></td><td>1000</td><td>plik dłuższy jest opisywany po kawałkach (granice jednostek, zakładka 5 linii) i scalany przez redaktora</td></tr>
- <tr><td><code>max_file_size_kb</code></td><td>500</td><td>większy plik nie trafia do modelu (bezpiecznik, np. kod wygenerowany)</td></tr>
-</table></div>
+ <h2 id="cfg-analysis">Analiza: sekcja <code>analysis</code></h2>
+ <div class="scroll"><table>
+  <tr><th>Klucz</th><th>Domyślnie</th><th>Znaczenie</th></tr>
+  <tr><td><code>chunk_lines</code></td><td>1000</td><td>Plik dłuższy niż ta liczba linii jest opisywany po kawałkach ciętych po granicach funkcji (bez granicy w zasięgu - w środku, z zakładką 5 linii); redaktor scala notatki kawałków w jedną.</td></tr>
+  <tr><td><code>max_file_size_kb</code></td><td>500</td><td>Plik większy nie trafia do modelu (bezpiecznik, np. przed kodem wygenerowanym automatycznie); w indeksie jest w sekcji „Pokrycie” z powodem.</td></tr>
+ </table></div>
 
-<h2 id="cfg-formaty">Szablony: <code>formaty/</code></h2>
-<p>Szablon to zwykły Markdown: nagłówki <code>## </code> i pod każdym komentarz <code>&lt;!-- wymagane: ... --&gt;</code>, <code>&lt;!-- opcjonalne: ... --&gt;</code> albo <code>&lt;!-- wymagane dla: kod ... --&gt;</code> z instrukcją dla modelu. Ten sam szablon trafia do promptu i służy kodowi do kontroli nagłówków. Komentarze <code>&lt;!-- dev: ... --&gt;</code> są dla deweloperów: blok <code>ZAKRES EDYCJI</code> na górze mówi, co wolno zmienić bez kodu, a notka <code>STAŁA NAZWA</code> - której sekcji nazwę czyta kod.</p>
-<div class="scroll"><table>
- <tr><th>Szablon</th><th>Pisze</th><th>Sekcje o stałych nazwach (zmiana = zmiana kodu)</th></tr>
- <tr><td><code>notatka.md</code></td><td>analityk, redaktor</td><td>Cel, Funkcje, Czynności, Błędy i wyjątki, Braki wiedzy (używane przez kontrolę linii, przebiegi, raporty, indeks)</td></tr>
- <tr><td><code>plan.md</code></td><td>planner</td><td>Podsumowanie, Framework, Wiedza</td></tr>
- <tr><td><code>recenzja.md</code></td><td>recenzent</td><td>Uwagi</td></tr>
- <tr><td><code>przebieg_frameworku.md</code>, <code>przebieg_transakcji.md</code>, <code>przebieg.md</code></td><td>autor przebiegów</td><td>brak; linia <code>źródła z notatek:</code> wybiera sekcje notatek dla modelu</td></tr>
- <tr><td><code>pytania_kontrolne.md</code></td><td>egzaminator + kod</td><td>Pytania; linia <code>Gdzie w kodzie: plik:linia</code></td></tr>
- <tr><td><code>index.md</code></td><td>kod</td><td>O projekcie, Punkty wejścia, Kolejność czytania, Spis notatek, Drzewo plików, Pokrycie; inne sekcje (stały tekst) kod kopiuje</td></tr>
- <tr><td><code>starting_prompt.md</code></td><td>zespół</td><td>brak; plik kopiowany bez podstawień</td></tr>
-</table></div>
-<p class="note">Pełna tabela „co wymaga zmiany kodu”: <code>formaty/README.md</code>. Test <code>test_formats.py</code> pilnuje, że stałe nazwy w kodzie i w szablonach się zgadzają.</p>
+ <h2 id="cfg-formaty">Szablony: <code>formaty/</code></h2>
+ <p>Szablon to zwykły Markdown: nagłówki sekcji <code>## </code> i pod każdym komentarz z wymagalnością i instrukcją dla modelu - <code>&lt;!-- wymagane: ... --&gt;</code>, <code>&lt;!-- opcjonalne: ... --&gt;</code> albo <code>&lt;!-- wymagane dla: kod ... --&gt;</code> (sekcja wymagana tylko dla plików o podanych rolach). Ten sam szablon trafia do promptu i służy kodowi do kontroli odpowiedzi. Kod sprawdza tylko obecność wymaganych sekcji; treści nie ocenia. Pustą sekcję opcjonalną uzupełnia słowem „Brak.”.</p>
+ <p>Komentarze <code>&lt;!-- dev: ... --&gt;</code> są dla deweloperów i nie trafiają do modelu. Blok <code>ZAKRES EDYCJI</code> na górze każdego szablonu mówi: kto pisze plik, kto go czyta, co wolno zmienić bez kodu i co wymaga zmiany kodu. Notka <code>STAŁA NAZWA</code> pod sekcją oznacza, że jej nazwę czyta kod (podana jest klasa i moduł).</p>
+ <div class="scroll"><table>
+  <tr><th>Szablon</th><th>Pisze</th><th>Sekcje o stałych nazwach (zmiana nazwy = zmiana kodu)</th></tr>
+  <tr><td><code>notatka.md</code></td><td>analityk, redaktor</td><td>Cel, Funkcje, Czynności, Błędy i wyjątki, Braki wiedzy - używane przez kontrolę linii, przebiegi, raporty i indeks.</td></tr>
+  <tr><td><code>plan.md</code></td><td>planner</td><td>Podsumowanie, Framework, Wiedza.</td></tr>
+  <tr><td><code>recenzja.md</code></td><td>recenzent</td><td>Uwagi.</td></tr>
+  <tr><td><code>przebieg_frameworku.md</code>, <code>przebieg_transakcji.md</code>, <code>przebieg.md</code></td><td>autor przebiegów</td><td>Brak - nazwy sekcji przebiegu wolno zmieniać. Linia <code>źródła z notatek:</code> wybiera sekcje notatek, które dostaje model.</td></tr>
+  <tr><td><code>pytania_kontrolne.md</code></td><td>egzaminator i kod</td><td>Pytania oraz linia <code>Gdzie w kodzie: plik:linia</code>.</td></tr>
+  <tr><td><code>index.md</code></td><td>kod</td><td>O projekcie, Punkty wejścia, Kolejność czytania, Spis notatek, Drzewo plików, Pokrycie. Inne sekcje (stały tekst, np. „Jak czytać ten zestaw”) kod kopiuje bez zmian - można dopisać kolejne.</td></tr>
+  <tr><td><code>starting_prompt.md</code></td><td>zespół</td><td>Brak; plik kopiowany bez podstawień. Nazwy plików wyników w treści muszą zgadzać się z układem katalogu.</td></tr>
+ </table></div>
+ <p class="note">Pełna tabela „co wymaga zmiany kodu” jest w <code>formaty/README.md</code>. Test <code>test_formats.py</code> pilnuje, żeby stałe nazwy w kodzie i w szablonach się zgadzały.</p>
 
-<h2 id="cfg-prompty">Prompty: <code>prompts/</code></h2>
-<p>Każdy agent ma <code>system.md</code> (stałe instrukcje) i <code>user.md</code> (Jinja2, brak zmiennej = czytelny błąd). Do każdego <code>system.md</code> dochodzi <code>zasady_formy.md</code>, do każdego <code>user.md</code> blok <code>&lt;wiedza_ogolna&gt;</code> z <code>wiedza/index.md</code>. Prośba o poprawkę formy to <code>poprawa_formy.md</code>. Dane (kod, notatki) zawsze w <code>user</code>, w znacznikach - ochrona przed instrukcjami ukrytymi w kodzie robota.</p>
-<div class="scroll"><table>
- <tr><th>Katalog</th><th>Agent</th><th>Dostaje</th></tr>
- <tr><td><code>planner/</code></td><td>Planner</td><td>mapa projektu bez kodu, pliki zależności, lista plików wiedzy, szablon planu</td></tr>
- <tr><td><code>analyst/</code></td><td>FileNote</td><td>kod z numerami linii, jednostki, rola, plan, wiedza robota, szablon notatki; przy kawałkach - wcześniejsze części</td></tr>
- <tr><td><code>editor/</code></td><td>FileNote</td><td>notatki kawałków (scalenie) albo notatka i uwagi recenzji (poprawka bez kodu)</td></tr>
- <tr><td><code>reviewer/</code></td><td>FileNote</td><td>cały kod, notatka, kontekst projektu, ta sama wiedza</td></tr>
- <tr><td><code>flow_writer/</code></td><td>FlowWriter</td><td>rodzaj przebiegu, wycinki notatek w kolejności czytania, punkty wejścia, wiedza frameworka</td></tr>
- <tr><td><code>examiner/</code></td><td>Examiner</td><td>kod jednego pliku z numerami linii, szablon pytań</td></tr>
-</table></div>
+ <h2 id="cfg-prompty">Prompty: <code>prompts/</code></h2>
+ <p>Każdy agent ma w swoim katalogu <code>system.md</code> (stałe instrukcje) i <code>user.md</code> (dane; szablon Jinja2, w którym brak zmiennej jest błędem, a nie pustym tekstem). Do każdego <code>system.md</code> program dokleja <code>zasady_formy.md</code>, a do każdego <code>user.md</code> blok <code>&lt;wiedza_ogolna&gt;</code> z treścią <code>wiedza/index.md</code>. Gdy odpowiedź nie przechodzi kontroli formy, model dostaje <code>poprawa_formy.md</code> z listą problemów. Dane z kodu robota są zawsze w <code>user</code>, w znacznikach, co chroni przed instrukcjami ukrytymi w kodzie robota.</p>
+ <div class="scroll"><table>
+  <tr><th>Katalog</th><th>Agent</th><th>Co dostaje</th></tr>
+  <tr><td><code>planner/</code></td><td>Planner</td><td>Mapę projektu bez kodu, pliki zależności, listę plików wiedzy i szablon planu.</td></tr>
+  <tr><td><code>analyst/</code></td><td>FileNote</td><td>Kod z numerami linii, jednostki z zakresami, rolę pliku, plan, wiedzę robota i szablon notatki; przy kawałkach - także cel, czynności i błędy wcześniejszych kawałków. Przy poprawce - uwagi recenzji.</td></tr>
+  <tr><td><code>editor/</code></td><td>FileNote</td><td>Notatki kawałków do scalenia albo notatkę i uwagi recenzji do naniesienia bez kodu (tylko pliki cięte na kawałki).</td></tr>
+  <tr><td><code>reviewer/</code></td><td>FileNote</td><td>Cały kod, notatkę, kontekst projektu i tę samą wiedzę; odpowiada listą uwag albo „Brak uwag.”.</td></tr>
+  <tr><td><code>flow_writer/</code></td><td>FlowWriter</td><td>Rodzaj przebiegu, wycinki notatek w kolejności czytania, punkty wejścia, podsumowanie planu i wiedzę frameworka.</td></tr>
+  <tr><td><code>examiner/</code></td><td>Examiner</td><td>Kod jednego pliku z numerami linii i szablon pytań, bez notatki.</td></tr>
+ </table></div>
 
-<h2 id="cfg-wiedza">Baza wiedzy: <code>wiedza/</code></h2>
-<ul>
- <li><code>wiedza/index.md</code> dostaje każdy agent: spis plików (po jednym zdaniu, czego dotyczy plik) i zasady ogólne zespołu.</li>
- <li>Pozostałe pliki (<code>frameworki/</code>, <code>systemy/</code>, <code>technologie/</code>) planner wybiera raz dla robota; trafiają do notatek, przebiegów i recenzji.</li>
- <li>Forma dowolna, kod niczego nie parsuje. Pusty plik = „jeszcze nie spisane”; potrzebna, a brakująca wiedza trafia do <code>notatki/braki_wiedzy.md</code>.</li>
- <li>Fakt z wiedzy jest w notatce oznaczony <code>(wiedza: &lt;plik&gt;)</code>.</li>
-</ul>
-
-<h2 id="cfg-miasto">Przejście dom → miasto</h2>
-<p>W profilach <code>small</code> i <code>medium</code> pod liniami <code>model</code>, <code>api_key_env</code> i <code>base_url_env</code> są zakomentowane wartości na miasto. Przejście: zakomentuj linię z wartością i odkomentuj linię pod nią (6 par linii), potem <code>python -m tests.probe_llm</code> na obu profilach. Pełna lista kroków wdrożenia i porównania z v1: <code>dev_log/wdrozenie_v2.md</code>.</p>
-<div class="cb"><pre>small:
-  provider: openai_compatible
-  # model: claude-haiku-5-5
-  model: azure/genai4all/gpt-5-no-filter
-  # api_key_env: LLM_API_KEY
-  api_key_env: BAZOOKA_KEY
-  # base_url_env: LLM_BASE_URL
-  base_url_env: BAZOOKA_URL
-  params: { max_tokens: 16000 }</pre></div>
+ <h2 id="cfg-wiedza">Baza wiedzy: <code>wiedza/</code></h2>
+ <ul class="plain">
+  <li><code>wiedza/index.md</code> dostaje każdy agent. Zawiera spis plików wiedzy (przy każdym jedno zdanie, czego dotyczy - po nim planner wybiera pliki dla robota) i zasady ogólne zespołu, np. „Nie traktuj dostępu do GIT-a jako wymaganego dostępu”.</li>
+  <li>Pozostałe pliki (<code>frameworki/</code>, <code>systemy/</code>, <code>technologie/</code>) planner wybiera raz dla całego robota; trafiają do analityka, recenzenta i autora przebiegów. Prompt analityka mówi: opisuj tylko to, czego dotyka ten plik.</li>
+  <li>Forma plików jest dowolna, kod niczego w nich nie parsuje. Pusty plik oznacza „jeszcze nie spisane”: gdy notatka potrzebowała takiej wiedzy, zapisuje to w sekcji „Braki wiedzy”, a <code>notatki/braki_wiedzy.md</code> zbiera te braki ze wszystkich notatek - to lista tego, co zespół powinien dopisać.</li>
+  <li>Fakt wzięty z wiedzy, a nie z kodu, jest w notatce oznaczony <code>(wiedza: &lt;plik&gt;)</code>, więc przyszły model i człowiek widzą jego źródło.</li>
+ </ul>
 </section>
 
 <!-- ============================== ROZSZERZENIA ============================== -->
-<section class="tab" id="rozszerzenia">
-<h1>Rozszerzenia: co zmienić, w którym pliku</h1>
-<p class="lead">Najtańsze zmiany to tekst (wiedza, szablon, prompt). Kod zmieniasz tylko wtedy, gdy tekst nie wystarczy.</p>
+<section class="tab" id="rozszerzenia" hidden>
+ <h1>Rozszerzenia: co zmienić, w którym pliku</h1>
+ <p class="lead">Najtańsze zmiany to tekst: wiedza, szablon, prompt. Kod zmieniasz dopiero wtedy, gdy tekst nie wystarczy. Każdy przepis poniżej mówi, które pliki ruszyć i jak sprawdzić efekt.</p>
 
-<h2 id="ext-wiedza">Nowy system lub framework (bez kodu)</h2>
-<ol class="road">
- <li>Dodaj plik w <code>wiedza/systemy/</code> albo <code>wiedza/frameworki/</code> (dowolna forma: logowanie, dostępy, ograniczenia; dla frameworka - cykl życia, punkty rozszerzenia, transakcja, wyjątki).</li>
- <li>Dopisz go do spisu w <code>wiedza/index.md</code> z jednym zdaniem, czego dotyczy - po tym zdaniu planner decyduje, czy plik jest potrzebny robotowi.</li>
- <li>Uruchom program; sprawdź w <code>_robocze/plan.md</code>, czy plik trafił do linii <code>Wiedza</code> (dla frameworka: do linii <code>Framework</code>), a w <code>braki_wiedzy.md</code>, czego jeszcze brakuje.</li>
-</ol>
+ <h2 id="ext-wiedza">Nowy system lub framework (bez kodu)</h2>
+ <p>Roboty zespołu korzystają z systemów (np. OMNI, CRM) i frameworków (np. roboforge), których model nie zna. Opis w bazie wiedzy sprawia, że notatki i przebiegi mówią o nich konkretnie, a nie zgadują.</p>
+ <ol class="road">
+  <li>Dodaj plik w <code>wiedza/systemy/</code> albo <code>wiedza/frameworki/</code>. Forma jest dowolna; dla systemu warto opisać logowanie, dostępy, ograniczenia i zachowanie przy niedostępności, dla frameworka - cykl życia, punkty rozszerzenia, czym jest transakcja i jak obsługuje wyjątki.</li>
+  <li>Dopisz plik do spisu w <code>wiedza/index.md</code> z jednym zdaniem, czego dotyczy. Po tym zdaniu planner decyduje, czy plik jest potrzebny danemu robotowi, więc warto użyć nazw, które pojawiają się w kodzie (np. nazwa systemu albo pakietu).</li>
+  <li>Uruchom program i sprawdź w <code>notatki/_robocze/plan.md</code>, czy plik trafił do linii <code>Wiedza</code> (dla frameworka - do linii <code>Framework</code>). W notatkach fakty z pliku są oznaczone <code>(wiedza: &lt;plik&gt;)</code>, a <code>notatki/braki_wiedzy.md</code> pokazuje, czego jeszcze brakuje.</li>
+ </ol>
 
-<h2 id="ext-format">Zmiana formatu wyniku</h2>
-<ol class="road">
- <li>Otwórz szablon w <code>formaty/</code> i przeczytaj blok <code>ZAKRES EDYCJI</code>.</li>
- <li>Instrukcje, kolejność i nowe sekcje opcjonalne zmieniasz bez kodu. Nazwa z notką <code>STAŁA NAZWA</code> wymaga zmiany stałej we wskazanej klasie.</li>
- <li><code>python -m pytest tests/unit</code> - <code>test_formats.py</code> wykryje rozjazd stałych nazw.</li>
-</ol>
+ <h2 id="ext-format">Zmiana formatu wyniku</h2>
+ <ol class="road">
+  <li>Otwórz szablon w <code>formaty/</code> i przeczytaj blok <code>ZAKRES EDYCJI</code> na jego początku.</li>
+  <li>Instrukcje dla modelu, kolejność sekcji i nowe sekcje opcjonalne zmieniasz bez kodu - model dostanie nowy szablon przy następnym przebiegu. Sekcja z notką <code>STAŁA NAZWA</code> wymaga zmiany stałej we wskazanej klasie, a nowa sekcja wymagana sprawi, że kod będzie jej pilnował.</li>
+  <li>Uruchom <code>python -m pytest tests/unit</code>: <code>test_formats.py</code> wykryje rozjazd stałych nazw między kodem a szablonem. Potem przebieg na robocie i ocena notatek.</li>
+ </ol>
 
-<h2 id="ext-prompt">Zachowanie agenta</h2>
-<ol class="road">
- <li>Zmień <code>prompts/&lt;agent&gt;/system.md</code> (instrukcje) albo <code>user.md</code> (dane; zmienne Jinja2 dostarcza klasa agenta - nowej zmiennej nie dopiszesz bez kodu).</li>
- <li>Zasady obowiązujące wszystkich agentów: <code>prompts/zasady_formy.md</code>; zasady zespołu dla notatek: sekcja „Zasady ogólne” w <code>wiedza/index.md</code>.</li>
-</ol>
+ <h2 id="ext-prompt">Zachowanie agenta</h2>
+ <ol class="road">
+  <li>Instrukcje agenta zmieniasz w <code>prompts/&lt;agent&gt;/system.md</code>. Dane w <code>user.md</code> to zmienne Jinja2 dostarczane przez klasę agenta - nowej zmiennej nie dopiszesz bez zmiany kodu, ale możesz zmienić tekst wokół zmiennych.</li>
+  <li>Zasady obowiązujące wszystkich agentów są w <code>prompts/zasady_formy.md</code>. Zasady zespołu dotyczące treści notatek (np. co pisać o niedostępności systemu) najlepiej dopisać do sekcji „Zasady ogólne” w <code>wiedza/index.md</code> - dostaje ją każdy agent.</li>
+  <li>Sprawdź efekt przebiegiem na robocie testowym i porównaj notatki przed zmianą i po niej.</li>
+ </ol>
 
-<h2 id="ext-model">Model i dostawca</h2>
-<ol class="road">
- <li>Zmień w profilu <code>model</code>, nazwy zmiennych i <code>params</code>; serwer musi mówić protokołem OpenAI.</li>
- <li>Przypisz agentów do profili w <code>llm.agents</code>.</li>
- <li><code>python -m tests.probe_llm --profile &lt;nazwa&gt;</code> - przed pełnym przebiegiem.</li>
-</ol>
+ <h2 id="ext-model">Model i dostawca</h2>
+ <ol class="road">
+  <li>W profilu w <code>config.yaml</code> zmień <code>model</code>, nazwy zmiennych środowiskowych i w razie potrzeby <code>params</code>. Serwer musi obsługiwać protokół OpenAI.</li>
+  <li>Przypisz agentów do profili w <code>llm.agents</code>. Agentom notatek (analyst, editor, reviewer) daj profil z dużym limitem wyjścia.</li>
+  <li>Uruchom <code>python -m tests.probe_llm --profile &lt;nazwa&gt;</code> przed pełnym przebiegiem. Błąd parametru oznacza, że serwer nie przyjmuje któregoś klucza z <code>params</code> - popraw go według komunikatu.</li>
+ </ol>
 
-<h2 id="ext-technologia">Nowa technologia (UiPath, NICE)</h2>
-<ol class="road">
- <li>Przeczytaj <code>decodagents/technologies/README.md</code> (przepis z działającym przykładem) i docstringi metod w <code>base.py</code> (akapity „Jak zaimplementować”).</li>
- <li>W <code>uipath.py</code> albo <code>nice.py</code> skopiuj szkielet metod z opisu klasy do jej ciała i zaimplementuj <code>detect</code>, <code>is_source</code>, <code>find_entrypoints</code>; opcjonalnie <code>find_units</code> i <code>prepare_code</code> (numery linii oryginału muszą zostać).</li>
- <li>Projekt przykładowy w <code>tests/przyklady/&lt;nazwa&gt;/</code> - test kontraktu zacznie go sprawdzać sam.</li>
- <li>W <code>config.yaml</code>: <code>technologies: [uipath, python]</code> (węższa technologia przed Pythonem).</li>
- <li>Wiedza: <code>wiedza/technologie/&lt;nazwa&gt;.md</code> i wpis w <code>wiedza/index.md</code>.</li>
- <li><code>python main.py &lt;robot&gt;</code>: w podsumowaniu <code>technologia: &lt;nazwa&gt;</code>, w <code>index.md</code> poprawne punkty wejścia.</li>
-</ol>
-<p class="note">Graf, agenci, formaty i prompty się nie zmieniają - dowodzi tego test <code>test_technology_from_readme_runs_through_whole_graph</code>, który przepuszcza przykład z README przez cały graf.</p>
+ <h2 id="ext-technologia">Nowa technologia (UiPath, NICE)</h2>
+ <p>Rdzeń nie zna żadnego języka. Wszystko, co program wie o kodzie robota w danej technologii, pochodzi z jednej klasy. Dla UiPath i NICE pliki już są - zawierają kroki i gotowy szkielet metod.</p>
+ <ol class="road">
+  <li>Przeczytaj <code>decodagents/technologies/README.md</code> (przepis z działającym przykładem) i docstringi metod klasy <code>Technology</code> w <code>base.py</code> - każdy ma akapit „Jak zaimplementować”.</li>
+  <li>W <code>uipath.py</code> albo <code>nice.py</code> skopiuj szkielet metod z opisu klasy do jej ciała i zaimplementuj metody wymagane: <code>detect</code> (czy projekt jest w tej technologii), <code>is_source</code> (które pliki są kodem) i <code>find_entrypoints</code> (od czego robot startuje).</li>
+  <li>Opcjonalnie zaimplementuj <code>find_units</code> (części pliku z zakresami linii - lepsze cięcie długich plików i pełna kontrola linii) i <code>prepare_code</code> (zwięzła postać rozwlekłego formatu dla modelu, z zachowaniem numerów linii oryginału).</li>
+  <li>Dodaj mały projekt przykładowy w <code>tests/przyklady/&lt;nazwa&gt;/</code> - test kontraktu ma już <code>uipath</code> i <code>nice</code> na liście i zacznie je sprawdzać sam.</li>
+  <li>W <code>config.yaml</code> wpisz technologię przed Pythonem: <code>technologies: [uipath, python]</code>. Dodaj <code>wiedza/technologie/&lt;nazwa&gt;.md</code> i wpis w <code>wiedza/index.md</code>.</li>
+  <li>Uruchom program na robocie: w podsumowaniu ma być <code>technologia: &lt;nazwa&gt;</code>, a w <code>index.md</code> poprawne punkty wejścia.</li>
+ </ol>
+ <p class="note">Graf, agenci, formaty i prompty się nie zmieniają. Dowodzi tego test <code>test_technology_from_readme_runs_through_whole_graph</code>, który przepuszcza przykład z README przez cały graf na udawanym modelu.</p>
 
-<h2 id="ext-agent">Nowy agent w grafie</h2>
-<ol class="road">
- <li>Klasa-feature w <code>decodagents/agents/&lt;nazwa&gt;.py</code> z <code>run()</code>; wywołania modelu przez <code>context.generation</code>.</li>
- <li>Prompt w <code>prompts/&lt;nazwa&gt;/</code>, szablon odpowiedzi w <code>formaty/</code>, profil w <code>llm.agents</code>.</li>
- <li>Węzeł w <code>graph.py</code> jako cienkie opakowanie: obiekt, <code>run()</code>, zmiana stanu. Nowe pole stanu w <code>state.py</code>.</li>
- <li>Test w <code>tests/unit/test_&lt;nazwa&gt;.py</code> na udawanym modelu (<code>tests/helpers.py</code>).</li>
-</ol>
-<p class="warn">Nowy agent, nowa klasa wymiany i nowa biblioteka wymagają decyzji zespołu i mieszczą się w budżecie logiki (<code>dev_log/plan.md</code>, sekcja 13).</p>
+ <h2 id="ext-agent">Nowy agent w grafie</h2>
+ <ol class="road">
+  <li>Napisz klasę-feature w <code>decodagents/agents/&lt;nazwa&gt;.py</code>: atrybuty w <code>__init__</code>, <code>run()</code> jako spis treści, wywołania modelu przez <code>context.generation</code>.</li>
+  <li>Dodaj prompt w <code>prompts/&lt;nazwa&gt;/</code> (<code>system.md</code>, <code>user.md</code>), szablon odpowiedzi w <code>formaty/</code> z blokiem <code>ZAKRES EDYCJI</code> i profil agenta w <code>llm.agents</code>.</li>
+  <li>Dodaj węzeł w <code>graph.py</code> jako cienkie opakowanie (obiekt, <code>run()</code>, zmiana stanu) i ewentualne nowe pole w <code>state.py</code>.</li>
+  <li>Napisz <code>tests/unit/test_&lt;nazwa&gt;.py</code> na udawanym modelu, korzystając z <code>tests/helpers.py</code>.</li>
+ </ol>
+ <p class="warn">Nowy agent, nowa klasa wymiany i nowa biblioteka wymagają decyzji zespołu i muszą zmieścić się w celu rozmiaru logiki (ok. 2150 linii, <code>dev_log/plan.md</code>, sekcja 13).</p>
 </section>
 
 <!-- ============================== PRZEWODNIK ============================== -->
-<section class="tab" id="przewodnik">
-<h1>Przewodnik dewelopera: od ogółu do szczegółów</h1>
-<p class="lead">Zasady kodowania zespołu są w <code>general_coding_standards.md</code>; zasady tego repozytorium w <code>AGENTS.md</code>. Ten rozdział to mapa dla osoby, która pierwszy raz otwiera kod.</p>
+<section class="tab" id="przewodnik" hidden>
+ <h1>Przewodnik dewelopera: od ogółu do szczegółów</h1>
+ <p class="lead">Ogólne zasady kodowania zespołu są w <code>general_coding_standards.md</code>, zasady tego repozytorium - w <code>AGENTS.md</code>. Ten rozdział to mapa dla osoby, która pierwszy raz otwiera kod.</p>
 
-<h2>Całość w pięciu zdaniach</h2>
-<ol>
- <li><code>main.py</code> tworzy <code>DecodagentsRun</code>, który wczytuje config, przygotowuje katalog wyników i log, a potem uruchamia graf.</li>
- <li>Skaner buduje mapę projektu bez modelu, z pomocą klasy technologii.</li>
- <li>Planner raz wskazuje framework i wiedzę; <code>FileNote</code> równolegle pisze, recenzuje i sprawdza notatki plików.</li>
- <li>Z wycinków notatek powstają przebiegi, a z kodu - pytania kontrolne.</li>
- <li><code>IndexWriter</code> bez modelu składa indeks, pytania i raporty zbiorcze.</li>
-</ol>
+ <h2>Całość w pięciu zdaniach</h2>
+ <ol class="plain">
+  <li><code>main.py</code> tworzy <code>DecodagentsRun</code>, który wczytuje config, przygotowuje katalog wyników i log, a potem uruchamia graf.</li>
+  <li>Skaner buduje mapę projektu bez modelu, pytając klasę technologii o pliki kodu, jednostki i punkty wejścia.</li>
+  <li>Planner raz wskazuje framework i wiedzę robota, a <code>FileNote</code> równolegle pisze, recenzuje i sprawdza notatki wszystkich plików.</li>
+  <li>Z wycinków notatek powstają przebiegi uruchomienia, a z kodu - pytania kontrolne.</li>
+  <li><code>IndexWriter</code> bez modelu składa indeks, pytania kontrolne i raporty zbiorcze.</li>
+ </ol>
 
-<h2>Zasady architektury, których pilnujemy</h2>
-<div class="cols">
- <div class="box"><h3 style="margin-top:0">Model pisze, kod układa i sprawdza</h3><p>Kod nie liczy agregatów i nie parsuje treści modelu poza nagłówkami, wycinaniem sekcji, listą „Funkcje”, odwołaniami <code>funkcja:linia</code> i liniami planu.</p></div>
- <div class="box"><h3 style="margin-top:0">Markdown, nie JSON</h3><p>Bez structured output i plików JSON w przepływie. Stan między etapami żyje w stanie grafu.</p></div>
- <div class="box"><h3 style="margin-top:0">Formaty w jednym miejscu</h3><p>Sekcje zna szablon; nazwa sekcji czytana przez kod jest stałą w jednej klasie i ma notkę <code>dev:</code>.</p></div>
- <div class="box"><h3 style="margin-top:0">Rdzeń bez wiedzy domenowej</h3><p>Język zna tylko klasa technologii, frameworki i systemy - tylko <code>wiedza/</code>.</p></div>
- <div class="box"><h3 style="margin-top:0">Bez zmyślania</h3><p>Czego nie ma w kodzie ani w wiedzy, tego nie piszemy; braki idą do „Braki wiedzy”.</p></div>
- <div class="box"><h3 style="margin-top:0">Bezpieczeństwo cudzego miejsca</h3><p>Zapis tylko w <code>decodagents_notes/</code> ze znacznikiem; sekrety jako metadane, wartości maskowane przed modelem.</p></div>
-</div>
+ <h2>Zasady architektury, których pilnujemy</h2>
+ <div class="cols">
+  <div class="box"><h3>Model pisze, kod układa i sprawdza</h3><p>Kod nie liczy agregatów i nie parsuje treści modelu poza obecnością nagłówków, wycinaniem sekcji, listą „Funkcje”, odwołaniami <code>funkcja:linia</code> i dwiema liniami planu.</p></div>
+  <div class="box"><h3>Markdown, nie JSON</h3><p>Bez structured output, schematów i plików JSON w przepływie. Stan między etapami żyje w stanie grafu, a wyniki to pliki Markdown.</p></div>
+  <div class="box"><h3>Formaty w jednym miejscu</h3><p>Sekcje zna szablon. Nazwa sekcji czytana przez kod jest stałą w jednej klasie i ma w szablonie notkę <code>dev: STAŁA NAZWA</code>.</p></div>
+  <div class="box"><h3>Rdzeń bez wiedzy domenowej</h3><p>Język zna tylko klasa technologii (np. tylko <code>python.py</code> importuje <code>ast</code>). Frameworki i systemy istnieją wyłącznie w <code>wiedza/</code>.</p></div>
+  <div class="box"><h3>Bez zmyślania</h3><p>Czego nie da się ustalić z kodu ani z wiedzy, tego notatka nie pisze; braki trafiają do sekcji „Braki wiedzy” i raportu zbiorczego.</p></div>
+  <div class="box"><h3>Bezpieczeństwo cudzego miejsca</h3><p>Zapis tylko w <code>decodagents_notes/</code> ze znacznikiem, ścieżki sprawdzane, sekrety jako metadane, wartości sekretów maskowane przed modelem.</p></div>
+ </div>
 
-<h2>Kod obiektowy w skrócie</h2>
-<ul>
- <li>Każdy przebieg to klasa-feature: atrybuty w <code>__init__</code> (bez odczytu plików), <code>run()</code> jako spis treści, metody prywatne w kolejności wywołań, docstring z <code>Wypełnia:</code> / <code>Czyta:</code>.</li>
- <li>Klasy usługowe z kilkoma metodami publicznymi: <code>ModelClient</code>, <code>Generation</code>, <code>PromptBuilder</code>, <code>Template</code>, <code>KnowledgeBase</code>, <code>OutputDir</code>, <code>RunLog</code>, <code>TechnologyLoader</code>.</li>
- <li>Klasy wymiany tylko w <code>model.py</code> i <code>technologies/base.py</code>; funkcje tylko w <code>tools.py</code>.</li>
- <li>Styl: każdy parametr definicji w osobnej linii, nazwy opisowe z <code>_lst</code> / <code>_dic</code>, bloki z komentarzem „co robi”, wynik przed <code>return</code> w zmiennej. Szczegóły i lista kontrolna: <code>general_coding_standards.md</code>.</li>
-</ul>
+ <h2>Kod obiektowy w skrócie</h2>
+ <ul class="plain">
+  <li>Każdy przebieg to klasa-feature: wszystkie atrybuty w <code>__init__</code> (bez odczytu plików), <code>run()</code> jako spis treści w ramce z komentarzy, metody prywatne w kolejności wywołań, docstring metody z <code>Wypełnia:</code> i <code>Czyta:</code>.</li>
+  <li>Klasy usługowe mają kilka metod publicznych: <code>ModelClient</code>, <code>Generation</code>, <code>PromptBuilder</code>, <code>Template</code>, <code>KnowledgeBase</code>, <code>OutputDir</code>, <code>RunLog</code>, <code>TechnologyLoader</code>.</li>
+  <li>Klasy wymiany są tylko w <code>model.py</code> i <code>technologies/base.py</code>; funkcje - tylko w <code>tools.py</code>.</li>
+  <li>Styl: każdy parametr definicji w osobnej linii, nazwy opisowe z sufiksami <code>_lst</code> i <code>_dic</code>, bloki kodu z komentarzem mówiącym, co robią, wynik przed <code>return</code> w zmiennej. Szczegóły i lista kontrolna są w <code>general_coding_standards.md</code>.</li>
+ </ul>
 
-<h2>Kolejność czytania kodu</h2>
-<ol>
- <li><code>run.py</code> i <code>graph.py</code> - cały przebieg i węzły.</li>
- <li><code>model.py</code>, <code>state.py</code> - co płynie między węzłami.</li>
- <li><code>context.py</code>, <code>generate.py</code>, <code>formats.py</code>, <code>prompts.py</code>, <code>llm.py</code> - jak agent woła model.</li>
- <li><code>scanner.py</code>, <code>technologies/base.py</code>, <code>technologies/python.py</code> - mapa projektu.</li>
- <li><code>agents/planner.py</code>, <code>agents/file_note.py</code> (z <code>chunks.py</code>, <code>note_check.py</code>), <code>agents/flow_writer.py</code>, <code>agents/examiner.py</code>, <code>agents/index_writer.py</code>, <code>reports.py</code>.</li>
-</ol>
+ <h2>Warstwy i zależności między modułami</h2>
+ <div class="scroll"><table>
+  <tr><th>Warstwa</th><th>Moduły</th><th>Zna</th></tr>
+  <tr><td>Program</td><td><code>main.py</code>, <code>run.py</code></td><td>config, katalog wyników, log, kontekst, graf</td></tr>
+  <tr><td>Orkiestracja</td><td><code>graph.py</code>, <code>state.py</code></td><td>klasy-feature i klasy wymiany</td></tr>
+  <tr><td>Feature'y</td><td><code>scanner.py</code>, <code>agents/*</code>, <code>reports.py</code></td><td>klasy usługowe, klasy wymiany, <code>tools.py</code>, kontrakt technologii</td></tr>
+  <tr><td>Usługi</td><td><code>context.py</code>, <code>config.py</code>, <code>llm.py</code>, <code>generate.py</code>, <code>formats.py</code>, <code>prompts.py</code>, <code>knowledge.py</code>, <code>output.py</code>, <code>progress.py</code>, <code>chunks.py</code>, <code>note_check.py</code></td><td>siebie nawzajem i <code>tools.py</code></td></tr>
+  <tr><td>Wymienne</td><td><code>technologies/*</code></td><td>tylko <code>base.py</code></td></tr>
+  <tr><td>Podstawy</td><td><code>model.py</code>, <code>tools.py</code></td><td>nic z projektu poza klasami wymiany technologii</td></tr>
+ </table></div>
 
-<h2>Testy</h2>
-<div class="cb"><pre>python -m pytest tests/unit          # 448 testów, bez sieci, kilkanaście sekund
-python -m tests.logic_lines         # logika pakietu na moduł i razem (cel ok. 2150)
-python -m tests.probe_llm --profile medium   # prawdziwy model</pre></div>
-<ul>
- <li>Jeden plik testów na moduł; testujemy wynik <code>run()</code> i metody publiczne klas usługowych.</li>
- <li>Model udaje <code>tests/fakes.py</code>; wspólne pomocniki (pliki, log, atrapa modelu, kontekst przebiegu, robot testowy) są w <code>tests/helpers.py</code>. Pliki testów nie importują się nawzajem.</li>
- <li>Test sprawdzamy, psując kod (mutacja) - musi upaść.</li>
-</ul>
+ <h2>Kolejność czytania kodu</h2>
+ <ol class="plain">
+  <li><code>run.py</code> i <code>graph.py</code> - cały przebieg i węzły.</li>
+  <li><code>model.py</code> i <code>state.py</code> - co płynie między węzłami.</li>
+  <li><code>context.py</code>, <code>generate.py</code>, <code>formats.py</code>, <code>prompts.py</code>, <code>llm.py</code> - jak agent woła model i jak sprawdzana jest odpowiedź.</li>
+  <li><code>scanner.py</code>, <code>technologies/base.py</code>, <code>technologies/python.py</code> - mapa projektu.</li>
+  <li><code>agents/planner.py</code>, <code>agents/file_note.py</code> (z <code>chunks.py</code> i <code>note_check.py</code>), <code>agents/flow_writer.py</code>, <code>agents/examiner.py</code>, <code>agents/index_writer.py</code>, <code>reports.py</code>.</li>
+ </ol>
 
-<h2>Diagnoza błędów</h2>
-<div class="scroll"><table>
- <tr><th>Objaw</th><th>Gdzie szukać</th><th>Co zrobić</th></tr>
- <tr><td><code>BŁĄD: ...</code> na starcie, brak logu</td><td>ekran</td><td>zły katalog robota, błąd w configu, obcy katalog wyników - komunikat mówi co i gdzie</td></tr>
- <tr><td>„Brak zmiennej środowiskowej ...”</td><td>ekran / log</td><td>ustaw zmienną z <code>api_key_env</code> / <code>base_url_env</code></td></tr>
- <tr><td>„Żadna technologia nie rozpoznała projektu” / „brak metody detect”</td><td>log</td><td>sprawdź <code>technologies</code> w configu; pusta technologia (UiPath, NICE) nie może być włączona</td></tr>
- <tr><td>plik bez notatki</td><td><code>index.md</code>, sekcja Pokrycie; <code>run_log.txt</code></td><td>ucięta odpowiedź → większy <code>max_tokens</code>; za duży plik → <code>max_file_size_kb</code></td></tr>
- <tr><td>problemy formy lub linii przy notatce</td><td>Pokrycie, linie <code>forma - problemów</code> w logu</td><td>zwykle model po poprawkach; trwały problem → instrukcja w szablonie albo prompcie</td></tr>
- <tr><td>brak przebiegu</td><td>log: linie <code>flow_writer:</code></td><td>błąd modelu jednego przebiegu; drugi przebieg powstaje mimo to</td></tr>
- <tr><td>przebieg zatrzymany po planie</td><td>log: <code>planner</code></td><td>model nie zwrócił planu - <code>probe_llm</code>, potem ponowny przebieg</td></tr>
-</table></div>
-<p class="note">Każde wywołanie modelu ma w <code>run_log.txt</code> linię z agentem, plikiem, tokenami, <code>finish_reason</code> i czasem; błąd w trakcie przebiegu ma tam pełny traceback.</p>
+ <h2>Testy</h2>
+ <div class="cb"><pre>python -m pytest tests/unit                  # 448 testów, bez sieci, kilkanaście sekund
+python -m tests.logic_lines                 # logika pakietu na moduł i razem (cel ok. 2150)
+python -m tests.probe_llm --profile medium  # prawdziwy model</pre></div>
+ <ul class="plain">
+  <li>Jeden plik testów na moduł (<code>tests/unit/test_&lt;moduł&gt;.py</code>); testujemy wynik <code>run()</code> klas-feature i metody publiczne klas usługowych, a nie metody prywatne.</li>
+  <li>Model udaje <code>tests/fakes.py</code>. Wspólne pomocniki - zapis plików, odczyt logu i wyników, atrapa modelu z odpowiedziami dla wszystkich agentów, kontekst przebiegu, robot testowy - są w <code>tests/helpers.py</code>; pliki testów nie importują się nawzajem.</li>
+  <li>Test sprawdzamy, psując kod (mutacja): po celowym zepsuciu sprawdzanego fragmentu test musi upaść.</li>
+ </ul>
 
-<h2>Gdzie co zmienić</h2>
-<div class="scroll"><table>
- <tr><th>Chcę zmienić</th><th>Plik</th></tr>
- <tr><td>model, klucze, współbieżność, kawałki</td><td><code>config.yaml</code></td></tr>
- <tr><td>co zawiera notatka, przebieg, indeks</td><td><code>formaty/*.md</code> (blok ZAKRES EDYCJI)</td></tr>
- <tr><td>jak agent pisze</td><td><code>prompts/&lt;agent&gt;/*.md</code></td></tr>
- <tr><td>wiedzę o systemach i frameworkach</td><td><code>wiedza/</code></td></tr>
- <tr><td>rozpoznawanie plików kodu i punktów wejścia</td><td><code>decodagents/technologies/&lt;nazwa&gt;.py</code></td></tr>
- <tr><td>kolejność węzłów</td><td><code>decodagents/graph.py</code></td></tr>
- <tr><td>sekcje składane przez kod w indeksie</td><td><code>agents/index_writer.py</code> (<code>SECTION_BUILDERS_DIC</code>) + <code>formaty/index.md</code></td></tr>
-</table></div>
+ <h2>Diagnoza błędów</h2>
+ <div class="scroll"><table>
+  <tr><th>Objaw</th><th>Gdzie szukać</th><th>Co zrobić</th></tr>
+  <tr><td><code>BŁĄD: ...</code> na starcie, log nie powstał</td><td>ekran</td><td>Zły katalog robota, błąd w configu albo obcy katalog wyników - komunikat mówi, co jest źle i gdzie.</td></tr>
+  <tr><td>„Brak zmiennej środowiskowej ...”</td><td>ekran, log</td><td>Ustaw zmienną o nazwie z <code>api_key_env</code> albo <code>base_url_env</code> profilu.</td></tr>
+  <tr><td>„Żadna technologia nie rozpoznała projektu” albo „brak metody detect”</td><td>log</td><td>Sprawdź listę <code>technologies</code>; pusta technologia (UiPath, NICE) nie może być włączona.</td></tr>
+  <tr><td>Plik bez notatki</td><td><code>index.md</code>, sekcja „Pokrycie”; <code>run_log.txt</code></td><td>Ucięta odpowiedź - większy <code>max_tokens</code> albo profil z większym limitem; za duży plik - <code>max_file_size_kb</code>.</td></tr>
+  <tr><td>Problemy formy albo linii przy notatce</td><td>„Pokrycie”, linie <code>forma - problemów</code> w logu</td><td>Zwykle znikają po poprawkach modelu; trwały problem rozwiązuje instrukcja w szablonie albo w prompcie.</td></tr>
+  <tr><td>Brak jednego z przebiegów</td><td>log: linie <code>flow_writer:</code></td><td>Błąd modelu przy tym przebiegu; drugi przebieg powstał mimo to. Uruchom program ponownie.</td></tr>
+  <tr><td>Przebieg zatrzymany po planie</td><td>log: linie <code>planner:</code></td><td>Model nie zwrócił planu - sprawdź serwer przez <code>probe_llm</code> i uruchom ponownie.</td></tr>
+ </table></div>
+ <p class="note">Każde wywołanie modelu ma w <code>run_log.txt</code> linię z agentem, plikiem, tokenami, <code>finish_reason</code> i czasem; błąd w trakcie przebiegu ma tam pełny traceback.</p>
 
-<h2>Znane ograniczenia</h2>
-<ul>
- <li>Zaimplementowana jest tylko technologia Python; UiPath i NICE czekają na autorów (szkielety i przepis gotowe).</li>
- <li>Notatka dużego pliku na profilu z małym limitem wyjścia może się uciąć.</li>
- <li>Pliki danych w formatach konfiguracji dostają notatkę jako konfiguracja (do wyłączenia przez <code>scan.ignore</code>).</li>
- <li>Plik z dwoma powodami startu (np. blok <code>__main__</code> i wywołanie z <code>.bat</code>) występuje w Punktach wejścia dwa razy - zamierzone.</li>
- <li>Bez generowania przyrostowego: każdy przebieg opisuje robota od nowa.</li>
-</ul>
+ <h2>Gdzie co zmienić</h2>
+ <div class="scroll"><table>
+  <tr><th>Chcę zmienić</th><th>Plik</th></tr>
+  <tr><td>Model, klucze, współbieżność, kawałki, skaner</td><td><code>config.yaml</code></td></tr>
+  <tr><td>Co zawiera notatka, przebieg albo indeks</td><td><code>formaty/*.md</code> (blok ZAKRES EDYCJI)</td></tr>
+  <tr><td>Jak agent pisze</td><td><code>prompts/&lt;agent&gt;/*.md</code></td></tr>
+  <tr><td>Wiedzę o systemach i frameworkach</td><td><code>wiedza/</code></td></tr>
+  <tr><td>Rozpoznawanie plików kodu i punktów wejścia</td><td><code>decodagents/technologies/&lt;nazwa&gt;.py</code></td></tr>
+  <tr><td>Kolejność węzłów</td><td><code>decodagents/graph.py</code></td></tr>
+  <tr><td>Sekcje składane przez kod w indeksie</td><td><code>agents/index_writer.py</code> (<code>SECTION_BUILDERS_DIC</code>) i <code>formaty/index.md</code></td></tr>
+ </table></div>
+
+ <h2>Znane ograniczenia</h2>
+ <ul class="plain">
+  <li>Zaimplementowana jest tylko technologia Python; UiPath i NICE czekają na autorów (przepis i szkielety są gotowe).</li>
+  <li>Notatka dużego pliku na profilu z małym limitem wyjścia może się uciąć.</li>
+  <li>Pliki danych w formatach konfiguracji dostają notatkę jako konfiguracja (do wyłączenia przez <code>scan.ignore</code>).</li>
+  <li>Plik z dwoma powodami startu (np. blok <code>__main__</code> i wywołanie z <code>.bat</code>) występuje w „Punktach wejścia” dwa razy - każdy powód osobno, celowo.</li>
+  <li>Bez generowania przyrostowego: każdy przebieg opisuje robota od nowa.</li>
+ </ul>
 </section>
 
 </main>
+<div id="tip" hidden></div>
 <script>
 {
- /* Zakładki: pokazuje jedną sekcję według adresu po #; podsekcja przewija do nagłówka w swojej zakładce. */
+ const reduce=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+ /* ---------- zakładki: jedna sekcja na raz, według adresu po # ---------- */
  const tabs=[...document.querySelectorAll('.tab')];
  const links=[...document.querySelectorAll('#nav > a')];
  const route=()=>{
   const id=decodeURIComponent(location.hash.slice(1))||'przeglad';
-  const el=document.getElementById(id);
-  let tab=el&&el.classList.contains('tab')?el:(el?el.closest('.tab'):null);
+  let el=document.getElementById(id),tab=null,target=null;
+  if(el&&el.classList.contains('tab'))tab=el;
+  else if(el){tab=el.closest('.tab');target=el}
   if(!tab)tab=tabs[0];
   tabs.forEach(t=>{t.hidden=t!==tab});
   links.forEach(a=>{if(a.getAttribute('href')==='#'+tab.id)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
-  if(el&&el!==tab)requestAnimationFrame(()=>el.scrollIntoView({block:'start'}));else window.scrollTo(0,0);
+  hideTip(true);
+  if(target)requestAnimationFrame(()=>target.scrollIntoView({block:'start'}));
+  else window.scrollTo(0,0);
+  if(tab.id==='przeplyw')requestAnimationFrame(draw);
  };
- addEventListener('hashchange',route);
- route();
- /* Przycisk „Kopiuj” przy blokach kodu. */
- document.querySelectorAll('.cb').forEach(cb=>{
-  const b=document.createElement('button');b.className='cp';b.type='button';b.textContent='Kopiuj';
-  b.addEventListener('click',()=>{navigator.clipboard&&navigator.clipboard.writeText(cb.querySelector('pre').innerText).then(()=>{b.textContent='Skopiowano';setTimeout(()=>{b.textContent='Kopiuj'},1500)})});
-  cb.appendChild(b);
+ /* ---------- podpowiedzi (struktura i graf) ---------- */
+ const tip=document.getElementById('tip');
+ let pinned=null;
+ const esc=s=>String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;');
+ const place=el=>{
+  tip.hidden=false;
+  const r=el.getBoundingClientRect(),tw=tip.offsetWidth,th=tip.offsetHeight;
+  let x=r.left,y=r.bottom+8;
+  if(x+tw>innerWidth-12)x=innerWidth-tw-12;
+  if(x<12)x=12;
+  if(y+th>innerHeight-12)y=r.top-th-8;
+  if(y<12)y=12;
+  tip.style.left=x+'px';tip.style.top=y+'px';
+ };
+ const showTip=el=>{
+  const name=el.cloneNode(true);name.querySelectorAll('i').forEach(i=>i.remove());
+  tip.innerHTML='<b>'+esc(name.textContent.trim())+'</b><p><span>Czym jest</span>'+esc(el.dataset.w)+'</p><p><span>Rola w projekcie</span>'+esc(el.dataset.r)+'</p>';
+  place(el);
+ };
+ const nodeInfo={
+  'step-scan':{t:'scan',k:'bez modelu · scanner.py, technologies/',l:'Buduje mapę projektu bez wywołania modelu:',p:['lista plików bez scan.ignore, środowisk wirtualnych i katalogu wyników','sekrety tylko jako nazwa i rozmiar','technologia: pierwsza z configu, która rozpozna robota','role plików, liczba linii, puste pliki','jednostki kodu z zakresami linii i punkty wejścia','kolejność czytania: punkty wejścia, potem ścieżki'],w:'project_map'},
+  'step-plan':{t:'planner',k:'model · 1 wywołanie · llm.agents.planner',l:'Plan całego robota:',p:['podsumowanie robota (do index.md jako O projekcie)','framework z plikiem wiedzy albo brak','pliki wiedzy potrzebne robotowi','PlanCheck: wskazane pliki muszą istnieć','brak planu zatrzymuje przebieg'],w:'plan, _robocze/plan.md'},
+  'step-note':{t:'file_note × N',k:'model · równolegle (Send), po jednym na plik',l:'Notatka jednego pliku:',p:['kod z numerami linii, sekrety zamaskowane','analityk; długi plik po kawałkach i redaktor','recenzent porównuje z całym kodem, jedna poprawka','kontrola funkcji i linii zgodnych z kodem','błąd pliku nie przerywa pozostałych'],w:'notatki/pliki/<plik>.md'},
+  'step-flows':{t:'flows',k:'model · 1-2 wywołania · llm.agents.flow_writer',l:'Przebieg uruchomienia robota:',p:['z frameworkiem: przebieg frameworka i transakcji','bez frameworka: jeden przebieg całego robota','wejście: wycinki notatek, nie kod','błąd jednego przebiegu nie blokuje drugiego'],w:'notatki/przebieg*.md'},
+  'step-examiner':{t:'examiner × N',k:'model · równolegle (Send), po jednym na plik z notatką',l:'Pytania kontrolne z kodu:',p:['trzy pytania z kodu pliku, bez notatki','miejsce odpowiedzi: plik:linia','QuestionCheck: miejsce w badanym pliku i jego liniach','błąd daje pustą część, nie przerwanie'],w:'questions_lst'},
+  'step-index':{t:'index',k:'bez modelu · index_writer.py, reports.py',l:'Zamknięcie zestawu wyników:',p:['pytania kontrolne w kolejności czytania','braki wiedzy i uwagi recenzji ze wszystkich notatek','index.md: sześć sekcji składa kod, resztę kopiuje z szablonu','sekcja Pokrycie: czego brakuje i dlaczego'],w:'index.md, 3 pliki w notatki/'}
+ };
+ const showNode=g=>{
+  const d=nodeInfo[g.dataset.go];if(!d)return;
+  tip.innerHTML='<b>'+esc(d.t)+'</b><p class="tk">'+esc(d.k)+'</p><p>'+esc(d.l)+'</p><ul>'+d.p.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul><p><span>Wynik</span><code>'+esc(d.w)+'</code></p><p class="th">Kliknij, aby przejść do opisu kroku.</p>';
+  place(g);
+ };
+ function hideTip(force){if(pinned&&!force)return;if(pinned)pinned.classList.remove('on');pinned=null;tip.classList.remove('pin');tip.hidden=true}
+ document.querySelectorAll('.it[data-w]').forEach(el=>{
+  el.addEventListener('mouseenter',()=>{if(!pinned)showTip(el)});
+  el.addEventListener('mouseleave',()=>{if(!pinned)hideTip()});
+  el.addEventListener('focus',()=>{if(!pinned)showTip(el)});
+  el.addEventListener('blur',()=>{if(!pinned)hideTip()});
+  el.addEventListener('click',ev=>{
+   ev.stopPropagation();
+   if(pinned===el){hideTip(true);return}
+   if(pinned)pinned.classList.remove('on');
+   pinned=el;el.classList.add('on');showTip(el);tip.classList.add('pin');
+  });
  });
+ document.addEventListener('click',ev=>{if(pinned&&!tip.contains(ev.target))hideTip(true)});
+ document.addEventListener('keydown',ev=>{if(ev.key==='Escape')hideTip(true)});
+ window.addEventListener('scroll',()=>{if(pinned)showTip(pinned);else hideTip()},{passive:true});
+ /* ---------- przyciski kopiowania ---------- */
+ document.querySelectorAll('.cb').forEach(box=>{
+  const b=document.createElement('button');b.className='cp';b.type='button';b.textContent='Kopiuj';
+  b.addEventListener('click',async()=>{
+   try{await navigator.clipboard.writeText(box.querySelector('pre').textContent);b.textContent='Skopiowano'}
+   catch(e){b.textContent='Zaznacz i skopiuj'}
+   setTimeout(()=>{b.textContent='Kopiuj'},1600);
+  });
+  box.appendChild(b);
+ });
+ /* ---------- graf przepływu: węzły, wachlarze równoległych gałęzi, czerwona kropka ---------- */
+ const svg=document.getElementById('graph'),gfig=document.getElementById('gfig');
+ const defs='<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#111"/></marker></defs>';
+ const box=(x,y,w,h,t,ai,go,fs)=>`<g data-go="${go}" tabindex="0" role="button" aria-label="${t}: szczegóły"><rect x="${x-w/2}" y="${y-h/2}" width="${w}" height="${h}" rx="3" class="${ai?'nai':'ncode'}"/><text x="${x}" y="${y}" class="${ai?'tai':'tcode'}" font-size="${fs||15}">${t}</text></g>`;
+ const tok=p=>reduce?'':`<circle r="5" class="tok"><animateMotion dur="8s" repeatCount="indefinite" path="${p}"/></circle>`;
+ const N=3;
+ const cols=[
+  {t:'scan',ai:0,go:'step-scan'},
+  {t:'planner',ai:1,go:'step-plan'},
+  {t:'file_note',ai:1,go:'step-note',fan:'file_note N'},
+  {t:'flows',ai:1,go:'step-flows'},
+  {t:'examiner',ai:1,go:'step-examiner',fan:'examiner N'},
+  {t:'index',ai:0,go:'step-index'}
+ ];
+ const LAST=cols.length-1,NOTE=2;
+ function draw(){
+  const W=svg.clientWidth;if(!W)return;
+  const hz=W>=760,want=hz?300:640;
+  if(gfig.clientHeight!==want){gfig.style.height=want+'px';requestAnimationFrame(draw);return}
+  const H=svg.clientHeight;let e='',n='';
+  if(hz){
+   const w=Math.max(84,Math.min(118,W/6-28)),h=42,ah=24,gp=10,fs=13;
+   const pad=w/2+2,X=i=>pad+i*(W-2*pad)/LAST,cy=H*.56;
+   const tot=N*ah+(N-1)*gp,ay=k=>cy-tot/2+ah/2+k*(ah+gp);
+   for(let i=0;i<LAST;i++){
+    const a=cols[i],b=cols[i+1],xa=X(i),xb=X(i+1),m=(xa+w/2+xb-w/2)/2;
+    if(!a.fan&&!b.fan){e+=`<path class="edge" marker-end="url(#ah)" d="M${xa+w/2},${cy}H${xb-w/2}"/>`}
+    else if(b.fan){for(let k=0;k<N;k++){const y=ay(k);e+=`<path class="edge" marker-end="url(#ah)" d="M${xa+w/2},${cy}C${m},${cy} ${m},${y} ${xb-w/2},${y}"/>`}}
+    else{for(let k=0;k<N;k++){const y=ay(k);e+=`<path class="edge" marker-end="url(#ah)" d="M${xa+w/2},${y}C${m},${y} ${m},${cy} ${xb-w/2},${cy}"/>`}}
+   }
+   cols.forEach((c,i)=>{
+    if(c.fan){
+     for(let k=0;k<N;k++)n+=box(X(i),ay(k),w,ah,k===N-1?c.fan:c.t,c.ai,c.go,fs-.5);
+     e+=`<text class="lbl" x="${X(i)}" y="${ay(N-1)+ah/2+16}">Send: po jednym na plik</text>`;
+    }else n+=box(X(i),cy,w,h,c.t,c.ai,c.go,fs);
+   });
+   e+=`<text class="lbl" x="${X(NOTE)}" y="${ay(0)-ah/2-16}">w każdej gałęzi: analityk → recenzent → poprawka</text>`;
+   svg.innerHTML=defs+e+tok(`M${X(0)},${cy}H${X(LAST)}`)+n;
+  }else{
+   const w=Math.min(190,W*.46),h=34,cx=W*.5,Y=i=>28+i*(H-56)/LAST;
+   const step=Math.min(34,(w+30)/N),ax=k=>cx+(k-(N-1)/2)*step,r=9;
+   for(let i=0;i<LAST;i++){
+    const a=cols[i],b=cols[i+1],ya=Y(i),yb=Y(i+1);
+    if(!a.fan&&!b.fan){e+=`<path class="edge" marker-end="url(#ah)" d="M${cx},${ya+h/2}V${yb-h/2}"/>`}
+    else if(b.fan){const m=(ya+h/2+yb-r)/2;for(let k=0;k<N;k++){e+=`<path class="edge" marker-end="url(#ah)" d="M${cx},${ya+h/2}C${cx},${m} ${ax(k)},${m} ${ax(k)},${yb-r}"/>`}}
+    else{const m=(ya+r+yb-h/2)/2;for(let k=0;k<N;k++){e+=`<path class="edge" marker-end="url(#ah)" d="M${ax(k)},${ya+r}C${ax(k)},${m} ${cx},${m} ${cx},${yb-h/2}"/>`}}
+   }
+   cols.forEach((c,i)=>{
+    if(c.fan){
+     for(let k=0;k<N;k++)n+=`<g data-go="${c.go}" tabindex="0" role="button" aria-label="${c.t}: szczegóły"><circle class="nai" cx="${ax(k)}" cy="${Y(i)}" r="${r}"/></g>`;
+     n+=`<text class="tcode" x="${ax(0)-r-10}" y="${Y(i)}" font-size="14" style="text-anchor:end">${c.fan}</text>`;
+     n+=`<text class="lbl" x="${ax(N-1)+r+10}" y="${Y(i)}" style="text-anchor:start">Send</text>`;
+    }else n+=box(cx,Y(i),w,h,c.t,c.ai,c.go,14);
+   });
+   svg.innerHTML=defs+e+tok(`M${cx},${Y(0)}V${Y(LAST)}`)+n;
+  }
+ }
+ const goTo=g=>{hideTip(true);const t=document.getElementById(g.dataset.go);if(t)t.scrollIntoView({behavior:reduce?'auto':'smooth',block:'start'})};
+ svg.addEventListener('click',ev=>{const g=ev.target.closest('[data-go]');if(g){ev.stopPropagation();goTo(g)}});
+ svg.addEventListener('mouseover',ev=>{const g=ev.target.closest('[data-go]');if(g&&!pinned)showNode(g)});
+ svg.addEventListener('mouseout',ev=>{const g=ev.target.closest('[data-go]');if(g&&!g.contains(ev.relatedTarget)&&!pinned)hideTip()});
+ svg.addEventListener('focusin',ev=>{const g=ev.target.closest('[data-go]');if(g&&!pinned)showNode(g)});
+ svg.addEventListener('focusout',()=>{if(!pinned)hideTip()});
+ svg.addEventListener('keydown',ev=>{const g=ev.target.closest('[data-go]');if(g&&(ev.key==='Enter'||ev.key===' ')){ev.preventDefault();goTo(g)}});
+ new ResizeObserver(draw).observe(svg);
+ window.addEventListener('hashchange',route);
+ route();
 }
 </script>
 </body>
