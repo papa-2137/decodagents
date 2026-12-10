@@ -90,11 +90,17 @@ def make_respond_function(
 def make_graph_context(
     project_root: str,
     fake_chat_model: _fakes.FakeChatModel,
+    technologies_lst: list | None = None,
 ) -> _context.RunContext:
-    """Tworzy prawdziwy kontekst przebiegu robota `project_root` (config repozytorium, log bez ekranu), w którym agenci z profili `medium` (planista, analityk, autor przebiegów) i `small` (egzaminator) używają udawanego modelu."""
-    # Config repozytorium, katalog wyników i log, który nie pisze na ekran.
+    """Tworzy prawdziwy kontekst przebiegu robota `project_root` (config repozytorium, log bez ekranu), w którym agenci z profili `medium` (planista, analityk, autor przebiegów) i `small` (egzaminator) używają udawanego modelu.
+
+    Gdy podano `technologies_lst`, zastępuje ona listę technologii z configu repozytorium (np. dla technologii testowej).
+    """
+    # Config repozytorium (z własną listą technologii, jeśli podano), katalog wyników i log, który nie pisze na ekran.
     config = _config.Config(REPO_CONFIG)
     config.run()
+    if technologies_lst:
+        config.technologies_lst = technologies_lst
     output = _output.OutputDir(project_root)
     run_log = _progress.RunLog(output.output_dir, show_on_screen=False)
 
