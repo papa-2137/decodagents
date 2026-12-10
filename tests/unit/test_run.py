@@ -140,8 +140,7 @@ def test_run_creates_output_and_log_for_valid_project(tmp_path, monkeypatch):
     # Sprawdzenie logu: etap `main` z początkiem i końcem, parametry przebiegu i miejsce wyników.
     log_lines_lst = read_log_lines(project_path)
     assert log_lines_lst[0].endswith("main: start")
-    assert any(f"main: robot: {project_path}" in log_line for log_line in log_lines_lst)
-    assert any(f"main: config: " in log_line for log_line in log_lines_lst)
+    assert any(f"main: robot: {project_path}, config: " in log_line and ", wyniki: " in log_line for log_line in log_lines_lst)
     assert any("main: koniec (" in log_line for log_line in log_lines_lst)
 
     # Sprawdzenie logu: etap `scan` z początkiem i końcem oraz technologia robota i liczby plików w podsumowaniu.
@@ -153,6 +152,7 @@ def test_run_creates_output_and_log_for_valid_project(tmp_path, monkeypatch):
     assert any(log_line.endswith("planner: start") for log_line in log_lines_lst)
     assert any("planner: koniec (" in log_line for log_line in log_lines_lst)
     assert any(log_line.endswith("podsumowanie: framework: brak") for log_line in log_lines_lst)
+    assert any(log_line.endswith("podsumowanie: notatki: 1 z 1 plików, bez notatki: 0 (powody: index.md, sekcja Pokrycie)") for log_line in log_lines_lst)
     assert any("podsumowanie: wywołania modelu: 5, tokeny wej./wyj.: " in log_line for log_line in log_lines_lst)
 
     # Sprawdzenie logu: etap `flows` z końcem; robot bez frameworka ma jeden przebieg.
@@ -218,10 +218,31 @@ def test_run_writes_scan_summary_to_log(tmp_path, monkeypatch):
     log_lines_lst = read_log_lines(project_path)
     assert exit_code == 0
     assert any(log_line.endswith("podsumowanie: technologia: python, pliki: 4 (do notatek 2, sekrety 1, puste 1)") for log_line in log_lines_lst)
+    assert any(log_line.endswith("podsumowanie: notatki: 2 z 2 plików, bez notatki: 0 (powody: index.md, sekcja Pokrycie)") for log_line in log_lines_lst)
 
     # Sprawdzenie, czy treść sekretu nie trafiła do logu, a ostatnia linia nadal wskazuje wyniki.
     assert not any("tajne" in log_line for log_line in log_lines_lst)
     assert log_lines_lst[-1].endswith("podsumowanie: gotowe - wyniki: " + os.path.join(project_path, "decodagents_notes"))
+
+
+def test_run_summary_counts_files_without_note(tmp_path, monkeypatch):
+    # Robot z dwoma plikami kodu; model analityka zgłasza awarię dla jednego z nich.
+    project_path = make_project_with_files(tmp_path, {"a.py": "x = 1\n", "b.py": "y = 2\n"})
+    fake_chat_model = use_fake_planner_model(monkeypatch)
+    respond_function = fake_chat_model.respond_function
+
+    def respond_or_fail(messages):
+        if '<kod plik="b.py"' in messages[1].text:
+            raise RuntimeError("awaria sieci")
+        return respond_function(messages)
+
+    fake_chat_model.respond_function = respond_or_fail
+    exit_code = _run.DecodagentsRun(project_path).run()
+
+    # Przebieg kończy się sukcesem, a podsumowanie liczy tylko notatki z tekstem.
+    log_lines_lst = read_log_lines(project_path)
+    assert exit_code == 0
+    assert any(log_line.endswith("podsumowanie: notatki: 1 z 2 plików, bez notatki: 1 (powody: index.md, sekcja Pokrycie)") for log_line in log_lines_lst)
 
 
 # --- Błędy użytkownika na starcie ---
@@ -349,7 +370,7 @@ def test_run_reports_project_without_recognized_technology(tmp_path, monkeypatch
     assert any("main: BŁĄD: TechnologyError: Żadna technologia z config.yaml nie rozpoznała projektu" in log_line for log_line in log_lines_lst)
     assert any(log_line.startswith("Traceback") for log_line in log_lines_lst)
     assert any("scan: przerwany po" in log_line for log_line in log_lines_lst)
-    assert not any("podsumowanie: technologia" in log_line for log_line in log_lines_lst)
+    assert not any("podsumowanie: technologia" in log_line or "podsumowanie: notatki" in log_line for log_line in log_lines_lst)
     assert not any("gotowe" in log_line for log_line in log_lines_lst)
 
     # Sprawdzenie ekranu: jest linia błędu i wskazanie pliku logu, ale nie ma tracebacku.

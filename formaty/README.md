@@ -85,7 +85,7 @@ Bez zmiany kodu wolno zmieniać instrukcje w komentarzach, wymagalność sekcji 
 | `recenzja.md` | sekcja `Uwagi` i zapis braku uwag (`Brak uwag.`, `Brak.`) | `FileNote` (`agents/file_note.py`) |
 | `przebieg_frameworku.md`, `przebieg_transakcji.md`, `przebieg.md` | nagłówek (`<robot>`, `Wygenerowano:`), nazwa szablonu i linia `źródła z notatek: <sekcja>, <sekcja>` (sekcje notatek, z których model pisze przebieg; `Template.read_sources`); nazw sekcji samego przebiegu kod nie czyta | `FlowWriter` (`agents/flow_writer.py`) |
 | `pytania_kontrolne.md` | sekcja `Pytania`, linia `Gdzie w kodzie: <plik>:<linia>`; tekst przed sekcją z `<robot>` i `<data>` | `Examiner` (`agents/examiner.py`), `IndexWriter` |
-| `index.md` | nagłówek (`<robot>`, `<technologia>`, `<framework>`, `<data>`) i sekcje składane przez kod po nazwie: `O projekcie`, `Kolejność czytania`, `Spis notatek`, `Drzewo plików`, `Pokrycie`; inne sekcje (`Jak czytać ten zestaw`, `Pliki wyników`) mają stały tekst kopiowany bez znajomości nazwy | `IndexWriter` (`agents/index_writer.py`) |
+| `index.md` | nagłówek (`<robot>`, `<technologia>`, `<framework>`, `<data>`) i sekcje składane przez kod po nazwie: `O projekcie`, `Punkty wejścia`, `Kolejność czytania`, `Spis notatek`, `Drzewo plików`, `Pokrycie`; inne sekcje (`Jak czytać ten zestaw`, `Pliki wyników`) mają stały tekst kopiowany bez znajomości nazwy | `IndexWriter` (`agents/index_writer.py`) |
 | `starting_prompt.md` | tylko nazwa pliku i brak znaczników do podstawienia; nazwy plików wyników w treści muszą zgadzać się z układem wyników | `OutputDir` (`output.py`) |
 
 ## Pliki składane z części

@@ -606,7 +606,7 @@ def test_repo_note_template_prompt_has_sections_without_header() -> None:
         (
             "index.md",
             [
-                "O projekcie", "Jak czytać ten zestaw", "Kolejność czytania", "Spis notatek", "Pliki wyników",
+                "O projekcie", "Jak czytać ten zestaw", "Punkty wejścia", "Kolejność czytania", "Spis notatek", "Pliki wyników",
                 "Drzewo plików", "Pokrycie",
             ],
             ["Pokrycie"],
@@ -750,7 +750,7 @@ def read_fixed_name_notes(
         ("przebieg_transakcji.md", []),
         ("przebieg.md", []),
         ("pytania_kontrolne.md", ["Pytania"]),
-        ("index.md", ["O projekcie", "Kolejność czytania", "Spis notatek", "Drzewo plików", "Pokrycie"]),
+        ("index.md", ["O projekcie", "Punkty wejścia", "Kolejność czytania", "Spis notatek", "Drzewo plików", "Pokrycie"]),
         ("starting_prompt.md", []),
     ],
     ids=[

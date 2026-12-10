@@ -6,6 +6,7 @@ import shutil
 
 import decodagents.agents.index_writer as _index_writer
 import decodagents.model as _model
+import decodagents.technologies.base as _base
 import tests.fakes as _fakes
 from tests.unit.test_examiner import make_questions_part
 from tests.unit.test_graph import make_graph_context, read_log_text
@@ -58,6 +59,7 @@ def make_index_writer(
         project_name="robot", project_root=project_root, technology_name="python",
         files_lst=[_model.SourceFile(path, role, 10) for path, role in FILES_LST],
         reading_order_lst=READING_ORDER_LST, secret_paths_lst=[".env"], empty_paths_lst=["src/pusty.py"],
+        entrypoints_lst=[_base.EntryPoint("main.py", "blok __main__ (linia 3)"), _base.EntryPoint("src/pusty.py", "blok __main__ (linia 1)")],
     )
     plan = plan or _model.Plan(summary_text="Robot przetwarza zlecenia z kolejki.", framework_name="roboforge")
     index_writer = _index_writer.IndexWriter(index_context, project_map, plan, notes_lst, questions_lst or [])
@@ -92,7 +94,7 @@ def test_index_has_header_and_sections_in_template_order(
 
     # Sekcje w kolejności szablonu
     section_names_lst = [line[3:] for line in index_text.split("\n") if line.startswith("## ")]
-    assert section_names_lst == ["O projekcie", "Jak czytać ten zestaw", "Kolejność czytania", "Spis notatek", "Pliki wyników", "Drzewo plików", "Pokrycie"]
+    assert section_names_lst == ["O projekcie", "Jak czytać ten zestaw", "Punkty wejścia", "Kolejność czytania", "Spis notatek", "Pliki wyników", "Drzewo plików", "Pokrycie"]
 
     # Stałe teksty z szablonu bez zmian (początek każdego) i podsumowanie planu w `O projekcie`
     assert "## Jak czytać ten zestaw\n\nTen katalog zawiera notatki o robocie RPA" in index_text
@@ -111,6 +113,24 @@ def test_index_says_no_framework_when_plan_has_none(
 
     assert "Framework: brak\n" in index_text
     assert "## O projekcie\n\nBrak.\n" in index_text
+
+
+def test_index_lists_entrypoints_with_reason_and_only_files_with_note(
+    tmp_path,
+) -> None:
+    """`Punkty wejścia` to odsyłacze do notatek z powodem ze skanu (bez pliku bez notatki); bez żadnego punktu wejścia sekcja ma `Brak.`."""
+    index_writer = make_index_writer(tmp_path, make_notes_lst())
+    index_writer.run()
+    index_text = read_output(index_writer, "index.md")
+
+    # Jeden punkt wejścia z notatką; `src/pusty.py` nie ma notatki, więc go nie ma w sekcji
+    assert "## Punkty wejścia\n\n- [main.py](notatki/pliki/main.py.md): blok __main__ (linia 3)\n\n## Kolejność czytania" in index_text
+
+    # Bez punktów wejścia
+    empty_writer = make_index_writer(tmp_path / "bez", make_notes_lst())
+    empty_writer.project_map.entrypoints_lst = []
+    empty_writer.run()
+    assert "## Punkty wejścia\n\nBrak.\n" in read_output(empty_writer, "index.md")
 
 
 def test_index_lists_notes_in_reading_order_with_first_goal_sentence(

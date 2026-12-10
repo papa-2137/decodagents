@@ -16,15 +16,6 @@ import decodagents.output as _output
 import decodagents.progress as _progress
 
 
-# --- Błąd ---
-
-class RunError(Exception):
-    """Błąd użytkownika wykryty przed startem przebiegu (np. zły katalog robota), z komunikatem dla niego.
-
-    Po co: pozwala zatrzymać program czytelną linią na ekranie, bez tracebacku.
-    """
-
-
 # --- DecodagentsRun ---
 
 class DecodagentsRun:
@@ -70,20 +61,19 @@ class DecodagentsRun:
     ) -> int:
         """Uruchamia program na robocie i zwraca kod wyjścia: 0 - sukces, 1 - błąd, 130 - przerwanie (Ctrl+C).
 
-        Po kolei sprawdza katalog robota, wczytuje config i przygotowuje katalog wyników (razem z kopią
-        `starting_prompt.md` dla przyszłego modelu). Błąd użytkownika na tym etapie (zły katalog robota,
+        Po kolei wczytuje config i przygotowuje katalog wyników (razem z kopią `starting_prompt.md` dla przyszłego
+        modelu); `OutputDir` sprawdza przy tym, że katalog robota istnieje. Błąd użytkownika na tym etapie (zły katalog robota,
         błąd w configu, obcy katalog wyników, brak szablonu `starting_prompt.md`) kończy program jedną linią
         komunikatu na ekranie błędów i kodem 1, zanim powstanie log. Potem otwiera log, wykonuje przebieg
         (parametry, wspólne obiekty agentów, graf) i zapisuje krótkie podsumowanie; błąd w trakcie przebiegu
         (także brak rozpoznanej technologii robota albo technologia bez implementacji) trafia do logu z tracebackiem,
         a na ekranie jest jedna linia błędu.
         """
-        # Sprawdzenia i przygotowania, po których błąd użytkownika kończy program, zanim powstanie log.
+        # Przygotowania, po których błąd użytkownika kończy program, zanim powstanie log.
         try:
-            self._check_project()
             self._load_config()
             self._prepare_output()
-        except (RunError, _config.ConfigError, _output.OutputError) as start_error:
+        except (_config.ConfigError, _output.OutputError) as start_error:
             # Komunikat na ekranie błędów i zakończenie programu z kodem błędu.
             self._show_start_error(start_error)
             start_error_exit_code = self.exit_code
@@ -100,17 +90,6 @@ class DecodagentsRun:
     # ------------------------------------------------------------------
     # Koniec punktu wejścia. Niżej metody w kolejności ich wywołania w run()
     # ------------------------------------------------------------------
-
-    def _check_project(
-        self,
-    ) -> None:
-        """Sprawdza, czy ścieżka podana jako katalog robota istnieje i jest katalogiem; gdy nie, zgłasza `RunError`.
-
-        Czyta: `project_path`.
-        """
-        # Katalog robota musi istnieć i być katalogiem.
-        if not os.path.isdir(self.project_path):
-            raise RunError(f"Nie znaleziono katalogu robota: {self.project_path}")
 
     def _load_config(
         self,
@@ -194,14 +173,12 @@ class DecodagentsRun:
     def _write_parameters(
         self,
     ) -> None:
-        """Zapisuje w logu parametry przebiegu: katalog robota, plik configu i katalog wyników.
+        """Zapisuje w jednej linii logu parametry przebiegu: katalog robota, plik configu i katalog wyników.
 
         Czyta: `project_path`, `config`, `output`, `run_log`.
         """
         # Katalog robota, plik configu i katalog wyników.
-        self.run_log.write("main", f"robot: {self.project_path}")
-        self.run_log.write("main", f"config: {self.config.config_path}")
-        self.run_log.write("main", f"wyniki: {self.output.output_dir}")
+        self.run_log.write("main", f"robot: {self.project_path}, config: {self.config.config_path}, wyniki: {self.output.output_dir}")
 
     def _create_context(
         self,
@@ -228,10 +205,10 @@ class DecodagentsRun:
     def _write_summary(
         self,
     ) -> None:
-        """Zapisuje podsumowanie przebiegu w czterech liniach: technologia i pliki, framework, zużycie modeli, miejsce wyników.
+        """Zapisuje podsumowanie przebiegu w pięciu liniach: technologia i pliki, notatki, framework, zużycie modeli, miejsce wyników.
 
-        Linie o skanie i frameworku są tylko wtedy, gdy graf zdążył je policzyć (przebieg przerwany albo zakończony błędem
-        wcześniej ich nie ma); linia zużycia jest zawsze, a ostatnia, `gotowe`, tylko po sukcesie.
+        Linie o skanie, notatkach i frameworku są tylko wtedy, gdy graf zdążył je policzyć (przebieg przerwany albo zakończony
+        błędem wcześniej ich nie ma); linia zużycia jest zawsze, a ostatnia, `gotowe`, tylko po sukcesie.
         Czyta: `graph_state`, `run_log`, `output`, `exit_code`.
         """
         # Mapa projektu i plan ze stanu końcowego grafu (po przerwanym przebiegu ich brakuje).
@@ -243,6 +220,12 @@ class DecodagentsRun:
         if project_map is not None:
             counts_text = f"{len(project_map.files_lst)} (do notatek {len(project_map.note_files_lst)}, sekrety {len(project_map.secret_paths_lst)}, puste {len(project_map.empty_paths_lst)})"
             self.run_log.write("podsumowanie", f"technologia: {project_map.technology_name}, pliki: {counts_text}")
+
+        # Linia o notatkach: ile plików dostało notatkę z tekstem, ile nie (powody są w sekcji `Pokrycie` indeksu).
+        notes_lst = state_dic.get("notes_lst")
+        if notes_lst is not None:
+            written_count = sum(1 for note_result in notes_lst if note_result.note_text)
+            self.run_log.write("podsumowanie", f"notatki: {written_count} z {len(notes_lst)} plików, bez notatki: {len(notes_lst) - written_count} (powody: index.md, sekcja Pokrycie)")
 
         # Linia o frameworku: nazwa z plikiem wiedzy albo „brak”.
         if project_plan is not None:

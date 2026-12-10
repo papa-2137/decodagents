@@ -25,7 +25,7 @@ class IndexWriter:
 
     Po co: jedno miejsce, które po wszystkich notatkach, przebiegach i pytaniach zamyka zestaw wyników i daje punkt wejścia.
 
-    Uwaga: to feature z `run()`, bez modelu. Sekcje indeksu idą w kolejności szablonu `formaty/index.md`: pięć sekcji składa kod
+    Uwaga: to feature z `run()`, bez modelu. Sekcje indeksu idą w kolejności szablonu `formaty/index.md`: sześć sekcji składa kod
     (`SECTION_BUILDERS_DIC`), pozostałe (stały tekst) kopiuje z szablonu, więc dodanie takiej sekcji nie wymaga zmiany kodu.
     Tylko pliki z notatką z tekstem wchodzą do spisów i odsyłaczy; pozostałe są w `Pokrycie` z powodem. Części pytań idą do
     `pytania_kontrolne.md` w kolejności czytania. Bez pytań pliki i tak powstają (z informacją o braku), żeby odsyłacze
@@ -43,6 +43,7 @@ class IndexWriter:
     # Sekcje składane przez kod: nazwa (jak w `formaty/index.md`) -> metoda; inne sekcje szablonu kod kopiuje bez zmian
     SECTION_BUILDERS_DIC = {
         "O projekcie": "_build_summary",
+        "Punkty wejścia": "_build_entrypoints",
         "Kolejność czytania": "_build_reading_order",
         "Spis notatek": "_build_notes_list",
         "Drzewo plików": "_build_tree",
@@ -162,6 +163,12 @@ class IndexWriter:
     ) -> str:
         """Zwraca sekcję `O projekcie`: podsumowanie robota z planu bez zmian."""
         return self.plan.summary_text.strip()
+
+    def _build_entrypoints(
+        self,
+    ) -> str:
+        """Zwraca sekcję `Punkty wejścia`: lista punktowana plików, od których robot startuje (odsyłacz do notatki i powód ze skanu); bez plików bez notatki."""
+        return "\n".join(f"- {self._link(entry.relative_path)}: {entry.reason}" for entry in self.project_map.entrypoints_lst if entry.relative_path in self.notes_dic)
 
     def _build_reading_order(
         self,
