@@ -14,7 +14,7 @@
 | E - Notatki (19-26) | ✅ (archiwum) |
 | F - Przebiegi, pytania i index (27-31) | ✅ (archiwum) |
 | G - Rozszerzalność i porządek (32-34, z 34a) | ✅ (archiwum) |
-| H - Wdrożenie i zamknięcie (35-37) | ⬜ |
+| H - Wdrożenie i zamknięcie (35-37) | 🟡 (35 przygotowany, czeka na wynik z miasta; 36 ✅) |
 
 Kamienie milowe: M1 szkielet (krok 6) ✅ · M2 model, szablony, prompty (11) ✅ · M3 formaty i wiedza (14) ✅ · M4 skan w grafie (18) ✅ · M5 notatki (26) ✅ · M6 komplet wyników i porównanie z v1 (31) ✅ · M7 rozszerzalność i rozmiar kodu (34) ✅ · M8 wdrożenie, dokumentacja, zamknięcie (37) ⬜
 
@@ -43,6 +43,21 @@ Wpisy faz otwartych dopisujemy poniżej.
 (Faza F zamknięta: wpisy kroków 27-31 w `dev_log/raport_wykonania_fazy_F.md`.)
 
 (Faza G zamknięta: wpisy kroków 32-34a w `dev_log/raport_wykonania_fazy_G.md`.)
+
+### Krok 35. Wdrożenie - 🟡 (przygotowane, wykonanie na mieście)
+- **Co zrobione:** `dev_log/wdrozenie_v2.md` - lista dla użytkownika: przed wyjazdem (commity, ZIP gałęzi `v2`, wzorce v1), instalacja (`venv`, `requirements.txt`, sprawdzenie zmiennych `BAZOOKA_KEY`, `BAZOOKA_URL`), konfiguracja (przełączenie 6 par linii profili, `paths.wiedza`, `technologies: [python]`), `probe_llm` na obu profilach z tabelą reakcji na błędy (zmienna, parametr, ucięcie, połączenie), testy, przebieg na robocie docelowym (kopia przy katalogu tylko do odczytu, przeniesienie wyników v1), osiem punktów porównania z v1 i lista tego, co przekazać inżynierowi.
+- **`config.yaml`:** przywrócone z v1 zakomentowane linie „na miasto” pod `model`, `api_key_env`, `base_url_env` obu profili i nagłówek z instrukcją przełączania (zasada z `architecture/02_dev-agents/reguly-kodu.md`, pkt 1); w v2 do tej pory ich nie było. `README.md`: akapit o przełączaniu i odsyłacz do listy wdrożenia.
+- **Odstępstwo od planu:** lista kroków w osobnym pliku `dev_log/wdrozenie_v2.md` zamiast w raporcie - użytkownik zabiera ją na komputer docelowy.
+- **Testy:** bez zmian kodu (448 passed, 2 skipped; logika 2149).
+- **Test użytkownika:** wdrożenie i porównanie na mieście - do wykonania; zmiany kodu po wyniku jako kroki 35a….
+- Propozycja commita: „Krok 35: lista wdrożenia i linie konfiguracji na miasto”.
+
+### Krok 36. Dokumentacja HTML - ✅
+- **Co zrobione:** `docs/decodagents-dokumentacja.html` (jeden plik, ok. 50 KB, bez zależności zewnętrznych) w systemie wizualnym dokumentacji v1 (te same kolory, krój, menu boczne z zakładkami, układ na telefon, wydruk wszystkich zakładek). Zakładki: Przegląd (wejście i wyjście, 5 kroków uruchomienia, kody wyjścia, katalog wyników, kilocode, pojęcia, różnice v1/v2), Struktura (drzewo repozytorium z rolą każdego modułu, warstwy), Przepływ (graf 6 węzłów w SVG, krok po kroku: czyta / węzeł / zwraca), Konfiguracja (każdy klucz `config.yaml` z wartością domyślną, szablony ze stałymi nazwami, prompty, baza wiedzy, dom → miasto), Rozszerzenia (system i framework, format, prompt, model, technologia, nowy agent), Przewodnik dewelopera (pięć zdań, zasady architektury, kod obiektowy z odsyłaczem do `general_coding_standards.md`, kolejność czytania kodu, testy, tabela diagnozy błędów, gdzie co zmienić, znane ograniczenia).
+- **Sprawdzone:** wszystkie odsyłacze wewnętrzne mają cel, HTML bez niezamkniętych znaczników, render w przeglądarce bez błędów konsoli (zrzuty zakładek Przegląd i Przepływ); fakty porównane z kodem (stałe nazwy szablonów z bloków `ZAKRES EDYCJI`, komunikaty błędów z `llm.py`, nazwy etapów logu, kody wyjścia z `main.py` i `run.py`).
+- **Bez zmian kodu:** logika 2149, testy 448 passed, 2 skipped.
+- **Test użytkownika:** otwarcie pliku w przeglądarce - do potwierdzenia.
+- Propozycja commita: „Krok 36: dokumentacja HTML v2”.
 
 ---
 
