@@ -1,7 +1,7 @@
 """Dostęp do modeli: klienci modeli według profili z configu i jedno wspólne wywołanie dla wszystkich agentów.
 
 Istnieje, żeby wiedza o bibliotece modeli była w jednym miejscu: tylko ten moduł importuje `ChatOpenAI`
-(reguła 7 w `AGENTS.md`), a agent prosi o odpowiedź po swojej nazwie i nie wie, jaki to model ani gdzie
+(uszczegółowienie „modele tylko przez `ChatOpenAI`” w `AGENTS.md`), a agent prosi o odpowiedź po swojej nazwie i nie wie, jaki to model ani gdzie
 stoi. Model działa w protokole OpenAI z adresem z `base_url`, więc ten sam kod obsługuje każdy serwer
 zgodny z OpenAI - różnią się tylko wartości w profilu configu. Każde wywołanie kończy się tekstem albo
 czytelnym błędem (ucięta odpowiedź, pusta odpowiedź, błąd połączenia). Do logu przebiegu trafia linia

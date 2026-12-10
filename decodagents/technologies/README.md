@@ -35,17 +35,19 @@ warto napisać, gdy technologia ma czytelne jednostki.
 ## 3. Krok po kroku
 
 1. **Klasa.** Plik `decodagents/technologies/<nazwa>.py` (nazwa małymi literami), jedna klasa dziedzicząca po
-   `Technology` (przy dwóch program bierze pierwszą). Puste klasy z opisem potrzeb są już w `uipath.py` i `nice.py`;
-   w ich docstringach stoją wskazówki, co zaimplementować.
+   `Technology` (przy dwóch program bierze pierwszą). Dla UiPath i NICE pliki już są: `uipath.py` i `nice.py` mają
+   w opisie modułu kroki do wykonania, a w opisie klasy gotowy szkielet metod z docstringami „Jak zaimplementować”
+   do skopiowania do ciała klasy. Opis każdej metody kontraktu jest też w `base.py`.
 2. **Config.** W `config.yaml` dopisz nazwę do `technologies`. Program pyta technologie po kolei i bierze
    pierwszą, której `detect()` zwróci `True`, więc węższą technologię (np. UiPath: `project.json`) wpisz **przed** szerszą
    (Python rozpoznaje każdy projekt z plikiem `.py`).
 3. **Wiedza.** Dodaj `wiedza/technologie/<nazwa>.md` (jak czytać kod tej technologii) i w razie potrzeby
    `wiedza/frameworki/<framework>.md`; w `wiedza/index.md` dopisz po jednym zdaniu „czego dotyczy”. Forma
    plików jest dowolna. Pusty plik oznacza brak wiedzy i trafi do `braki_wiedzy.md`.
-4. **Projekt przykładowy (zalecany).** Mały robot w `tests/przyklady/<nazwa>/` i nazwa dopisana do listy
-   w `test_technology_contract_on_example_project` (`tests/unit/test_technology_contract.py`): test sprawdzi
-   kontrakt na tym robocie (źródła, punkty wejścia, zakresy jednostek).
+4. **Projekt przykładowy (zalecany).** Mały robot w `tests/przyklady/<nazwa>/`. Test
+   `test_technology_contract_on_example_project` (`tests/unit/test_technology_contract.py`) sprawdzi na nim kontrakt
+   (źródła, punkty wejścia, zakresy jednostek). `uipath` i `nice` są już na liście tego testu; nową technologię
+   o innej nazwie dopisz do jego `parametrize`.
 5. **Sprawdzenie.** `python -m pytest tests/unit`, potem `python main.py <ścieżka robota>`. W podsumowaniu ma być
    `technologia: <nazwa>`, w `decodagents_notes/index.md` kolejność czytania zaczynająca się od punktów wejścia,
    a notatki powstają w `notatki/pliki/`.

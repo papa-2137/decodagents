@@ -1,8 +1,8 @@
 """Skaner projektu robota: lista plików bez śmieci, rola każdego pliku, jednostki kodu i punkty wejścia - bez modelu.
 
 Istnieje, żeby reszta programu dostawała pewną, sprawdzoną mapę projektu, zanim zapłaci za pierwsze wywołanie
-modelu: bez środowisk wirtualnych, wyników poprzednich przebiegów i bez treści sekretów (reguły 14 i 15
-w `AGENTS.md`). Wzorce nazw są w sekcji `scan` configu, więc zespół zmienia je bez zmian w kodzie.
+modelu: bez środowisk wirtualnych, wyników poprzednich przebiegów i bez treści sekretów (zasady architektury 8 i 9
+w `AGENTS.md`: katalog wyników i sekrety). Wzorce nazw są w sekcji `scan` configu, więc zespół zmienia je bez zmian w kodzie.
 Warstwa: rdzeń, węzeł `scan` grafu; technologię robota (role kodu, jednostki, punkty wejścia) podaje obiekt
 `Technology` wybrany przez `TechnologyLoader`, a sam skaner nie zna żadnego języka.
 """

@@ -121,7 +121,8 @@ Testy nie łączą się z siecią (model jest udawany) i trwają kilkanaście se
 
 ## Rozwój i dokumentacja
 
-- `AGENTS.md` - zasady pracy nad kodem (styl obiektowy, budżety rozmiaru, testy).
+- `general_coding_standards.md` - ogólne standardy kodowania zespołu (zasady logiczne, kod obiektowy, styl, docstringi, testy); wspólne dla wszystkich projektów.
+- `AGENTS.md` - zasady pracy w tym repozytorium (struktura, sposób pracy, architektura, budżety rozmiaru).
 - `formaty/README.md` - szablony wyników: co wolno zmienić w szablonie bez zmiany kodu.
-- `decodagents/technologies/README.md` - jak dopisać technologię (UiPath, NICE).
+- `decodagents/technologies/README.md` - jak dopisać technologię (UiPath, NICE); kroki i szkielety metod są też w docstringach `uipath.py` i `nice.py`.
 - `dev_log/` - plan, kroki i raporty wykonania (`plan.md`, `plan_kroki.md`, `raport_wykonania.md`).

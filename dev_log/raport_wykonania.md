@@ -13,14 +13,14 @@
 | D - Skan i graf (15-18) | ✅ (archiwum) |
 | E - Notatki (19-26) | ✅ (archiwum) |
 | F - Przebiegi, pytania i index (27-31) | ✅ (archiwum) |
-| G - Rozszerzalność i porządek (32-34) | 🟡 (kroki 32-33 ✅) |
+| G - Rozszerzalność i porządek (32-34) | 🟡 (kroki 32-34 ✅, 34a do zrobienia) |
 | H - Wdrożenie i zamknięcie (35-37) | ⬜ |
 
 Kamienie milowe: M1 szkielet (krok 6) ✅ · M2 model, szablony, prompty (11) ✅ · M3 formaty i wiedza (14) ✅ · M4 skan w grafie (18) ✅ · M5 notatki (26) ✅ · M6 komplet wyników i porównanie z v1 (31) ✅ · M7 rozszerzalność i rozmiar kodu (34) ⬜ · M8 wdrożenie, dokumentacja, zamknięcie (37) ⬜
 
 Archiwum zamkniętych faz: `dev_log/raport_wykonania_fazy_A-C.md` (kroki 1-14 z 13a, z wpisami kroków i stanem po kroku 13), `dev_log/raport_wykonania_fazy_D.md` (kroki 15-18, ze stanem po kroku 18), `dev_log/raport_wykonania_fazy_E.md` (kroki 19-26, ze stanem po kroku 26), `dev_log/raport_wykonania_fazy_F.md` (kroki 27-31, ze stanem po kroku 31; zestawienie z v1: `dev_log/porownanie_v1_v2.md`).
 
-Stan po ostatnim kroku (krok 33, bez zmian kodu względem kroku 32): `python -m pytest tests/unit` → 446 passed, 2 skipped (test kontraktu czeka na projekty `uipath` i `nice`) · **logika pakietu (`python -m tests.logic_lines`) → 2149**; największe moduły: `agents/file_note.py` 253, `formats.py` 146, `scanner.py` 144, `agents/planner.py` 135, `technologies/python.py` 115, `llm.py` 109, `config.py` 101, `graph.py` 101, `tools.py` 92, `agents/index_writer.py` 89, `agents/flow_writer.py` 86, `run.py` 85, `output.py` 81, `technologies/base.py` 74, `prompts.py` 69, `progress.py` 68, `agents/examiner.py` 65, `note_check.py` 60, `generate.py` 59, `knowledge.py` 50, `reports.py` 45, `chunks.py` 37, `context.py` 36, `model.py` 35, `state.py` 10 · cel całości ≤ ok. 2150 (zapas 1 linia; w fazie G logika ma maleć, nie rosnąć); przekroczone budżety: `tools.py` 92/90, `run.py` 85/80 (krok 20a), `reports.py` 45/40 (krok 25) - za zgodą użytkownika; `flow_writer.py` 86/80 (+7,5%), `examiner.py` 65/60 (+8%), `graph.py` 101/95 (+6,3%), `technologies/base.py` 74/70 (+5,7%) - reguła 10%. Profile w `config.yaml` przywrócone: `medium` dla planner, analyst, editor, reviewer, flow_writer, `small` dla examiner.
+Stan po ostatnim kroku (krok 34): `python -m pytest tests/unit` → 448 passed, 2 skipped (test kontraktu czeka na projekty `uipath` i `nice`) · **logika pakietu (`python -m tests.logic_lines`) → 2149**; największe moduły: `agents/file_note.py` 253, `formats.py` 146, `scanner.py` 144, `agents/planner.py` 135, `technologies/python.py` 115, `llm.py` 109, `config.py` 101, `graph.py` 101, `tools.py` 92, `agents/index_writer.py` 92, `agents/flow_writer.py` 86, `run.py` 82, `output.py` 81, `technologies/base.py` 74, `prompts.py` 69, `progress.py` 68, `agents/examiner.py` 65, `note_check.py` 60, `generate.py` 59, `knowledge.py` 50, `reports.py` 45, `chunks.py` 37, `context.py` 36, `model.py` 35, `state.py` 10 · cel całości ≤ ok. 2150 (zapas 1 linia; w fazie G logika ma maleć, nie rosnąć); przekroczone budżety: `tools.py` 92/90, `run.py` 82/80 (krok 20a, po kroku 34), `reports.py` 45/40 (krok 25) - za zgodą użytkownika; `flow_writer.py` 86/80 (+7,5%), `examiner.py` 65/60 (+8%), `graph.py` 101/95 (+6,3%), `technologies/base.py` 74/70 (+5,7%) - reguła 10%. Profile w `config.yaml` przywrócone: `medium` dla planner, analyst, editor, reviewer, flow_writer, `small` dla examiner.
 ---
 
 ## Kroki
@@ -58,6 +58,24 @@ Wpisy faz otwartych dopisujemy poniżej.
 - **Rozmiar i testy:** bez zmian kodu (logika 2149; 446 passed, 2 skipped).
 - **Test użytkownika:** README przeszedł od zera w nowym oknie PowerShell - zaakceptowane.
 - Propozycja commita: „Krok 33: README projektu”.
+
+### Krok 34. Przebieg kontrolny i rozmiar kodu - ✅
+- **Kod (odłożone z kroku 31, zgoda użytkownika):** sekcja `Punkty wejścia` w `index.md` (`IndexWriter._build_entrypoints`: odsyłacz do notatki i powód ze skanu, bez plików bez notatki, `Brak.` bez punktów; nowa sekcja o stałej nazwie w `formaty/index.md`, `formaty/README.md`, `plan.md` 6.3) i linia podsumowania `notatki: X z Y plików, bez notatki: Z (powody: index.md, sekcja Pokrycie)` w `run.py`. „Punkty frameworka” skreślone (wypadły z planu wcześniej). Miejsce: usunięte zdublowane sprawdzenie katalogu robota w `run.py` (`RunError`, `_check_project`; to samo sprawdza `OutputDir` z tym samym komunikatem i kodem 1) i parametry przebiegu w jednej linii logu.
+- **Dokumentacja dla autorów technologii (prośba użytkownika):** `technologies/uipath.py` i `nice.py` - w opisie modułu osiem kroków dla dewelopera, który nie zna projektu (co zrobić w którym pliku, kolejność technologii w configu, wiedza, sprawdzenie), w opisie klasy gotowy szkielet pięciu metod z docstringami `Jak zaimplementować:` do skopiowania (sprawdzone: po wklejeniu kod się kompiluje i zachowuje jak dziś); `technologies/base.py` - opis, kiedy rdzeń woła którą metodę, i akapity `Jak zaimplementować:` w metodach kontraktu; `technologies/README.md` dostosowany. Klasy zostały puste, bo prawdziwe metody-zaślepki kosztowałyby ok. 20 linii logiki ponad cel 2150.
+- **Standardy:** nowy `general_coding_standards.md` (ogólne standardy zespołu: zasady nadrzędne - prostota, liniowość, jedna odpowiedzialność, niezależność modułów, oddzielenie stanu od pomocników, tekst przed kodem; kod obiektowy, moduły i kontrakty, styl, komentarze, docstringi, błędy, testy, rozmiar, dokumentacja, praca z modelem AI z zasadą dopisywania nowych reguł za zgodą dewelopera); kopia w `architecture/general_coding_standards.md` (dysk i projekt claude.ai). `AGENTS.md` zawiera już tylko zasady tego projektu i odsyła do standardów; odwołania do numerów reguł w docstringach `llm.py` i `scanner.py` zamienione na nazwy.
+- **Przebieg kontrolny (docelowe profile: `medium`, egzaminator `small`, `max_concurrency: 4`), v2 wobec v1 (wywołania, tokeny wejścia/wyjścia, czas):**
+
+| Robot | v1 | v2 |
+|---|---|---|
+| 01k | 39, 398 385 / 120 895, 287,8 s | 29, 257 733 / 67 397, 193,2 s |
+| 02 | 25, 273 241 / 87 250, 279,7 s | 20, 193 282 / 59 184, 190,7 s |
+| 03 | 32, 330 397 / 119 782, 330,4 s | 32, 331 255 / 95 227, 230,6 s |
+
+  Wszystkie notatki powstały (8/8, 5/5, 8/8; bez ucięć z kroku 31 na `small`), `Pokrycie` zawiera tylko sekrety i puste pliki, żadna uwaga recenzji nie została bez poprawki, pytania kontrolne: 24, 15, 24, braki wiedzy wskazują ParaBank i RPA Challenge (01k), API hurtowni (02), OMNI i CRM (03). Obserwacje bez zmian w kodzie: plik z punktem wejścia z dwóch powodów (blok `__main__` i `run.bat`) występuje w `Punktach wejścia` dwa razy (zamierzone, każdy powód osobno); w robocie 02 plik danych wynikowych `dane/wyjscie/wyniki_20261124.json` dostaje notatkę jako konfiguracja (wzorzec `*.json` w `scan.roles.config`) - do rozważenia przez zespół jako wpis w `scan.ignore` robota albo zmiana wzorca. `max_concurrency` bez zmian (przebiegi po ok. 3-4 minuty).
+- **Rozmiar:** logika pakietu 2149 (cel ok. 2150; v1: 3334, −36%); linie pakietu 6068 (v1: 6834); węzły grafu 6 (v1: 16); klasy danych 6 (v1: 27); szablony 9 (v1: 17); linie testów 8427 (v1: 6244) - testy ok. 1,4× pakietu, porządek pomocników testów w kroku 34a. Zmienione moduły: `index_writer.py` 89 → 92 (budżet 120), `run.py` 85 → 82 (budżet 80, +2,5%, reguła 10%).
+- **Testy:** 448 passed, 2 skipped; nowe: `Punkty wejścia` w indeksie, podsumowanie z jednym plikiem bez notatki (oba sprawdzone mutacją).
+- **Test użytkownika:** przebiegi 01k, 02, 03 - wyniki poprawne (sprawdzone przez inżyniera na prośbę użytkownika).
+- Propozycja commita: „Krok 34: punkty wejścia w indeksie, linia podsumowania notatek, przebieg kontrolny, standardy kodowania i instrukcje dla autorów technologii”.
 
 ---
 

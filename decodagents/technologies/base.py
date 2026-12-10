@@ -18,9 +18,23 @@ Kontrakt (ścieżki plików robota są względne od katalogu robota i zawsze zap
 | `read_file(relative_path)` | pomocnik | tekst pliku robota przez `tools.read_text_safe` |
 
 Wymagania wobec autora technologii: bez modelu i bez zapisu plików, z rdzenia importuje tylko ten moduł
-(i `tools`), pliki robota czyta przez `read_file`, zły plik daje pusty wynik, a nie wyjątek, każda metoda jest
-krótka i prosta. Metoda wymagana bez implementacji rzuca `NotImplementedError`; metoda opcjonalna bez
-implementacji oznacza „brak danych” - program działa dalej, tylko z mniejszą wiedzą o kodzie.
+(`decodagents.technologies.base`), pliki robota czyta przez `read_file`, zły plik daje pusty wynik, a nie wyjątek,
+każda metoda jest krótka i prosta. Metoda wymagana bez implementacji rzuca `NotImplementedError`; metoda opcjonalna
+bez implementacji oznacza „brak danych” - program działa dalej, tylko z mniejszą wiedzą o kodzie.
+
+Jak rdzeń używa technologii (żeby autor wiedział, kiedy która metoda jest wołana):
+1. `TechnologyLoader.run()` czyta listę `technologies` z `config.yaml`, importuje po kolei pliki
+   `technologies/<nazwa>.py` i dla każdej technologii woła `detect()`. Pierwsza, która zwróci `True`, obsługuje robota.
+2. Skaner (`scanner.py`) woła `is_source()` dla każdego pliku robota (kod dostaje rolę `kod`, inne pliki role
+   z `scan.roles` w configu), `find_units()` dla każdego pliku z rolą `kod` i raz `find_entrypoints()`.
+   Z punktów wejścia powstaje kolejność czytania notatek i sekcja `Punkty wejścia` w `index.md`.
+3. Agenci, którzy pokazują modelowi kod (`FileNote`, `Examiner`), czytają plik przez `read_file()`, maskują sekrety
+   i wołają `prepare_code()`. Jednostki z `find_units()` wyznaczają granice kawałków długich plików i służą kontroli,
+   czy notatka podaje funkcje i numery linii zgodne z kodem.
+
+Gdzie zacząć pisanie nowej technologii: `technologies/README.md` (przepis krok po kroku z działającym przykładem),
+potem szkielety z opisem w `technologies/uipath.py` i `technologies/nice.py`, a jako wzór pełnej implementacji
+`technologies/python.py`.
 """
 
 import importlib
@@ -106,6 +120,11 @@ class Technology:
         """Mówi, czy projekt w `project_root` (pliki z `files_lst`) jest zapisany w tej technologii.
 
         Po co: program wybiera technologię robota, pytając po kolei każdą włączoną w configu.
+
+        Jak zaimplementować: sprawdź samą listę `self.files_lst` (bez czytania plików, jeśli się da), np. czy jest plik
+        charakterystyczny dla technologii (`project.json` w UiPath) albo plik o jej rozszerzeniu. Metoda ma być szybka
+        i nie rzucać wyjątków. Pamiętaj, że technologie są pytane w kolejności z configu: szeroko rozpoznająca
+        technologia (Python - każdy plik `.py`) musi stać na liście po węższych.
         """
         raise NotImplementedError(f"{type(self).__name__}: brak metody detect (wymagana przez kontrakt technologii)")
 
@@ -117,6 +136,10 @@ class Technology:
 
         Po co: kod źródłowy dostaje notatkę z funkcjami i czynnościami, a pozostałe pliki (konfiguracja, skrypty
         uruchamiające) inne role.
+
+        Jak zaimplementować: porównaj rozszerzenie pliku bez względu na wielkość liter, np.
+        `relative_path.lower().endswith(".xaml")`. Ścieżka jest względna od katalogu robota i zapisana z `/`.
+        Pliku nie czytaj - metoda jest wołana dla każdego pliku robota.
         """
         raise NotImplementedError(f"{type(self).__name__}: brak metody is_source (wymagana przez kontrakt technologii)")
 
@@ -126,6 +149,13 @@ class Technology:
         """Zwraca punkty wejścia robota: plik i powód, dla którego jest punktem wejścia.
 
         Po co: mapa projektu i planista wiedzą, od jakiego pliku zacząć czytanie robota.
+
+        Jak zaimplementować: znajdź pliki, od których robot startuje (np. plik `main` z `project.json` w UiPath,
+        plik z blokiem `__main__` w Pythonie) i dla każdego zwróć `EntryPoint(ścieżka_względna, powód)`, gdzie powód to
+        krótki opis dla człowieka, np. „plik main w project.json”. Pliki projektu czytaj przez `read_file` w
+        `try/except (OSError, ValueError)`; nieczytelny plik pomiń. Zwracaj tylko ścieżki z `files_lst`. Ten sam plik
+        może wystąpić kilka razy, jeśli ma kilka powodów. Gdy nic nie znalazłeś, zwróć pustą listę - program działa
+        dalej, a kolejność czytania idzie wtedy według ścieżek.
         """
         raise NotImplementedError(f"{type(self).__name__}: brak metody find_entrypoints (wymagana przez kontrakt technologii)")
 
@@ -141,6 +171,12 @@ class Technology:
 
         Uwaga: bez tej metody długie pliki są dzielone po liczbie linii, a kontrola linii sprawdza tylko,
         czy numer mieści się w pliku.
+
+        Jak zaimplementować (w klasie technologii, gdy pliki mają rozpoznawalne części): przeczytaj plik przez
+        `read_file(relative_path)` w `try/except (OSError, ValueError)`, rozpoznaj początek i koniec każdej części
+        i zwróć `Unit(nazwa, linia_startu, linia_końca)`. Linie liczysz od 1 w oryginalnym pliku, koniec włącznie.
+        Metody klas nazywaj `Klasa.metoda` - tak model zapisuje je w sekcji „Funkcje” notatki. Przy błędzie składni
+        albo odczytu zwróć pustą listę.
         """
         no_units_lst = []
         return no_units_lst
@@ -154,6 +190,11 @@ class Technology:
 
         Po co: technologia z rozwlekłym zapisem (np. XAML) może dać modelowi zwięzłą postać kodu,
         pod warunkiem że numery linii oryginału zostają zachowane.
+
+        Jak zaimplementować (w klasie technologii, tylko gdy format jest rozwlekły): `code_text` jest już odczytany
+        i ma zamaskowane sekrety. Zostaw istotne linie i przed każdą wpisz jej numer z oryginału w formie
+        `"12 | treść"` (jak `tools.number_lines`); nie przeliczaj numerów po skróceniu, bo notatki cytują linie
+        oryginalnego pliku. Dla plików, których nie skracasz, zwróć `super().prepare_code(relative_path, code_text)`.
         """
         # Numerowanie linii oryginalnego tekstu.
         numbered_code = _tools.number_lines(code_text)

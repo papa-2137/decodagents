@@ -18,9 +18,10 @@ Kod (klasy, metody, atrybuty, moduły) po angielsku. Dane, szablony, prompty, wy
 |---|---|
 | `main.py` | jeden argument (ścieżka projektu) → `DecodagentsRun(path).run()` |
 | `config.yaml` | jedyny plik konfiguracyjny |
+| `general_coding_standards.md` | ogólne standardy kodowania zespołu (obowiązują w całości) |
 | `decodagents/` | rdzeń: klasy-feature, `model.py` (klasy wymiany), `tools.py` (funkcje bezstanowe) |
 | `decodagents/agents/` | feature'y wołające model, każdy w osobnym pliku |
-| `decodagents/technologies/` | `base.py` (kontrakt), `python.py`, puste `uipath.py` i `nice.py`, `README.md` (przepis dla autora technologii) |
+| `decodagents/technologies/` | `base.py` (kontrakt), `python.py`, `uipath.py` i `nice.py` (puste klasy z krokami i szkieletem metod w docstringach), `README.md` (przepis dla autora technologii) |
 | `formaty/` | szablony Markdown wszystkich plików pisanych przez model i kod + `starting_prompt.md` |
 | `prompts/<agent>/` | `system.md` + `user.md`; `prompts/zasady_formy.md`, `prompts/poprawa_formy.md` |
 | `wiedza/` | baza wiedzy zespołu w dowolnej formie: `index.md`, `frameworki/`, `systemy/`, `technologie/` (ścieżka w configu) |
@@ -53,82 +54,18 @@ Jeden `config.yaml`. Config trzyma wyłącznie *nazwy* zmiennych środowiskowych
 
 ## Zasady programistyczne
 
-> Ogólne standardy programowania użytkownika, obowiązujące w każdym projekcie, są w `..\..\architecture\standardy-programowania.md` (kopia w projekcie claude.ai: `architecture/standardy-programowania.md`). Punkty 13-19 poniżej to ich wyciąg dla tego repozytorium; przy rozbieżności obowiązuje ten plik, a zmiany stylu wprowadzamy w obu miejscach.
+**Obowiązują w całości ogólne standardy zespołu: [`general_coding_standards.md`](general_coding_standards.md)** (zasady nadrzędne, kod obiektowy, moduły, układ pliku, definicje, nazwy, słowniki i literały, bloki i komentarze, docstringi, błędy, testy, rozmiar, dokumentacja, praca z modelem AI). Przeczytaj go przed pierwszą zmianą. Kopia dokumentu dla innych projektów: `..\..\architecture\general_coding_standards.md` (i w projekcie claude.ai pod tą samą ścieżką); zmiany wprowadzamy w obu miejscach. Ten plik zawiera tylko to, co dotyczy wyłącznie decodagents.
 
-### Kod w pełni obiektowy - zasada nadrzędna
+### Uszczegółowienia dla decodagents
 
-1. **Każdy przebieg jest klasą-feature**, która go reprezentuje. Nie piszemy gołych funkcji z logiką. Dotyczy skanera, agentów, autorów plików wyników, całego przebiegu programu (`DecodagentsRun` zamiast `main()`), technologii, configu, katalogu wyników, logu.
-2. **Wszystkie atrybuty są zdefiniowane w `__init__`.** Wartości z zewnątrz przypisujemy od razu; wartości powstające w trakcie przebiegu mają w `__init__` przypisane `None` (albo pustą listę lub słownik). Czytając `__init__`, widać cały stan obiektu.
-3. **Metody odwołują się do stanu przez `self`.** Nie przekazujemy między metodami tej samej klasy wartości, które są atrybutami.
-4. **`run()` jest spisem treści.** Wywołuje kolejne metody po kolei i nie zawiera szczegółów.
-5. **Jedna metoda robi jedną rzecz.** Nazwa zaczyna się od czasownika i mówi, co metoda robi (`_read_code`, `_select_knowledge`, `_write_note`, `_check_line_references`, `_save_note`).
-6. **Jedyną metodą publiczną feature'a jest `run()`.** Wyjątki: metody kontraktu technologii (`technologies/base.py`) i metody usługowe klas używanych przez wiele feature'ów (`ModelClient`, `Generation`, `PromptBuilder`, `Template`, `KnowledgeBase`, `OutputDir`, `RunLog`) - te mają kilka metod publicznych, każda robi jedną rzecz. Pozostałe metody mają nazwę z podłogą.
-7. **Docstring metody mówi, który atrybut wypełnia i z których korzysta.** Atrybutów feature'a nie czytamy z zewnątrz przed zakończeniem `run()`; wynik to wartość zwrócona przez `run()` (zwykle klasa wymiany).
-8. **Węzeł LangGraph jest cienkim opakowaniem:** tworzy obiekt feature'a, woła `run()` i zwraca zmianę stanu. Logika nie siedzi w węźle.
-9. **Równoległość:** przy `Send` każdy element (np. plik robota) dostaje własny obiekt. Obiekty feature'ów nie są współdzielone między gałęziami.
-10. **Klasy wymiany danych:** między feature'ami i przez stan grafu przepływa kilka małych klas `@dataclass` z samymi danymi - w `model.py` (`SourceFile`, `ProjectMap`, `Plan`, `NoteResult`) i w `technologies/base.py` (`EntryPoint`, `Unit`). To jedyne, co jeden feature wie o drugim. Nie przekazujemy całych obiektów feature'ów. Poza klasami wymiany nie tworzymy klas z samymi danymi. Nowa klasa wymiany wymaga zgody.
-11. **`tools.py`:** jedyne miejsce na funkcje. Są tam tylko funkcje bezstanowe, bez wiedzy o projekcie, agentach i formatach, każda do kilkunastu linii. Coś, co ma stan, kroki albo zna pojęcia decodagents, jest klasą-feature w swoim module.
-
-```python
-class FileNote:
-    """Notatka jednego pliku robota: analiza, recenzja, poprawka i kontrola linii.
-
-    Po co: notatka pliku to podstawowy produkt narzędzia - z notatek przyszły model odpowiada na pytania o robota.
-    """
-
-    def __init__(
-        self,
-        ctx: _context.RunContext,
-        file: _model.SourceFile,
-        plan: _model.Plan,
-    ) -> None:
-        self.ctx = ctx
-        self.file = file
-        self.plan = plan
-        self.code = None
-        self.knowledge = None
-        self.note = None
-        self.remarks = None
-        self.problems = []
-
-    def run(self) -> _model.NoteResult:
-        """Tworzy notatkę pliku i zwraca jej wynik."""
-        self._read_code()
-        self._select_knowledge()
-        self._write_note()
-        self._review_note()
-        self._apply_remarks()
-        self._check_line_references()
-        self._save_note()
-        note_result = self._build_result()
-        return note_result
-```
-
-### Pozostałe zasady kodu
-
-1. **Prostota zamiast formalizmów.** Konstrukcje czytelne dla każdego programisty Pythona; sprawdzenia zwykłym kodem, bez walidatorów i bibliotek do walidacji. Formalizm tylko wtedy, gdy bez niego grozi wyciek sekretu, utrata danych albo kosztowny, trudny do wykrycia błąd - wtedy zaproponuj go i uzasadnij.
-2. **Podłoga = „nie jest częścią interfejsu”.** Metody, klasy i stałe używane tylko wewnątrz modułu mają nazwę z `_`.
-3. **Moduły własnego projektu importujemy w całości, z aliasem z podłogą**, i wołamy przez nazwę modułu (`import decodagents.tools as _tools`; `_tools.read_text_safe(path)`). Nie importujemy pojedynczych nazw z modułów projektu. Adnotacje typów też przez alias. Biblioteki zewnętrzne i standardową importujemy normalnie.
-4. **Moduły uruchamiamy przez `-m`** z katalogu głównego; pakietu nie instalujemy.
-5. **Ścieżki tylko przez `os.path`**, jako `str`; bez `pathlib`. Zmienne środowiskowe tylko przez `os`.
-6. **Obce pliki** (analizowane projekty) czytamy wyłącznie przez `tools.read_text_safe` (BOM, UTF-8, cp1250, zamiana złych bajtów).
-7. **Modele tylko przez `langchain_openai.ChatOpenAI`**, importowany wyłącznie w `llm.py`. Wszystkie wywołania modelu idą przez `Generation`.
-8. **Każdy parametr definicji w osobnej linii** (także `self` i pojedynczy parametr), przecinek po każdym (także ostatnim), nawias z typem wyniku w osobnej linii. Metoda bez parametrów poza `self` - też w osobnych liniach (`self,`). Dotyczy tylko definicji.
-9. **Wynik przed `return` przypisany do zmiennej o opisowej nazwie.**
-10. **Bez stałych na poziomie modułu, jeśli używa ich tylko jedna metoda.**
-11. **Plik podzielony na sekcje** komentarzami-nagłówkami (np. `# --- Odczyt ---`, `# --- Wywołanie modelu ---`, `# --- Zapis ---`) w kolejności od podstaw do `run()`.
-12. **Docstringi:**
-    - moduł: co robi, **dlaczego istnieje** (jaki problem rozwiązuje), rola na poziomie warstwy (np. „używany przez agentów”), bez listy wywołujących,
-    - klasa i metody publiczne: pierwszy akapit - CO robi; akapit **`Po co:`**; opcjonalnie **`Uwaga:`** (niuans, który może zmylić utrzymaniowca),
-    - metody z podłogą: jedno zdanie CO plus atrybuty, które wypełnia i z których korzysta (zasada obiektowa 7),
-    - nie piszemy, gdzie coś jest wołane.
-13. **Docstringi mówią dokładnie, co jest sprawdzane lub robione.** Nie piszemy ogólnego „sprawdza”, „obsługuje”, „przetwarza”. Docstring jest pełnymi zdaniami i podaje konkret: np. „sprawdza, czy klucz `wiedza` jest zapisany w sekcji `paths`”, „sprawdza, czy plik konfiguracyjny istnieje na dysku”, „sprawdza, czy wartość `max_concurrency` jest liczbą całkowitą co najmniej 1”. Nie oszczędzamy miejsca w docstringach.
-14. **Bloki z wcięciem (`if`, `for`, `while`, `with`, `try`) są oddzielone od reszty kodu i opisane:** przed blokiem jedna pusta linia i komentarz mówiący, co blok robi (pierwszy blok w metodzie może stać zaraz po docstringu); po bloku zawsze jedna pusta linia, także przed `return`. Dotyczy też bloków zagnieżdżonych i testów. W pustych liniach nie zostawiamy spacji.
-15. **Układ klasy-feature:** `__init__`, potem `run()` otoczone z góry i z dołu liniami-komentarzami (`# ------`) z podpisem, żeby wyróżniało się w pliku, potem metody prywatne w kolejności ich wywołania w `run()` (metoda pomocnicza stoi zaraz po metodzie, która ją woła), na końcu sprawdzenia wartości używane przez wiele metod.
-16. **Nazwy deskryptywne.** Atrybuty, parametry, zmienne (także w pętlach, wyrażeniach listowych i lambdach) i funkcje testowe mają nazwy mówiące, co zawierają lub robią, nawet jeśli są dłuższe: `config_content`, `profile_name`, `required_keys`, `config_location`, `file_bytes`. Nie używamy nazw ogólnych (`data`, `value`, `item`, `text`, `path`, `name`, `key`, `line`, `result`, `tmp`) ani jednoliterowych (`d`, `n`, `i`, `x`). Wyjątki: nazwy narzucone przez bibliotekę (`self`, `tmp_path`, `monkeypatch`).
-17. **Listy (i inne zbiory wartości) nie wchodzą do wywołania jako literały.** Lista, krotka albo słownik przekazywane do funkcji lub metody są najpierw zapisane w zmiennej lokalnej o opisowej nazwie, w linii nad wywołaniem, a wywołanie dostaje tę zmienną. Dotyczy też pustej listy (nazwa mówi, czemu jest pusta, np. `no_optional_keys_lst`) i listy w nagłówku pętli `for`. Pojedynczy napis jako argument może zostać w wywołaniu. Przykład: `required_llm_keys_lst = [...]`, `no_optional_keys_lst = []`, w następnej linii `self._check_keys(llm_section_dic, required_llm_keys_lst, no_optional_keys_lst, "llm")`. Wyjątek: tabele przypadków w `@pytest.mark.parametrize`.
-18. **Pobranie wartości ze słownika i sufiksy typów.** Każde pobranie wartości ze słownika po kluczu (`slownik["klucz"]`, `slownik.get("klucz", domyslna)`) jest osobnym przypisaniem do zmiennej o opisowej nazwie, np. `llm_section_agents = llm_section_dic["agents"]`; dopiero tej zmiennej używamy dalej (nie piszemy `funkcja(slownik["klucz"])` ani `slownik["a"]["b"]`). Zmienna, parametr lub atrybut, który jest słownikiem, ma na końcu nazwy `_dic`, a który jest listą - `_lst` (`config_content_dic`, `required_keys_lst`, `self.llm_profiles_dic`, `self.technologies_lst`). Wartość, której typ jest jeszcze nieznany (np. dopiero co wczytana z pliku i nieprzepuszczona przez sprawdzenie typu), nie dostaje sufiksu. Wyjątki: zapis do słownika (`slownik["klucz"] = ...`), pętla po `.items()` oraz lambdy w tabelach `@pytest.mark.parametrize`.
-19. **Kod w metodzie dzielimy na bloki logiczne.** Blok to grupa instrukcji robiących jedną rzecz; zmienne przygotowane pod wywołanie (np. listy kluczy, pobrane wartości) i samo wywołanie, które z nich korzysta, należą do jednego bloku. Bloki oddziela jedna pusta linia, a nad każdym stoi komentarz mówiący rzeczowo, co blok robi, np. „Sprawdzenie, czy chunk_lines i max_file_size_kb są liczbami całkowitymi co najmniej 20”, a nie opis techniczny („wywołanie _check_int”). Komentarz nad blokiem opisuje cały blok, także gdy zaczyna się od przypisań zmiennych. Dotyczy to bloków z wcięciem (zasada 14), bloków zwykłych instrukcji, grup atrybutów w `__init__` i testów (przygotowanie, wykonanie, sprawdzenie to osobne bloki). `return` zostaje w bloku, który buduje zwracany wynik.
+1. **Klasy usługowe z kilkoma metodami publicznymi** (wyjątek od „jedyną metodą publiczną jest `run()`”): `ModelClient`, `Generation`, `PromptBuilder`, `Template`, `KnowledgeBase`, `OutputDir`, `RunLog`, `TechnologyLoader` oraz klasy kontraktu technologii (`technologies/base.py`). `Config` udostępnia wynik `run()` w atrybutach, bo czytają go wszyscy.
+2. **Klasy wymiany** są tylko w `model.py` (`SourceFile`, `ProjectMap`, `Plan`, `NoteResult`) i w `technologies/base.py` (`EntryPoint`, `Unit`). Stan grafu (`state.py`, `RunState`) przenosi wyłącznie je i listy wyników.
+3. **Węzeł LangGraph jest cienkim opakowaniem** (`graph.py`): tworzy obiekt feature'a, woła `run()` i zwraca zmianę stanu. Przy `Send` każdy plik dostaje własny obiekt; listy wyników łączą reducery `operator.add`.
+4. **`tools.py`** jest jedynym miejscem na funkcje (bezstanowe, bez pojęć decodagents).
+5. **Modele tylko przez `langchain_openai.ChatOpenAI`**, importowany wyłącznie w `llm.py`. Wszystkie wywołania modelu z kontrolą formy idą przez `Generation`.
+6. **Obce pliki** (analizowane roboty) czytamy wyłącznie przez `tools.read_text_safe` (BOM, UTF-8, cp1250, zamiana złych bajtów); technologie - przez `Technology.read_file`.
+7. **Nazwa sekcji szablonu używana przez kod** jest stałą w klasie, która jej używa, ma notatkę `<!-- dev: STAŁA NAZWA ... -->` w szablonie i pozycję w teście stałych nazw (`test_formats.py`) - wszystko w tym samym kroku (zasada architektury 3).
+8. **Technologie (UiPath, NICE) pisze inny zespół:** w `technologies/uipath.py` i `nice.py` są kroki i szkielety metod w docstringach, przepis w `technologies/README.md`. Klas nie wypełniamy implementacją w tym repozytorium bez prośby; kontrakt sprawdza technologia testowa z przepisu.
 
 ## Zasady architektury
 
@@ -145,13 +82,11 @@ class FileNote:
 
 ## Testy
 
-1. **pytest, w prostej formie:** funkcje `test_*`, `assert`, `tmp_path`, `@pytest.mark.parametrize`, `monkeypatch`. Bez klas testowych, rozbudowanego `conftest.py`, bibliotek do mockowania i pluginów.
-2. **Jeden plik testów na jeden moduł:** `tests/unit/test_<moduł>.py` (agenci: `test_<nazwa_pliku_agenta>.py`), w środku kilka funkcji testowych, nie jedna długa.
-3. **Testujemy zachowanie `run()` feature'a** (i metod publicznych klas usługowych), a nie każdą metodę prywatną. Testy przenoszonej logiki przenosimy razem z nią, przepisane na nowe klasy.
-4. **Bez sieci i kluczy:** model udaje `tests/fakes.py`. Prawdziwy model tylko w `tests/probe_llm.py` i ręcznych przebiegach na robotach testowych.
-5. **Dane testowe** w `tmp_path` albo w `tests/przyklady/`. Roboty testowe spoza repo tylko w ręcznych przebiegach.
-6. **Każdy krok z logiką dodaje lub zmienia testy w tym samym kroku**; cały `python -m pytest tests/unit` przechodzi po każdym kroku.
-7. **Cel orientacyjny: testy nie większe niż kod.** W raporcie po kamieniach milowych podajemy liczbę linii pakietu i testów.
+Ogólne zasady testów: `general_coding_standards.md`, sekcja 12. Dla decodagents:
+
+1. Model udaje `tests/fakes.py` (`FakeChatModel`); prawdziwy model tylko w `python -m tests.probe_llm` i ręcznych przebiegach na robotach testowych (`..\..\tests\`).
+2. Pliki testów agentów: `tests/unit/test_<nazwa_pliku_agenta>.py`. Projekty przykładowe w `tests/przyklady/<technologia>/` (test kontraktu technologii), notatka wzorcowa w `tests/przyklady/notatki/`.
+3. Po kamieniach milowych raport podaje liczbę linii pakietu i testów (cel orientacyjny: testy nie większe niż kod).
 
 ## Rozmiar kodu
 
