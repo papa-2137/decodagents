@@ -13,14 +13,14 @@
 | D - Skan i graf (15-18) | ✅ (archiwum) |
 | E - Notatki (19-26) | ✅ (archiwum) |
 | F - Przebiegi, pytania i index (27-31) | ✅ (archiwum) |
-| G - Rozszerzalność i porządek (32-34) | 🟡 (krok 32 ✅) |
+| G - Rozszerzalność i porządek (32-34) | 🟡 (kroki 32-33 ✅) |
 | H - Wdrożenie i zamknięcie (35-37) | ⬜ |
 
 Kamienie milowe: M1 szkielet (krok 6) ✅ · M2 model, szablony, prompty (11) ✅ · M3 formaty i wiedza (14) ✅ · M4 skan w grafie (18) ✅ · M5 notatki (26) ✅ · M6 komplet wyników i porównanie z v1 (31) ✅ · M7 rozszerzalność i rozmiar kodu (34) ⬜ · M8 wdrożenie, dokumentacja, zamknięcie (37) ⬜
 
 Archiwum zamkniętych faz: `dev_log/raport_wykonania_fazy_A-C.md` (kroki 1-14 z 13a, z wpisami kroków i stanem po kroku 13), `dev_log/raport_wykonania_fazy_D.md` (kroki 15-18, ze stanem po kroku 18), `dev_log/raport_wykonania_fazy_E.md` (kroki 19-26, ze stanem po kroku 26), `dev_log/raport_wykonania_fazy_F.md` (kroki 27-31, ze stanem po kroku 31; zestawienie z v1: `dev_log/porownanie_v1_v2.md`).
 
-Stan po ostatnim kroku (krok 32): `python -m pytest tests/unit` → 446 passed, 2 skipped (test kontraktu czeka na projekty `uipath` i `nice`) · **logika pakietu (`python -m tests.logic_lines`) → 2149**; największe moduły: `agents/file_note.py` 253, `formats.py` 146, `scanner.py` 144, `agents/planner.py` 135, `technologies/python.py` 115, `llm.py` 109, `config.py` 101, `graph.py` 101, `tools.py` 92, `agents/index_writer.py` 89, `agents/flow_writer.py` 86, `run.py` 85, `output.py` 81, `technologies/base.py` 74, `prompts.py` 69, `progress.py` 68, `agents/examiner.py` 65, `note_check.py` 60, `generate.py` 59, `knowledge.py` 50, `reports.py` 45, `chunks.py` 37, `context.py` 36, `model.py` 35, `state.py` 10 · cel całości ≤ ok. 2150 (zapas 1 linia; w fazie G logika ma maleć, nie rosnąć); przekroczone budżety: `tools.py` 92/90, `run.py` 85/80 (krok 20a), `reports.py` 45/40 (krok 25) - za zgodą użytkownika; `flow_writer.py` 86/80 (+7,5%), `examiner.py` 65/60 (+8%), `graph.py` 101/95 (+6,3%), `technologies/base.py` 74/70 (+5,7%) - reguła 10%. Profile w `config.yaml` przywrócone: `medium` dla planner, analyst, editor, reviewer, flow_writer, `small` dla examiner.
+Stan po ostatnim kroku (krok 33, bez zmian kodu względem kroku 32): `python -m pytest tests/unit` → 446 passed, 2 skipped (test kontraktu czeka na projekty `uipath` i `nice`) · **logika pakietu (`python -m tests.logic_lines`) → 2149**; największe moduły: `agents/file_note.py` 253, `formats.py` 146, `scanner.py` 144, `agents/planner.py` 135, `technologies/python.py` 115, `llm.py` 109, `config.py` 101, `graph.py` 101, `tools.py` 92, `agents/index_writer.py` 89, `agents/flow_writer.py` 86, `run.py` 85, `output.py` 81, `technologies/base.py` 74, `prompts.py` 69, `progress.py` 68, `agents/examiner.py` 65, `note_check.py` 60, `generate.py` 59, `knowledge.py` 50, `reports.py` 45, `chunks.py` 37, `context.py` 36, `model.py` 35, `state.py` 10 · cel całości ≤ ok. 2150 (zapas 1 linia; w fazie G logika ma maleć, nie rosnąć); przekroczone budżety: `tools.py` 92/90, `run.py` 85/80 (krok 20a), `reports.py` 45/40 (krok 25) - za zgodą użytkownika; `flow_writer.py` 86/80 (+7,5%), `examiner.py` 65/60 (+8%), `graph.py` 101/95 (+6,3%), `technologies/base.py` 74/70 (+5,7%) - reguła 10%. Profile w `config.yaml` przywrócone: `medium` dla planner, analyst, editor, reviewer, flow_writer, `small` dla examiner.
 ---
 
 ## Kroki
@@ -51,6 +51,13 @@ Wpisy faz otwartych dopisujemy poniżej.
 - **Testy:** `python -m pytest tests/unit` → 446 passed, 2 skipped (test kontraktu na projektach przykładowych czeka na `uipath` i `nice`).
 - **Test użytkownika:** przeczytanie `technologies/README.md` - zaakceptowane.
 - Propozycja commita: „Krok 32: przepis dla autora technologii i sucha próba z technologią Toy”.
+
+### Krok 33. README projektu - ✅
+- **Co zrobione:** `README.md` (127 linii, zastępuje trzy linie opisu): po co program i co robi z robotem (tylko `decodagents_notes/`, maskowanie sekretów), instalacja (`venv`, `requirements.txt`, Python 3.14), zmienne `LLM_API_KEY` i `LLM_BASE_URL` (w PowerShellu) i `python -m tests.probe_llm --profile ...` jako pierwsze sprawdzenie, uruchomienie `python main.py <robot>` (etapy na ekranie, podsumowanie, `run_log.txt`, czyszczenie katalogu wyników tylko ze znacznikiem, orientacyjny koszt z robota 03 na `medium`), struktura wyników, użycie w kilocode (otworzyć samo `decodagents_notes`, wkleić `starting_prompt.md`, sprawdzić pytaniami kontrolnymi), baza wiedzy (`wiedza/index.md` dla każdego agenta, dowolna forma plików, pusty plik = brak wiedzy → `braki_wiedzy.md`, `paths.wiedza`), tabela kluczy `config.yaml` z ostrzeżeniem o limicie profilu `small`, testy i `logic_lines`, odsyłacze do `AGENTS.md`, `formaty/README.md`, `technologies/README.md`, `dev_log/`.
+- **Sprawdzone z kodem:** nazwy zmiennych i profili z `config.yaml`, nazwy etapów logu (`scan`, `planner`, `flows`, `index`), zachowanie `OutputDir` (znacznik), liczby kosztu z `dev_log/porownanie_v1_v2.md` (robot 03: 29 wywołań, 199,5 s, 289 518 tokenów wejścia, 83 769 wyjścia).
+- **Rozmiar i testy:** bez zmian kodu (logika 2149; 446 passed, 2 skipped).
+- **Test użytkownika:** README przeszedł od zera w nowym oknie PowerShell - zaakceptowane.
+- Propozycja commita: „Krok 33: README projektu”.
 
 ---
 
