@@ -13,14 +13,14 @@
 | D - Skan i graf (15-18) | ✅ (archiwum) |
 | E - Notatki (19-26) | ✅ (archiwum) |
 | F - Przebiegi, pytania i index (27-31) | ✅ (archiwum) |
-| G - Rozszerzalność i porządek (32-34) | ⬜ |
+| G - Rozszerzalność i porządek (32-34) | 🟡 (krok 32 ✅) |
 | H - Wdrożenie i zamknięcie (35-37) | ⬜ |
 
 Kamienie milowe: M1 szkielet (krok 6) ✅ · M2 model, szablony, prompty (11) ✅ · M3 formaty i wiedza (14) ✅ · M4 skan w grafie (18) ✅ · M5 notatki (26) ✅ · M6 komplet wyników i porównanie z v1 (31) ✅ · M7 rozszerzalność i rozmiar kodu (34) ⬜ · M8 wdrożenie, dokumentacja, zamknięcie (37) ⬜
 
 Archiwum zamkniętych faz: `dev_log/raport_wykonania_fazy_A-C.md` (kroki 1-14 z 13a, z wpisami kroków i stanem po kroku 13), `dev_log/raport_wykonania_fazy_D.md` (kroki 15-18, ze stanem po kroku 18), `dev_log/raport_wykonania_fazy_E.md` (kroki 19-26, ze stanem po kroku 26), `dev_log/raport_wykonania_fazy_F.md` (kroki 27-31, ze stanem po kroku 31; zestawienie z v1: `dev_log/porownanie_v1_v2.md`).
 
-Stan po ostatnim kroku (krok 31): `python -m pytest tests/unit` → 445 passed, 2 skipped (test kontraktu czeka na projekty `uipath` i `nice`) · **logika pakietu (`python -m tests.logic_lines`) → 2149**; największe moduły: `agents/file_note.py` 253, `formats.py` 146, `scanner.py` 144, `agents/planner.py` 135, `technologies/python.py` 115, `llm.py` 109, `config.py` 101, `graph.py` 101, `tools.py` 92, `agents/index_writer.py` 89, `agents/flow_writer.py` 86, `run.py` 85, `output.py` 81, `technologies/base.py` 74, `prompts.py` 69, `progress.py` 68, `agents/examiner.py` 65, `note_check.py` 60, `generate.py` 59, `knowledge.py` 50, `reports.py` 45, `chunks.py` 37, `context.py` 36, `model.py` 35, `state.py` 10 · cel całości ≤ ok. 2150 (zapas 1 linia; w fazie G logika ma maleć, nie rosnąć); przekroczone budżety: `tools.py` 92/90, `run.py` 85/80 (krok 20a), `reports.py` 45/40 (krok 25) - za zgodą użytkownika; `flow_writer.py` 86/80 (+7,5%), `examiner.py` 65/60 (+8%), `graph.py` 101/95 (+6,3%), `technologies/base.py` 74/70 (+5,7%) - reguła 10%. Profile w `config.yaml` przywrócone: `medium` dla planner, analyst, editor, reviewer, flow_writer, `small` dla examiner.
+Stan po ostatnim kroku (krok 32): `python -m pytest tests/unit` → 446 passed, 2 skipped (test kontraktu czeka na projekty `uipath` i `nice`) · **logika pakietu (`python -m tests.logic_lines`) → 2149**; największe moduły: `agents/file_note.py` 253, `formats.py` 146, `scanner.py` 144, `agents/planner.py` 135, `technologies/python.py` 115, `llm.py` 109, `config.py` 101, `graph.py` 101, `tools.py` 92, `agents/index_writer.py` 89, `agents/flow_writer.py` 86, `run.py` 85, `output.py` 81, `technologies/base.py` 74, `prompts.py` 69, `progress.py` 68, `agents/examiner.py` 65, `note_check.py` 60, `generate.py` 59, `knowledge.py` 50, `reports.py` 45, `chunks.py` 37, `context.py` 36, `model.py` 35, `state.py` 10 · cel całości ≤ ok. 2150 (zapas 1 linia; w fazie G logika ma maleć, nie rosnąć); przekroczone budżety: `tools.py` 92/90, `run.py` 85/80 (krok 20a), `reports.py` 45/40 (krok 25) - za zgodą użytkownika; `flow_writer.py` 86/80 (+7,5%), `examiner.py` 65/60 (+8%), `graph.py` 101/95 (+6,3%), `technologies/base.py` 74/70 (+5,7%) - reguła 10%. Profile w `config.yaml` przywrócone: `medium` dla planner, analyst, editor, reviewer, flow_writer, `small` dla examiner.
 ---
 
 ## Kroki
@@ -41,6 +41,16 @@ Wpisy faz otwartych dopisujemy poniżej.
 (Faza E zamknięta: wpisy kroków 19-26 w `dev_log/raport_wykonania_fazy_E.md`.)
 
 (Faza F zamknięta: wpisy kroków 27-31 w `dev_log/raport_wykonania_fazy_F.md`.)
+
+### Krok 32. Przepis dla autora technologii - ✅
+- **Co zrobione:** `decodagents/technologies/README.md` - przepis dla kolegi od UiPath i NICE: tabela kontraktu, wymagania wobec kodu klasy, pięć kroków (klasa, wpis w `config.yaml`, pliki w `wiedza/`, projekt przykładowy, sprawdzenie), uwaga o kolejności technologii w configu (węższa przed szerszą, bo Python rozpoznaje każdy projekt z `.py`) i kompletny działający przykład „Toy” (pliki `.toy`, jednostki `sub nazwa ... end`, punkt wejścia z podprogramem `main`).
+- **Sucha próba:** `test_technology_from_readme_runs_through_whole_graph` (`test_technology_contract.py`): jedyny blok kodu Pythona z README jest zapisywany jako plik technologii `fake_toy.py`, a robot z plikami `.toy` i `.yml` przechodzi cały graf (skan, plan, notatki, przebieg, pytania, index) na udawanym modelu. Sprawdzone: technologia z configu, punkt wejścia z technologii, jednostki z zakresem linii, kolejność czytania od punktu wejścia, notatki bez błędów, kod dla modelu z numerami linii, `index.md` z nazwą technologii. Dowód, że nowa technologia nie wymaga zmian w grafie, agentach, formatach i promptach; przykład w dokumencie nie może się rozjechać z kontraktem (zmiana przykładu albo kontraktu wywala test; mutacja sprawdzona).
+- **Zmiana pomocnika testów:** `make_graph_context(..., technologies_lst=None)` w `test_graph.py` podmienia listę technologii z configu repozytorium.
+- **UiPath i NICE:** bez zmian (puste klasy z opisem w docstringach plików); implementuje je później kolega, udawany UiPath nie był potrzebny, bo kontrakt sprawdza technologia Toy.
+- **Rozmiar:** logika pakietu bez zmian (2149; README i testy nie liczą się do logiki).
+- **Testy:** `python -m pytest tests/unit` → 446 passed, 2 skipped (test kontraktu na projektach przykładowych czeka na `uipath` i `nice`).
+- **Test użytkownika:** przeczytanie `technologies/README.md` - zaakceptowane.
+- Propozycja commita: „Krok 32: przepis dla autora technologii i sucha próba z technologią Toy”.
 
 ---
 
